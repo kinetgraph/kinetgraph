@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.3] — 2026-12-10
+
 ### Added
 - **One canonical builder for tool requests.**
   `build_tool_request_event` (`kntgraph.tools`) is now the
@@ -83,6 +85,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   — the `audit` gate failed on every one of them. The
   override floor is now 4.3.0, the first release that clears
   the whole wave; 4.2.12 fixes only part of it.
+
 
 ## [0.20.2] — 2026-11-20
 
