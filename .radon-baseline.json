@@ -8981,7 +8981,7 @@
       "rank": "A"
     },
     "src/kntgraph/concordos/fsm/_system.py": {
-      "mi": 68.51946969207975,
+      "mi": 66.89406298430293,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/__init__.py": {
@@ -9001,7 +9001,7 @@
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_dispatch.py": {
-      "mi": 77.32176837614725,
+      "mi": 71.70522765272923,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_records.py": {
@@ -9009,11 +9009,11 @@
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_state.py": {
-      "mi": 55.31801066859473,
+      "mi": 55.21216280646163,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_system.py": {
-      "mi": 55.923402856285186,
+      "mi": 55.88237279881594,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_timeout_system.py": {
@@ -9833,7 +9833,7 @@
       "rank": "A"
     },
     "src/kntgraph/testing/world_builder.py": {
-      "mi": 61.2435825206577,
+      "mi": 61.09734379656806,
       "rank": "A"
     },
     "src/kntgraph/tools/__init__.py": {

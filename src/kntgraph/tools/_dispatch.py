@@ -92,7 +92,11 @@ async def dispatch_to_tool(
     # 1. Per-tool ``executor_factory`` override (preferred).
     factory: ExecutorFactory | None = executors.get(tool_name)
     if factory is not None:
-        return await factory(_invoke_tool_sync, idempotency_key, tool_params)
+        return await factory(
+            _invoke_tool_sync,
+            idempotency_key,
+            _params_for_factory(factory, tool_cls, tool_params),
+        )
 
     # 2. v0.18.0 default switch. Inject ``__tool_cls__`` into
     # the params dict so the factory can extract the class: the
@@ -101,11 +105,29 @@ async def dispatch_to_tool(
     from kntgraph.tools.executors import default_factory_for as _default_factory_for
 
     default_factory = _default_factory_for(tool_cls, pool=pool)
-    params_with_cls: dict[str, JsonValue] = {
-        **dict(tool_params),
-        "__tool_cls__": cast(type, tool_cls),  # type: ignore[arg-type]
-    }
-    return await default_factory(_invoke_tool_sync, idempotency_key, params_with_cls)
+    return await default_factory(
+        _invoke_tool_sync,
+        idempotency_key,
+        _params_for_factory(default_factory, tool_cls, tool_params),
+    )
+
+
+def _params_for_factory(
+    factory: ExecutorFactory,
+    tool_cls: type,
+    tool_params: Mapping[str, JsonValue],
+) -> Mapping[str, JsonValue]:
+    """Attach ``__tool_cls__`` for built-in factories that read the
+    target class from ``tool_params``; leave custom factories with
+    the clean caller-supplied params."""
+    from kntgraph.tools.executors import AsyncInProcFactory, ProcessPoolFactory
+
+    if isinstance(factory, (AsyncInProcFactory, ProcessPoolFactory)):
+        return {
+            **dict(tool_params),
+            "__tool_cls__": cast(type, tool_cls),  # type: ignore[arg-type]
+        }
+    return tool_params
 
 
 __all__ = ["ExecutorFactory", "ToolSyncInvoke", "dispatch_to_tool"]

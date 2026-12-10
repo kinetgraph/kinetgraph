@@ -46,9 +46,15 @@ def dispatch_step(
     view: AgentView,
     step_config: SagaStepConfig,
     trigger: ViewTrigger,
+    *,
+    saga_id: str | None = None,
+    step_results: Mapping[str, JsonValue] | None = None,
+    initial_params: Mapping[str, JsonValue] | None = None,
 ) -> Event:
     """
-    Emit ``tool.<name>.requested`` for the step.
+    Emit ``tool.<name>.requested`` for the step in the
+    canonical ADR-036 wire shape (``data={"tool": ...,
+    "params": ...}``).
 
     Human steps (``tool_name is None``) are NOT dispatched
     via ``tool.<name>.requested``. Instead they emit
@@ -68,15 +74,32 @@ def dispatch_step(
             data={"step_name": step_config.name},
         )
     params: dict[str, JsonValue] = {
-        "saga_id": trigger.data.get("saga_id", ""),
+        "saga_id": _resolve_saga_id(saga_id, trigger),
     }
-    enrich_params(saga, view, step_config, trigger, params)
+    enrich_params(
+        saga,
+        view,
+        step_config,
+        trigger,
+        params,
+        step_results=step_results,
+        initial_params=initial_params,
+    )
     return emit(
         saga,
         trigger,
         event_type=f"tool.{step_config.tool_name}.requested",
-        data=params,
+        data={
+            "tool": step_config.tool_name,
+            "params": params,
+        },
     )
+
+
+def _resolve_saga_id(saga_id: str | None, trigger: ViewTrigger) -> JsonValue:
+    """Return the explicit ``saga_id`` when non-empty, falling back to
+    ``trigger.data["saga_id"]``."""
+    return saga_id or trigger.data.get("saga_id", "")
 
 
 def enrich_params(
@@ -85,24 +108,57 @@ def enrich_params(
     step_config: SagaStepConfig,
     trigger: ViewTrigger,
     params: dict[str, JsonValue],
+    *,
+    step_results: Mapping[str, JsonValue] | None = None,
+    initial_params: Mapping[str, JsonValue] | None = None,
 ) -> None:
-    """Enrich the tool params from previous step results and
-    the ``ContinuityComponent`` (ADR-069 §9.2 item 2).
+    """Enrich the tool params from previous step results,
+    trigger/start payloads, and the ``ContinuityComponent``
+    (ADR-069 §9.2 item 2, ADR-072 §3.4.3).
 
-    A field named in ``enrich_from`` is read first from the
-    previous step results (via the trigger's data envelope),
-    then from the agent's continuity state (last_tools /
-    last_entities / last_categories).
+    Resolution order for each field named in ``enrich_from``:
+    1. Previous step results (explicit ``step_results`` from
+       the saga state, then ``trigger.data["step_results"]``).
+    2. Direct fields in ``trigger.data``.
+    3. Direct fields in ``initial_params`` (the preserved
+       ``saga.<name>.started`` payload).
+    4. The agent's ``ContinuityComponent`` (``last_tools`` /
+       ``last_entities`` / ``last_categories``).
     """
-    previous = trigger.data.get("step_results", {})
+    if step_results is not None:
+        _enrich_from_step_results(step_config, step_results, params)
+    previous = trigger.data.get("step_results")
     if isinstance(previous, Mapping):
-        for field in step_config.enrich_from:
-            for prev_result in previous.values():
-                if isinstance(prev_result, Mapping) and field in prev_result:
-                    params.setdefault(field, prev_result[field])
+        _enrich_from_step_results(step_config, previous, params)
+    _enrich_from_mapping(step_config, trigger.data, params)
+    if initial_params is not None:
+        _enrich_from_mapping(step_config, initial_params, params)
     continuity = view.get_component(ContinuityComponent)
     if continuity is not None:
         _enrich_from_continuity(step_config, continuity, params)
+
+
+def _enrich_from_step_results(
+    step_config: SagaStepConfig,
+    previous: Mapping[str, JsonValue],
+    params: dict[str, JsonValue],
+) -> None:
+    """Read ``enrich_from`` fields from a ``step_results`` mapping."""
+    for field in step_config.enrich_from:
+        for prev_result in previous.values():
+            if isinstance(prev_result, Mapping) and field in prev_result:
+                params.setdefault(field, prev_result[field])
+
+
+def _enrich_from_mapping(
+    step_config: SagaStepConfig,
+    source: Mapping[str, JsonValue],
+    params: dict[str, JsonValue],
+) -> None:
+    """Read ``enrich_from`` fields directly from a flat event payload."""
+    for field in step_config.enrich_from:
+        if field in source:
+            params.setdefault(field, source[field])
 
 
 def _enrich_from_continuity(

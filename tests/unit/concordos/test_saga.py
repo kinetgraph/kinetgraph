@@ -940,7 +940,7 @@ def test_saga_dispatch_enrich_from_non_mapping_previous() -> None:
         SagaSystem(enrich_config, now=lambda: FIXED_NOW), world, correlation=ctx
     )
     requested = next(e for e in out if e.event_type == "tool.nfe_emitter.requested")
-    assert "cfop" not in requested.data
+    assert "cfop" not in requested.data["params"]
 
 
 def test_saga_dispatch_enrich_from_continuity() -> None:
@@ -987,8 +987,10 @@ def test_saga_dispatch_enrich_from_continuity() -> None:
     )
     requested = next(e for e in out if e.event_type == "tool.nfe_emitter.requested")
     # ``cfop`` is not in continuity → omitted; ``last_entity`` is.
-    assert "cfop" not in requested.data
-    assert requested.data["last_entity"] == "invoice-42"
+    params = requested.data["params"]
+    assert isinstance(params, dict)
+    assert "cfop" not in params
+    assert params["last_entity"] == "invoice-42"
 
 
 def test_saga_next_non_skipped_step_unknown_current() -> None:

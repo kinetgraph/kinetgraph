@@ -137,15 +137,19 @@ def begin_compensation(
                 },
             )
         )
+        comp_params: dict[str, JsonValue] = {
+            "saga_id": progress.saga_id,
+            "compensating_step": step_name,
+            **step_result_payload(progress, step_name),
+        }
         out.append(
             emit(
                 saga,
                 trigger,
                 event_type=f"tool.{step_cfg.compensate_tool}.requested",
                 data={
-                    "saga_id": progress.saga_id,
-                    "compensating_step": step_name,
-                    **step_result_payload(progress, step_name),
+                    "tool": step_cfg.compensate_tool,
+                    "params": comp_params,
                 },
             )
         )

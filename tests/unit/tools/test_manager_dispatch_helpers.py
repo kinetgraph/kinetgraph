@@ -308,6 +308,26 @@ class TestDispatchToToolNonFactoryPath(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, {"status": "ok", "value": "from-factory"})
         self.assertEqual(captured, [{"ik": "ik-1", "params": {"number": 7}}])
 
+    async def test_explicit_async_in_proc_factory_dispatches_cleanly(self) -> None:
+        """Explicitly registering built-in AsyncInProcFactory() must inject
+        __tool_cls__ and invoke the async tool without WorkerStrategyError."""
+        from kntgraph.tools._result import ToolResult
+        from kntgraph.tools.executors import AsyncInProcFactory
+
+        mgr = WorkerManager.__new__(WorkerManager)
+        mgr._tools = {"async_doubler": AsyncDoublerTool}
+        mgr._acls = {}
+        mgr._executors = {"async_doubler": AsyncInProcFactory()}
+        mgr._pool = None
+
+        result = await mgr._dispatch_to_tool(
+            tool_name="async_doubler",
+            tool_cls=AsyncDoublerTool,
+            idempotency_key="ik-2",
+            tool_params={"number": 7},
+        )
+        self.assertEqual(result, ToolResult.ok({"result": 14}))
+
 
 if __name__ == "__main__":
     unittest.main()

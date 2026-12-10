@@ -113,6 +113,7 @@ class AgentViewBuilder:
         """
         self._trigger_type = event_type
         self._trigger_data = dict(data or {})
+        self._components = _typed_components(self._components)
         self._components[event_type] = dict(data or {})
         return self
 
@@ -362,3 +363,9 @@ def assert_all_correlation_ids(
         f"entry ({expected_id}); offenders: "
         f"{offenders}"
     )
+
+
+def _typed_components(components: Mapping[str | type, Any]) -> dict[str | type, Any]:
+    """Keep only typed ECS component entries, mirroring ``project_default``'s
+    replacement of non-derived string keys on each new domain event."""
+    return {k: v for k, v in components.items() if isinstance(k, type)}

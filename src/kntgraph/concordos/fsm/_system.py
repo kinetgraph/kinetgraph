@@ -305,7 +305,7 @@ class FSMSystem:
         return self._emit(
             trigger,
             event_type=entry_type,
-            data={"state": state},
+            data=_entry_event_data(entry_type, state),
         )
 
     def _emit(
@@ -325,3 +325,12 @@ class FSMSystem:
             causation_id=trigger.event_id,
             correlation=trigger.correlation,
         )
+
+
+def _entry_event_data(entry_type: str, state: str) -> dict[str, JsonValue]:
+    """Build the payload for an FSM ``on_entry`` event, nesting ``state``
+    under ``params`` when targeting ``tool.<name>.requested`` (ADR-036)."""
+    if entry_type.startswith("tool.") and entry_type.endswith(".requested"):
+        tool_name = entry_type[len("tool.") : -len(".requested")]
+        return {"tool": tool_name, "params": {"state": state}}
+    return {"state": state}

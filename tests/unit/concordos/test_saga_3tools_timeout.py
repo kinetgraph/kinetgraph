@@ -164,7 +164,9 @@ async def test_saga_step2_timeout_prevents_step3_and_triggers_step1_compensation
     comp_event = next(
         e for e in out_events if e.event_type == "tool.payment_releaser.requested"
     )
-    assert comp_event.data.get("reservation_id") == "res-999"
+    comp_params = comp_event.data.get("params")
+    assert isinstance(comp_params, dict)
+    assert comp_params.get("reservation_id") == "res-999"
 
 
 # ===========================================================================
@@ -325,3 +327,7 @@ async def test_e2e_saga_3tools_step2_timeout_scenario() -> None:
     # Verify Step 1 compensation (payment_releaser) was requested & completed
     assert "tool.payment_releaser.requested" in event_types
     assert releaser_completed is not None
+    assert releaser_completed.data == {
+        "status": "payment_released",
+        "reservation_id": "res-101",
+    }

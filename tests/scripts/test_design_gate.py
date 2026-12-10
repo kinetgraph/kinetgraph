@@ -250,3 +250,38 @@ def test_cli_execution_and_format_modes(tmp_path: Path) -> None:
     data = json.loads(res_json.stdout)
     assert isinstance(data, list)
     assert len(data) == 0
+
+
+def test_knt_tool_001_flags_flat_tool_requested_payload() -> None:
+    """KNT-TOOL-001 must flag tool.<name>.requested without data['params']."""
+    rel_path = "src/kntgraph/concordos/saga/_bad.py"
+    fake_file = ROOT / rel_path
+    bad_code = (
+        "def dispatch(tool_name, params):\n"
+        '    return emit(event_type=f"tool.{tool_name}.requested", data=params)\n'
+        "def dispatch_flat():\n"
+        "    return Event.create(\n"
+        '        event_type="tool.pay.requested",\n'
+        '        data={"order_id": "1"},\n'
+        "    )\n"
+    )
+    tree = ast.parse(bad_code, filename=str(fake_file))
+    violations = design_gate.check_ast(fake_file, tree, rel_path)
+    tool_violations = [v for v in violations if v.rule_id == "KNT-TOOL-001"]
+    assert len(tool_violations) == 2
+
+
+def test_knt_tool_001_allows_canonical_params_envelope() -> None:
+    """KNT-TOOL-001 allows data={'tool': ..., 'params': ...}."""
+    rel_path = "src/kntgraph/concordos/saga/_good.py"
+    fake_file = ROOT / rel_path
+    good_code = (
+        "def dispatch(tool_name, params):\n"
+        "    return emit(\n"
+        '        event_type=f"tool.{tool_name}.requested",\n'
+        '        data={"tool": tool_name, "params": params},\n'
+        "    )\n"
+    )
+    tree = ast.parse(good_code, filename=str(fake_file))
+    violations = design_gate.check_ast(fake_file, tree, rel_path)
+    assert not [v for v in violations if v.rule_id == "KNT-TOOL-001"]
