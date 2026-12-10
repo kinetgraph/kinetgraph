@@ -77,6 +77,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   because only the default path handed the tool class to
   the factory. Both built-in factories now receive it;
   custom factories still get the params untouched.
+- **The lock resolved a vulnerable `filelock`.** The `uv`
+  override held `filelock` at the 4.2.x line, and that line
+  carries 30 known CVEs (CVE-2026-144333..CVE-2026-144405)
+  — the `audit` gate failed on every one of them. The
+  override floor is now 4.3.0, the first release that clears
+  the whole wave; 4.2.12 fixes only part of it.
 
 ## [0.20.2] — 2026-11-20
 
