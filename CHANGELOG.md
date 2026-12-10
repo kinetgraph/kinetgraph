@@ -15,6 +15,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **One canonical builder for tool requests.**
+  `build_tool_request_event` (`kntgraph.tools`) is now the
+  single producer of `tool.<name>.requested` events, with
+  the ADR-036 wire shape
+  `data={"tool": ..., "params": {...}}`. `ToolAwareSystem`,
+  the saga (forward and compensation) and the FSM
+  `on_entry` all build their requests through it, so the
+  shape cannot drift between producers.
+- **The saga remembers how it started.**
+  `SagaProgressComponent.initial_params` carries the
+  payload of `saga.<name>.started` across ticks (the
+  field defaults to empty, so existing constructions keep
+  working), letting later steps resolve `enrich_from`
+  fields from the saga's original inputs.
+- **Design gate rule `KNT-TOOL-001`.** `scripts/design_gate.py`
+  fails the build when framework code emits a
+  `tool.<name>.requested` event whose `data` literal has no
+  `params` key — the mistake behind the fix below.
+
+### Changed
+- **`enrich_from` reads more of the agent's context.** A
+  saga step now resolves each field from, in order: the
+  previous step results, the trigger payload, the initial
+  `saga.<name>.started` payload, the agent's
+  `DomainComponent`s (JSON-serialisable attributes only) and
+  the `ContinuityComponent`. Selection stays explicit — only
+  the fields named in `enrich_from` reach the tool.
+- **`AgentViewBuilder.with_trigger` mirrors the real fold.**
+  Each call now replaces the previous string-keyed trigger
+  payload and keeps the typed components, as
+  `project_default` does in production. A test that relied
+  on payloads accumulating across several triggers must
+  declare the one it needs last.
+
+### Fixed
+- **Saga tools received no parameters.** `SagaSystem`
+  emitted `tool.<name>.requested` with the parameters at
+  the top level of `data`, but the `WorkerManager` reads
+  them from `data["params"]` — so every tool a saga called
+  ran as `invoke(**{})`, in the forward path and in the
+  compensation path alike. Both now use the ADR-036
+  envelope.
+- **Saga steps after the first lost their context.** The
+  next step was dispatched from the previous tool's
+  completion event, whose payload carries neither the
+  `saga_id` nor the accumulated `step_results`, so
+  `enrich_from` found nothing from step two on. The saga
+  now hands both, plus the initial payload, to every
+  dispatch.
+- **FSM `on_entry` tool requests were empty.** An
+  `on_entry` that targets a `tool.<name>.requested` event
+  now delivers `{"state": <target state>}` as the tool's
+  parameters instead of dropping them.
+- **An explicit `executor_factory` crashed the tool.**
+  Registering a tool with `AsyncInProcFactory()` or
+  `ProcessPoolFactory(...)` — the very remedy the
+  `PoolDeprecationWarning` recommends — failed at dispatch
+  with `WorkerStrategyError: ... requires '__tool_cls__'`,
+  because only the default path handed the tool class to
+  the factory. Both built-in factories now receive it;
+  custom factories still get the params untouched.
+- **The lock resolved a vulnerable `filelock`.** The `uv`
+  override held `filelock` at the 4.2.x line, and that line
+  carries 30 known CVEs (CVE-2026-144333..CVE-2026-144405)
+  — the `audit` gate failed on every one of them. The
+  override floor is now 4.3.0, the first release that clears
+  the whole wave; 4.2.12 fixes only part of it.
+
 ## [0.20.2] — 2026-11-20
 
 ### Added

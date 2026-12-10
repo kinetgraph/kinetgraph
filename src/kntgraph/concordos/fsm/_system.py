@@ -302,11 +302,7 @@ class FSMSystem:
         state: str,
         entry_type: str,
     ) -> Event:
-        return self._emit(
-            trigger,
-            event_type=entry_type,
-            data={"state": state},
-        )
+        return _build_fsm_entry_event(trigger, state, entry_type)
 
     def _emit(
         self,
@@ -325,3 +321,33 @@ class FSMSystem:
             causation_id=trigger.event_id,
             correlation=trigger.correlation,
         )
+
+
+def _build_fsm_entry_event(
+    trigger: ViewTrigger,
+    state: str,
+    entry_type: str,
+) -> Event:
+    """Build an FSM ``on_entry`` event, delegating ``tool.<name>.requested``
+    targets to the canonical ADR-036 ``build_tool_request_event``."""
+    if entry_type.startswith("tool.") and entry_type.endswith(".requested"):
+        from kntgraph.tools.system import build_tool_request_event
+
+        tool_name = entry_type[len("tool.") : -len(".requested")]
+        return build_tool_request_event(
+            agent_id=trigger.agent_id,
+            tool_name=tool_name,
+            params={"state": state},
+            causation_id=trigger.event_id,
+            correlation=trigger.correlation,
+        )
+    from kntgraph.core.event.event import Event
+
+    return Event.create(
+        agent_id=trigger.agent_id,
+        event_type=entry_type,
+        event_class="domain",
+        data={"state": state},
+        causation_id=trigger.event_id,
+        correlation=trigger.correlation,
+    )

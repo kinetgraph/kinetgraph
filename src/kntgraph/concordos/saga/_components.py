@@ -80,3 +80,7 @@ class SagaProgressComponent(DomainComponent):
     # timeout (ADR-069 §9.2 item 3). Empty when no human step is
     # pending.
     awaiting_approval_at: Mapping[str, datetime] = field(default_factory=dict)
+    # ``initial_params``: payload of the ``saga.<name>.started`` event,
+    # preserved across ticks so later steps can resolve ``enrich_from``
+    # fields from initial saga inputs.
+    initial_params: Mapping[str, JsonValue] = field(default_factory=dict)

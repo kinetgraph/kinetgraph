@@ -14,6 +14,7 @@ Verifies architectural invariants across ADRs:
   - KNT-TYPE-003:  type[Any] in ECS bag keys is prohibited (ADR-080)
   - KNT-TYPE-004:  MappingProxyType is prohibited (ADR-079 §6.2 / §6.4)
   - KNT-EXC-001:   Uncontrolled `except Exception` in callers prohibited (ADR-077)
+  - KNT-TOOL-001:  `tool.<name>.requested` must use `data["params"]` (ADR-036)
 
 Usage:
     python scripts/design_gate.py                   # check src/kntgraph
@@ -428,8 +429,80 @@ def check_ast(file_path: Path, tree: ast.AST, rel_path: str) -> list[Violation]:
 
         visit_AsyncFunctionDef = visit_FunctionDef  # type: ignore[assignment]
 
+        def visit_Call(self, node: ast.Call) -> None:
+            if not is_test:
+                violation = _check_tool_request_envelope(file_path, rel_path, node)
+                if violation is not None:
+                    violations.append(violation)
+            self.generic_visit(node)
+
     Visitor().visit(tree)
     return violations
+
+
+def _is_tool_requested_expr(expr: ast.expr) -> bool:
+    """True when ``expr`` is a string or f-string matching ``tool.*.requested``."""
+    if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+        return expr.value.startswith("tool.") and expr.value.endswith(".requested")
+    if isinstance(expr, ast.JoinedStr) and expr.values:
+        first, last = expr.values[0], expr.values[-1]
+        starts = (
+            isinstance(first, ast.Constant)
+            and isinstance(first.value, str)
+            and first.value.startswith("tool.")
+        )
+        ends = (
+            isinstance(last, ast.Constant)
+            and isinstance(last.value, str)
+            and last.value.endswith(".requested")
+        )
+        return starts and ends
+    return False
+
+
+def _dict_has_params_key(node: ast.Dict) -> bool:
+    """True when a dict literal declares ``'params'`` or ``'args'``."""
+    return any(
+        isinstance(k, ast.Constant) and k.value in ("params", "args") for k in node.keys
+    )
+
+
+def _check_tool_request_envelope(
+    file_path: Path,
+    rel_path: str,
+    node: ast.Call,
+) -> Violation | None:
+    """KNT-TOOL-001 (ADR-036): every ``tool.<name>.requested`` emission
+    must nest tool kwargs under ``data['params']`` (or legacy ``'args'``)
+    so ``WorkerManager`` / ``coerce_tool_params`` delivers them."""
+    if rel_path == "src/kntgraph/tools/system.py":
+        return None
+    kw_map = {kw.arg: kw.value for kw in node.keywords if kw.arg is not None}
+    event_type = kw_map.get("event_type")
+    data_expr = kw_map.get("data")
+    if event_type is None or data_expr is None:
+        return None
+    if not _is_tool_requested_expr(event_type):
+        return None
+    if isinstance(data_expr, ast.Dict) and _dict_has_params_key(data_expr):
+        return None
+    return Violation(
+        file_path=file_path,
+        line=node.lineno,
+        col=node.col_offset,
+        rule_id="KNT-TOOL-001",
+        rule_title="ToolRequestParamsEnvelope",
+        message=(
+            "Emitting 'tool.<name>.requested' without an explicit "
+            "'params' key in the 'data' dict literal; WorkerManager "
+            "(coerce_tool_params) will drop all parameters."
+        ),
+        remedy=(
+            "Use ToolAwareSystem.request_tool(...) or emit "
+            'data={"tool": tool_name, "params": params}.'
+        ),
+        adr="ADR-036",
+    )
 
 
 def scan_path(target_path: Path) -> list[Violation]:

@@ -276,11 +276,16 @@ dev = [
 # cachecontrol use keeps its API in 4.x (``lock_file``, ``timeout``,
 # ``mode``).
 #
-# The override replaces the cap so the lock resolves filelock 4.2.9.
-# Drop it when litellm lifts its own cap.
+# The 4.2.x line carried a second advisory wave of its own: filelock
+# 4.2.9 is affected by 30 CVEs (CVE-2026-144333..CVE-2026-144405)
+# and the last of them is only fixed in 4.3.0. The 4.2.12 release
+# fixes part of the wave, not all of it, so the floor is 4.3.0.
+#
+# The override replaces the cap so the lock resolves filelock 4.3.0 or
+# newer. Drop it when litellm lifts its own cap.
 # ---------------------------------------------------------------------------
 [tool.uv]
-override-dependencies = ["filelock>=4.2.1"]
+override-dependencies = ["filelock>=4.3.0"]
 
 # ---------------------------------------------------------------------------
 # mutmut 3.x configuration (mutation testing)

@@ -119,6 +119,7 @@ class SagaState:
     compensate_stack: list[str] = field(default_factory=list)
     started_at: datetime | None = None
     awaiting_approval_at: dict[str, datetime] = field(default_factory=dict)
+    initial_params: dict[str, JsonValue] = field(default_factory=dict)
 
 
 def _init_state(config: SagaConfig) -> SagaState:
@@ -133,6 +134,7 @@ def _on_started(e: Event, state: SagaState, config: SagaConfig) -> SagaState:
         saga_id=str(e.data.get("saga_id", state.saga_id)),
         direction="forward",
         started_at=e.timestamp,
+        initial_params=dict(e.data),
     )
     # The first step is not yet dispatched; the SagaSystem
     # dispatches it on the next tick. ``current_step`` stays
@@ -365,6 +367,7 @@ def _fold_agent(
             compensate_stack=list(base.compensate_stack),
             started_at=base.started_at,
             awaiting_approval_at=dict(base.awaiting_approval_at),
+            initial_params=dict(base.initial_params),
         )
 
     prefix = f"saga.{config.name}."
@@ -426,6 +429,7 @@ def _build_component(config: SagaConfig, state: SagaState) -> SagaProgressCompon
         compensate_stack=tuple(state.compensate_stack),
         started_at=state.started_at or utcnow(),
         awaiting_approval_at=dict(state.awaiting_approval_at),
+        initial_params=dict(state.initial_params),
     )
 
 

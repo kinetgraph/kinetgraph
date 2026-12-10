@@ -325,7 +325,15 @@ class SagaSystem:
             return [saga_completed(_saga_self(self), trigger, saga)]
         return [
             record_start(_saga_self(self), trigger, saga, step_config),
-            dispatch_step(_saga_self(self), view, step_config, trigger),
+            dispatch_step(
+                _saga_self(self),
+                view,
+                step_config,
+                trigger,
+                saga_id=saga.saga_id,
+                step_results=saga.step_results,
+                initial_params=saga.initial_params,
+            ),
         ]
 
     def _handle_completion(
@@ -427,7 +435,15 @@ class SagaSystem:
         return [
             record,
             step_started,
-            dispatch_step(_saga_self(self), view, next_step, trigger),
+            dispatch_step(
+                _saga_self(self),
+                view,
+                next_step,
+                trigger,
+                saga_id=saga.saga_id,
+                step_results=new_results,
+                initial_params=saga.initial_params,
+            ),
         ]
 
     def _handle_failure(
@@ -472,5 +488,13 @@ class SagaSystem:
         return [
             record,
             step_started,
-            dispatch_step(_saga_self(self), view, next_step, trigger),
+            dispatch_step(
+                _saga_self(self),
+                view,
+                next_step,
+                trigger,
+                saga_id=saga.saga_id,
+                step_results=new_results,
+                initial_params=saga.initial_params,
+            ),
         ]
