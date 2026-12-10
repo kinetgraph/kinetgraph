@@ -137,20 +137,20 @@ def begin_compensation(
                 },
             )
         )
+        from kntgraph.tools.system import build_tool_request_event
+
         comp_params: dict[str, JsonValue] = {
             "saga_id": progress.saga_id,
             "compensating_step": step_name,
             **step_result_payload(progress, step_name),
         }
         out.append(
-            emit(
-                saga,
-                trigger,
-                event_type=f"tool.{step_cfg.compensate_tool}.requested",
-                data={
-                    "tool": step_cfg.compensate_tool,
-                    "params": comp_params,
-                },
+            build_tool_request_event(
+                agent_id=trigger.agent_id,
+                tool_name=step_cfg.compensate_tool,
+                params=comp_params,
+                causation_id=trigger.event_id,
+                correlation=trigger.correlation,
             )
         )
     return out

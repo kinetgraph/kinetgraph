@@ -449,3 +449,88 @@ def test_agent_view_builder_with_trigger_replaces_prior_string_keys() -> None:
     assert "saga.order_flow.started" not in view.components
     assert view.components["tool.param_reserver.completed"] == {"status": "ok"}
     assert view.get_component(SagaProgressComponent) is not None
+
+
+def test_build_tool_request_event_canonical_shape() -> None:
+    """build_tool_request_event produces the canonical ADR-036 wire shape."""
+    from kntgraph.tools import build_tool_request_event
+
+    event = build_tool_request_event(
+        agent_id="agent-1",
+        tool_name="invoice_api",
+        params={"order_id": "ord-1", "amount": 99},
+        correlation=_flow(),
+    )
+    assert event.event_type == "tool.invoice_api.requested"
+    assert event.data == {
+        "tool": "invoice_api",
+        "params": {"order_id": "ord-1", "amount": 99},
+    }
+    assert coerce_tool_params(event) == {"order_id": "ord-1", "amount": 99}
+
+
+def test_saga_enriches_from_domain_component_and_skips_non_json_fields() -> None:
+    """SagaSystem resolves enrich_from fields from DomainComponent attributes
+    (same source as StepContext), skips non-JSON fields like datetime, and
+    keeps step_results/trigger priority over DomainComponent."""
+    from dataclasses import dataclass
+
+    from kntgraph.core.world.component import DomainComponent
+
+    @dataclass(frozen=True, slots=True)
+    class _CustomerContext(DomainComponent):
+        customer_tier: str
+        order_id: str
+        created_at: datetime
+
+    cfg = SagaConfig(
+        name="domain_enrich_flow",
+        steps=(
+            SagaStepConfig(
+                name="emit",
+                tool_name="domain_tool",
+                enrich_from=("customer_tier", "order_id", "created_at"),
+            ),
+        ),
+    )
+    view = (
+        AgentViewBuilder("agent-1")
+        .with_component(
+            SagaProgressComponent(
+                saga_id="saga-dom-1",
+                saga_name="domain_enrich_flow",
+                current_step="",
+                direction="forward",
+                step_order=("emit",),
+                step_states={},
+                step_results={},
+                compensate_stack=(),
+                started_at=FIXED_NOW,
+            )
+        )
+        .with_component(
+            _CustomerContext(
+                customer_tier="vip",
+                order_id="from-domain",
+                created_at=FIXED_NOW,
+            )
+        )
+        .with_trigger(
+            "saga.domain_enrich_flow.started",
+            data={"saga_id": "saga-dom-1", "order_id": "from-trigger"},
+        )
+        .build()
+    )
+    out = run_system(
+        SagaSystem(cfg, now=lambda: FIXED_NOW),
+        WorldBuilder().with_agent(view).build(),
+        correlation=_flow(),
+    )
+    req = next(e for e in out if e.event_type == "tool.domain_tool.requested")
+    params = coerce_tool_params(req)
+    assert params == {
+        "saga_id": "saga-dom-1",
+        "customer_tier": "vip",
+        "order_id": "from-trigger",
+    }
+    assert "created_at" not in params

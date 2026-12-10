@@ -93,31 +93,14 @@ class ToolAwareSystem:
                 "correlation_middleware.continue_from(parent) "
                 "or CorrelationContext.new(...))."
             )
-        payload: dict[str, JsonValue] = {
-            "tool": tool_name,
-            "params": dict(params),
-        }
-        # Pre-compute the event_id (only when the caller
-        # opted in via ``idempotency_key=``; otherwise
-        # ``Event.create`` derives it). The helper below
-        # owns the if/or/return so the public method
-        # stays CC ≤ 2 (ratchet rule).
-        eid = _stable_event_id_for_tool_request(
-            idempotency_key=idempotency_key,
-            causation_id=causation_id,
+        return build_tool_request_event(
             agent_id=agent_id,
             tool_name=tool_name,
-            payload=payload,
-        )
-        return Event.create(
-            event_id=eid,
-            event_type=f"tool.{tool_name}.requested",
-            agent_id=agent_id,
-            event_class="domain",
-            data=payload,
-            causation_id=cast("UUID | None", causation_id),
+            params=params,
             correlation=correlation,
+            causation_id=causation_id,
             producer_principal_id=producer_principal_id,
+            idempotency_key=idempotency_key,
         )
 
     def get_request(
@@ -149,6 +132,45 @@ class ToolAwareSystem:
         has_req = self.has_requested(view, request_event_id)
         has_comp = self.get_completion(view, request_event_id) is not None
         return has_req and not has_comp
+
+
+def build_tool_request_event(
+    *,
+    agent_id: str,
+    tool_name: str,
+    params: Mapping[str, JsonValue],
+    correlation: CorrelationContext | None,
+    causation_id: UUID | str | None = None,
+    producer_principal_id: str | None = None,
+    idempotency_key: str | None = None,
+) -> Event:
+    """Build a canonical ADR-036 ``tool.<name>.requested`` event
+    (``data={"tool": tool_name, "params": dict(params)}``).
+
+    Single producer path shared by ``ToolAwareSystem.request_tool``,
+    ``SagaSystem`` (forward and compensation), and ``FSMSystem``.
+    """
+    payload: dict[str, JsonValue] = {
+        "tool": tool_name,
+        "params": dict(params),
+    }
+    eid = _stable_event_id_for_tool_request(
+        idempotency_key=idempotency_key,
+        causation_id=str(causation_id) if causation_id is not None else None,
+        agent_id=agent_id,
+        tool_name=tool_name,
+        payload=payload,
+    )
+    return Event.create(
+        event_id=eid,
+        event_type=f"tool.{tool_name}.requested",
+        agent_id=agent_id,
+        event_class="domain",
+        data=payload,
+        causation_id=cast("UUID | None", causation_id),
+        correlation=correlation,
+        producer_principal_id=producer_principal_id,
+    )
 
 
 def _stable_event_id_for_tool_request(

@@ -8981,7 +8981,7 @@
       "rank": "A"
     },
     "src/kntgraph/concordos/fsm/_system.py": {
-      "mi": 66.89406298430293,
+      "mi": 66.84902614389384,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/__init__.py": {
@@ -9001,7 +9001,7 @@
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_dispatch.py": {
-      "mi": 71.70522765272923,
+      "mi": 68.92007886804203,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_records.py": {

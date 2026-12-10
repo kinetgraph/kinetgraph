@@ -129,7 +129,7 @@ from .router import ToolRouter
 # ``schema``), then imported the vertical's
 # ``arg_validation``.
 from .schema import FieldSpec, compute_schema_version, walk_schema
-from .system import ToolAwareSystem
+from .system import ToolAwareSystem, build_tool_request_event
 from .worker import tool_worker
 
 __all__ = [
@@ -153,6 +153,7 @@ __all__ = [
     "ToolRouter",
     "WorkerManager",
     "WorkerStrategyError",
+    "build_tool_request_event",
     "compute_schema_version",
     "default_acl",
     "default_factory_for",

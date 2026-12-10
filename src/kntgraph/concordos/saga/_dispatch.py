@@ -85,14 +85,14 @@ def dispatch_step(
         step_results=step_results,
         initial_params=initial_params,
     )
-    return emit(
-        saga,
-        trigger,
-        event_type=f"tool.{step_config.tool_name}.requested",
-        data={
-            "tool": step_config.tool_name,
-            "params": params,
-        },
+    from kntgraph.tools.system import build_tool_request_event
+
+    return build_tool_request_event(
+        agent_id=trigger.agent_id,
+        tool_name=step_config.tool_name,
+        params=params,
+        causation_id=trigger.event_id,
+        correlation=trigger.correlation,
     )
 
 
@@ -113,8 +113,8 @@ def enrich_params(
     initial_params: Mapping[str, JsonValue] | None = None,
 ) -> None:
     """Enrich the tool params from previous step results,
-    trigger/start payloads, and the ``ContinuityComponent``
-    (ADR-069 §9.2 item 2, ADR-072 §3.4.3).
+    trigger/start payloads, domain components, and the
+    ``ContinuityComponent`` (ADR-069 §9.2 item 2, ADR-072 §3.4.3).
 
     Resolution order for each field named in ``enrich_from``:
     1. Previous step results (explicit ``step_results`` from
@@ -122,7 +122,10 @@ def enrich_params(
     2. Direct fields in ``trigger.data``.
     3. Direct fields in ``initial_params`` (the preserved
        ``saga.<name>.started`` payload).
-    4. The agent's ``ContinuityComponent`` (``last_tools`` /
+    4. JSON-serialisable attributes on ``DomainComponent``
+       instances carried by ``view`` (via
+       ``collect_domain_components``).
+    5. The agent's ``ContinuityComponent`` (``last_tools`` /
        ``last_entities`` / ``last_categories``).
     """
     if step_results is not None:
@@ -133,9 +136,30 @@ def enrich_params(
     _enrich_from_mapping(step_config, trigger.data, params)
     if initial_params is not None:
         _enrich_from_mapping(step_config, initial_params, params)
+    _enrich_from_domain_components(step_config, view, params)
     continuity = view.get_component(ContinuityComponent)
     if continuity is not None:
         _enrich_from_continuity(step_config, continuity, params)
+
+
+def _enrich_from_domain_components(
+    step_config: SagaStepConfig,
+    view: AgentView,
+    params: dict[str, JsonValue],
+) -> None:
+    """Read JSON-serialisable ``enrich_from`` fields from the agent's
+    ``DomainComponent`` instances (same source as ``StepContext``)."""
+    from .._context import collect_domain_components
+
+    components = collect_domain_components(view)
+    for field in step_config.enrich_from:
+        if field in params:
+            continue
+        for comp in components.values():
+            val = getattr(comp, field, None)
+            if isinstance(val, (str, int, float, bool, list, dict)):
+                params.setdefault(field, val)
+                break
 
 
 def _enrich_from_step_results(
