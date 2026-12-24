@@ -41,19 +41,64 @@ def _validate_non_empty(value: str, field_name: str) -> None:
         raise ValueError(f"{field_name} must be a non-empty string.")
 
 
+def _validate_unique_non_empty(values: tuple[str, ...], field_name: str) -> None:
+    """Reject empty/whitespace strings and duplicates in a string tuple."""
+    seen: set[str] = set()
+    for value in values:
+        if not value or not value.strip():
+            raise ValueError(f"{field_name} must not contain empty values.")
+        if value in seen:
+            raise ValueError(f"{field_name} contains duplicate entry {value!r}.")
+        seen.add(value)
+
+
 def _validate_allowed_tools(allowed_tools: tuple[str, ...]) -> None:
     """Reject blank or duplicate tool names in ``RoleSpec.allowed_tools``."""
-    seen: set[str] = set()
-    for tool in allowed_tools:
-        if not tool or not tool.strip():
+    _validate_unique_non_empty(allowed_tools, "RoleSpec.allowed_tools")
+
+
+@dataclass(frozen=True, slots=True)
+class AgentInterface:
+    """Declarative boundary between an agent and its environment (ADR-090).
+
+    Follows the Ports & Adapters boundary: declares *what* enters and
+    leaves the agent without naming transport protocols or adapter
+    implementations (HTTP routes, webhooks, message brokers). Outbound
+    tool capabilities live in ``RoleSpec.allowed_tools``.
+
+    Attributes:
+        inbound_intents: Intent/event types ingested from external
+            driving adapters (HTTP gateway, messaging, schedulers).
+        inbound_events: Domain event types produced by other agents or
+            bounded contexts that this agent reacts to.
+        outbound_events: Domain event types emitted by this agent.
+        terminal_events: Subset of ``outbound_events`` that terminate a
+            process or are observed strictly outside the agent fleet.
+    """
+
+    inbound_intents: tuple[str, ...] = ()
+    inbound_events: tuple[str, ...] = ()
+    outbound_events: tuple[str, ...] = ()
+    terminal_events: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        _validate_unique_non_empty(
+            self.inbound_intents, "AgentInterface.inbound_intents"
+        )
+        _validate_unique_non_empty(self.inbound_events, "AgentInterface.inbound_events")
+        _validate_unique_non_empty(
+            self.outbound_events, "AgentInterface.outbound_events"
+        )
+        _validate_unique_non_empty(
+            self.terminal_events, "AgentInterface.terminal_events"
+        )
+        outbound = frozenset(self.outbound_events)
+        invalid_terminals = sorted(set(self.terminal_events) - outbound)
+        if invalid_terminals:
             raise ValueError(
-                "RoleSpec.allowed_tools must not contain empty tool names."
+                "AgentInterface.terminal_events must be a subset of "
+                f"outbound_events; unknown: {', '.join(invalid_terminals)}."
             )
-        if tool in seen:
-            raise ValueError(
-                f"RoleSpec.allowed_tools contains duplicate tool name {tool!r}."
-            )
-        seen.add(tool)
 
 
 def _validate_domain_types(domain_types: tuple[type[DomainComponent], ...]) -> None:
@@ -163,6 +208,9 @@ class AgentDefinition:
         role_projection_cls: The ``RoleProjection`` class instantiated
             by ``derive_bundle``. Verticals with a custom role event
             payload schema may pass a subclass here (ADR-088 §4).
+        interface: Declarative external interface (ports) describing
+            inbound intents, inter-agent inbound/outbound events, and
+            terminal events (ADR-090).
     """
 
     name: str
@@ -174,6 +222,7 @@ class AgentDefinition:
     extra_systems: tuple[WorldSystem, ...] = ()
     extra_projections: tuple[WorldProjection, ...] = ()
     role_projection_cls: type[RoleProjection] = RoleProjection
+    interface: AgentInterface = AgentInterface()
 
     def __post_init__(self) -> None:
         _validate_non_empty(self.name, "AgentDefinition.name")
@@ -264,4 +313,4 @@ class AgentDefinition:
             dispatcher.track_agent(agent_id)
 
 
-__all__ = ["AgentDefinition", "RoleSpec"]
+__all__ = ["AgentDefinition", "AgentInterface", "RoleSpec"]

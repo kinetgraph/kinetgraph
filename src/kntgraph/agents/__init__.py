@@ -44,12 +44,13 @@ See ADR-088 and ``docs/declarative_agent_modelling.md``.
 """
 
 from kntgraph.agents._bundle import AgentBundle
-from kntgraph.agents._definition import AgentDefinition, RoleSpec
+from kntgraph.agents._definition import AgentDefinition, AgentInterface, RoleSpec
 from kntgraph.agents._projection import RoleProjection
 
 __all__ = [
     "AgentBundle",
     "AgentDefinition",
+    "AgentInterface",
     "RoleProjection",
     "RoleSpec",
 ]

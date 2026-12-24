@@ -217,7 +217,16 @@ class AgentContractVerifier:
 
     @staticmethod
     def verify_fleet(definitions: Sequence[AgentDefinition]) -> None:
-        """Assert a collection of agent definitions has no colliding names."""
+        """Assert fleet-wide invariants across a collection of agents.
+
+        Checks:
+          1. No duplicate ``AgentDefinition.name`` (prevents catalog collision).
+          2. Every ``interface.inbound_events`` entry has at least one producing
+             agent declaring it in ``interface.outbound_events`` (ADR-090).
+          3. Every non-terminal ``interface.outbound_events`` entry is consumed
+             by at least one agent's ``interface.inbound_events`` (ADR-090).
+          4. No inter-agent event cycle exists without a terminal exit (ADR-090).
+        """
         seen: set[str] = set()
         for definition in definitions:
             if definition.name in seen:
@@ -226,3 +235,106 @@ class AgentContractVerifier:
                     f"ConcordoCatalog deduplicates by 'agent:<name>'."
                 )
             seen.add(definition.name)
+
+        _verify_fleet_topology(definitions)
+
+    @staticmethod
+    def render_fleet_mermaid(definitions: Sequence[AgentDefinition]) -> str:
+        """Render the fleet's event choreography as a Mermaid flowchart (ADR-090)."""
+        lines: list[str] = ["flowchart LR"]
+        consumers_by_event: dict[str, list[str]] = {}
+        for d in definitions:
+            for ev in d.interface.inbound_events:
+                consumers_by_event.setdefault(ev, []).append(d.name)
+
+        for d in definitions:
+            node_id = _mermaid_id(d.name)
+            lines.append(f'    {node_id}["{d.name}"]')
+            for intent in d.interface.inbound_intents:
+                ext_id = _mermaid_id(f"ext_{intent}")
+                lines.append(f'    {ext_id}(["external"]) -->|"{intent}"| {node_id}')
+            terminals = frozenset(d.interface.terminal_events)
+            for ev in d.interface.outbound_events:
+                for target in consumers_by_event.get(ev, ()):
+                    lines.append(f'    {node_id} -->|"{ev}"| {_mermaid_id(target)}')
+                if ev in terminals:
+                    term_id = _mermaid_id(f"term_{d.name}_{ev}")
+                    lines.append(f'    {node_id} -->|"{ev}"| {term_id}(("terminal"))')
+        return "\n".join(lines)
+
+
+def _mermaid_id(raw: str) -> str:
+    """Convert an arbitrary identifier into a Mermaid-safe node id."""
+    return "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in raw)
+
+
+def _verify_fleet_topology(definitions: Sequence[AgentDefinition]) -> None:
+    """Validate producer/consumer matching and acyclicity of non-terminal loops."""
+    producers: dict[str, list[str]] = {}
+    consumers: dict[str, list[str]] = {}
+    for d in definitions:
+        for ev in d.interface.outbound_events:
+            producers.setdefault(ev, []).append(d.name)
+        for ev in d.interface.inbound_events:
+            consumers.setdefault(ev, []).append(d.name)
+
+    for d in definitions:
+        for ev in d.interface.inbound_events:
+            if ev not in producers:
+                raise AgentContractViolation(
+                    f"Agent {d.name!r} declares inbound_event {ev!r} with no "
+                    f"producing agent in fleet (ADR-090)."
+                )
+        terminals = frozenset(d.interface.terminal_events)
+        for ev in d.interface.outbound_events:
+            if ev not in terminals and ev not in consumers:
+                raise AgentContractViolation(
+                    f"Agent {d.name!r} emits non-terminal outbound_event {ev!r} "
+                    f"with no consuming agent in fleet (ADR-090)."
+                )
+
+    _assert_no_non_terminal_cycles(definitions, consumers)
+
+
+def _assert_no_non_terminal_cycles(
+    definitions: Sequence[AgentDefinition],
+    consumers: dict[str, list[str]],
+) -> None:
+    """Reject event cycles where no participating agent has a terminal exit."""
+    adjacency: dict[str, set[str]] = {d.name: set() for d in definitions}
+    has_terminal = {d.name: bool(d.interface.terminal_events) for d in definitions}
+    for d in definitions:
+        for ev in d.interface.outbound_events:
+            for target in consumers.get(ev, ()):
+                adjacency[d.name].add(target)
+
+    visited: set[str] = set()
+    for start in adjacency:
+        if start in visited:
+            continue
+        _dfs_non_terminal_cycle(start, [], adjacency, has_terminal, visited)
+
+
+def _dfs_non_terminal_cycle(
+    node: str,
+    stack: list[str],
+    adjacency: dict[str, set[str]],
+    has_terminal: dict[str, bool],
+    visited: set[str],
+) -> None:
+    """Depth-first search flagging cycles whose members all lack terminal events."""
+    if node in stack:
+        cycle = stack[stack.index(node) :]
+        if not any(has_terminal[member] for member in cycle):
+            loop = " -> ".join([*cycle, node])
+            raise AgentContractViolation(
+                f"Non-terminal event cycle detected in fleet: {loop} (ADR-090)."
+            )
+        return
+    if node in visited:
+        return
+    stack.append(node)
+    for nxt in sorted(adjacency[node]):
+        _dfs_non_terminal_cycle(nxt, stack, adjacency, has_terminal, visited)
+    stack.pop()
+    visited.add(node)
