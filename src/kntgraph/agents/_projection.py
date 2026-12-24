@@ -49,13 +49,57 @@ class RoleProjection:
     Attributes:
         spec: The declared persona and capability policy.
         event_type: The role event type this projection listens to.
+        agent_id: Optional target agent identifier. When set, events
+            for other agents are ignored so multiple agents can share
+            one dispatcher without overwriting each other's policy.
+        match_persona: When ``True``, only events whose payload
+            ``persona`` matches ``spec.persona`` are projected.
     """
 
-    __slots__ = ("_event_type", "_spec")
+    __slots__ = ("_agent_id", "_event_type", "_match_persona", "_spec")
 
-    def __init__(self, spec: RoleSpec, event_type: str) -> None:
+    def __init__(
+        self,
+        spec: RoleSpec,
+        event_type: str,
+        *,
+        agent_id: str | None = None,
+        match_persona: bool = False,
+    ) -> None:
         self._spec = spec
         self._event_type = event_type
+        self._agent_id = agent_id
+        self._match_persona = match_persona
+
+    @property
+    def spec(self) -> RoleSpec:
+        """The declared persona and capability policy."""
+        return self._spec
+
+    @property
+    def event_type(self) -> str:
+        """The role event type this projection listens to."""
+        return self._event_type
+
+    @property
+    def agent_id(self) -> str | None:
+        """Optional agent identifier scoping this projection."""
+        return self._agent_id
+
+    @property
+    def match_persona(self) -> bool:
+        """Whether events must match ``spec.persona`` to be projected."""
+        return self._match_persona
+
+    def _matches(self, event: Event) -> bool:
+        """Return ``True`` when ``event`` is in scope for this projection."""
+        if event.event_type != self._event_type:
+            return False
+        if self._agent_id is not None and event.agent_id != self._agent_id:
+            return False
+        return not (
+            self._match_persona and event.data.get("persona") != self._spec.persona
+        )
 
     def __call__(self, world: World, events: list[Event]) -> World:
         """Project the role events of this batch onto their agents.
@@ -68,9 +112,7 @@ class RoleProjection:
             A new world with the role component materialised, or the
             same world when the batch carries no role event.
         """
-        role_events = [
-            event for event in events if event.event_type == self._event_type
-        ]
+        role_events = [event for event in events if self._matches(event)]
         if not role_events:
             return world
 

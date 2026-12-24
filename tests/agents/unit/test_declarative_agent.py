@@ -433,3 +433,110 @@ def test_agent_bundle_is_frozen() -> None:
 def test_agent_bundle_type_is_exported() -> None:
     """The bundle type is reachable from the package's public API."""
     assert AgentBundle.__name__ == "AgentBundle"
+
+
+# ---------------------------------------------------------------------------
+# Multi-agent RoleProjection scoping
+# ---------------------------------------------------------------------------
+
+
+def test_role_projection_exposes_read_only_properties() -> None:
+    """RoleProjection exposes its configuration as read-only attributes."""
+    spec = RoleSpec(persona="fulfilment", allowed_tools=("reserve_inventory",))
+    projection = RoleProjection(
+        spec=spec,
+        event_type=ROLE_EVENT,
+        agent_id="agent-1",
+        match_persona=True,
+    )
+
+    assert projection.spec is spec
+    assert projection.event_type == ROLE_EVENT
+    assert projection.agent_id == "agent-1"
+    assert projection.match_persona is True
+
+
+def test_role_projection_scoped_by_agent_id_ignores_other_agents() -> None:
+    """An agent-scoped projection ignores role events for other agents."""
+    spec_a = RoleSpec(persona="fulfilment", allowed_tools=("reserve_inventory",))
+    projection = RoleProjection(spec=spec_a, event_type=ROLE_EVENT, agent_id="agent-a")
+    world = (
+        WorldBuilder()
+        .with_agent(AgentViewBuilder("agent-a").with_trigger("order.submitted").build())
+        .with_agent(AgentViewBuilder("agent-b").with_trigger("order.submitted").build())
+        .build()
+    )
+
+    projected = projection(
+        world,
+        [
+            _role_event("agent-a", persona="fulfilment"),
+            _role_event("agent-b", persona="billing"),
+        ],
+    )
+
+    view_a = projected.get_agent("agent-a")
+    view_b = projected.get_agent("agent-b")
+    assert view_a is not None and view_a.get_component(RoleComponent) is not None
+    assert view_a.get_component(RoleComponent).allowed_tools == ["reserve_inventory"]  # type: ignore[union-attr]
+    assert view_b is not None and view_b.get_component(RoleComponent) is None
+
+
+def test_role_projection_scoped_by_persona_ignores_mismatched_persona() -> None:
+    """A persona-scoped projection only reacts to matching persona payloads."""
+    spec_a = RoleSpec(persona="fulfilment", allowed_tools=("reserve_inventory",))
+    projection = RoleProjection(spec=spec_a, event_type=ROLE_EVENT, match_persona=True)
+    world = (
+        WorldBuilder()
+        .with_agent(AgentViewBuilder("agent-a").with_trigger("order.submitted").build())
+        .with_agent(AgentViewBuilder("agent-b").with_trigger("order.submitted").build())
+        .build()
+    )
+
+    projected = projection(
+        world,
+        [
+            _role_event("agent-a", persona="fulfilment"),
+            _role_event("agent-b", persona="billing"),
+        ],
+    )
+
+    view_a = projected.get_agent("agent-a")
+    view_b = projected.get_agent("agent-b")
+    assert view_a is not None and view_a.get_component(RoleComponent) is not None
+    assert view_b is not None and view_b.get_component(RoleComponent) is None
+
+
+def test_two_agents_installed_on_same_dispatcher_do_not_clobber_roles() -> None:
+    """Two agents sharing role.assigned keep isolated tool policies."""
+    agent_a = _definition(
+        name="fulfilment",
+        persona=RoleSpec(persona="fulfilment", allowed_tools=("reserve_inventory",)),
+    )
+    agent_b = _definition(
+        name="billing",
+        persona=RoleSpec(persona="billing", allowed_tools=("charge_payment",)),
+    )
+    dispatcher = _dispatcher()
+    agent_a.install(dispatcher, principal=_principal("agent-a"))
+    agent_b.install(dispatcher, principal=_principal("agent-b"))
+
+    world = (
+        WorldBuilder()
+        .with_agent(AgentViewBuilder("agent-a").with_trigger("order.submitted").build())
+        .with_agent(AgentViewBuilder("agent-b").with_trigger("order.submitted").build())
+        .build()
+    )
+    events = [
+        _role_event("agent-a", persona="fulfilment"),
+        _role_event("agent-b", persona="billing"),
+    ]
+    for projection in dispatcher._projections:
+        world = projection(world, events)
+
+    role_a = world.get_agent("agent-a").get_component(RoleComponent)  # type: ignore[union-attr]
+    role_b = world.get_agent("agent-b").get_component(RoleComponent)  # type: ignore[union-attr]
+    assert role_a is not None
+    assert role_b is not None
+    assert role_a.allowed_tools == ["reserve_inventory"]
+    assert role_b.allowed_tools == ["charge_payment"]

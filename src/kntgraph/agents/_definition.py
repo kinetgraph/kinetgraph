@@ -98,13 +98,28 @@ class AgentDefinition:
     sagas: tuple[WorkflowSagaConcordo, ...] = ()
     domain_types: tuple[type[DomainComponent], ...] = ()
 
-    def bundle(self) -> AgentBundle:
+    def bundle(
+        self,
+        *,
+        agent_id: str | None = None,
+        match_persona: bool = False,
+    ) -> AgentBundle:
         """Derive the installable runtime.
 
         Ephemeral: built at install time and discarded. The bundle
         repeats no field of the definition, so the two cannot disagree.
+
+        Args:
+            agent_id: Optional agent identifier scoping the derived
+                ``RoleProjection`` to one agent instance.
+            match_persona: When ``True``, scope the derived
+                ``RoleProjection`` to events matching ``persona.persona``.
         """
-        return derive_bundle(self)
+        return derive_bundle(
+            self,
+            agent_id=agent_id,
+            match_persona=match_persona,
+        )
 
     def install(
         self,
@@ -117,13 +132,13 @@ class AgentDefinition:
         The principal is the host's runtime credential; it is never
         stored in the definition (ADR-088 §2.4). Its ``agent_id``
         identifies the agent being installed, so the dispatcher is told
-        to watch it.
+        to watch it and the derived ``RoleProjection`` is scoped to it.
 
         Args:
             dispatcher: The dispatcher that owns the runtime.
             principal: The credential of the agent being installed.
         """
-        bundle = self.bundle()
+        bundle = self.bundle(agent_id=principal.agent_id)
         for system in bundle.systems:
             dispatcher.add_system(system)
         for projection in bundle.projections:

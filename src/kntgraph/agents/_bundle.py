@@ -50,11 +50,20 @@ class AgentBundle:
     projections: tuple[WorldProjection, ...]
 
 
-def derive_bundle(definition: AgentDefinition) -> AgentBundle:
+def derive_bundle(
+    definition: AgentDefinition,
+    *,
+    agent_id: str | None = None,
+    match_persona: bool = False,
+) -> AgentBundle:
     """Derive the installable runtime from a declaration.
 
     Args:
         definition: The agent to derive.
+        agent_id: Optional agent identifier scoping the derived
+            ``RoleProjection`` to a single agent instance.
+        match_persona: When ``True``, scope the derived
+            ``RoleProjection`` to events matching ``persona.persona``.
 
     Returns:
         The bundle of systems and projections to register.
@@ -68,7 +77,12 @@ def derive_bundle(definition: AgentDefinition) -> AgentBundle:
         systems.extend(saga.systems)
         projections.extend(saga.projections)
     projections.append(
-        RoleProjection(spec=definition.persona, event_type=definition.role_event_type)
+        RoleProjection(
+            spec=definition.persona,
+            event_type=definition.role_event_type,
+            agent_id=agent_id,
+            match_persona=match_persona,
+        )
     )
     return AgentBundle(
         name=f"agent:{definition.name}",
