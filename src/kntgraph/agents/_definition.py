@@ -14,17 +14,21 @@ See ADR-088 §2.2 and §3.4.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from kntgraph.agents._bundle import AgentBundle, derive_bundle
-from kntgraph.concordos.fsm import BusinessFSMConcordo
-from kntgraph.concordos.saga import WorkflowSagaConcordo
+from kntgraph.agents._projection import RoleProjection
+from kntgraph.concordos.fsm import BusinessFSMConcordo, FSMConfig
+from kntgraph.concordos.saga import SagaConfig, WorkflowSagaConcordo
 from kntgraph.core.components.role import RoleComponent
 from kntgraph.core.world.component import DomainComponent
 
 if TYPE_CHECKING:
+    from kntgraph.core.system import WorldSystem
     from kntgraph.runner.reactive import ReactiveDispatcher
+    from kntgraph.runner.reactive_extensions import WorldProjection
     from kntgraph.security.principal import Principal
 
 
@@ -69,11 +73,16 @@ def _validate_domain_types(domain_types: tuple[type[DomainComponent], ...]) -> N
         seen.add(comp_type)
 
 
-def _validate_sagas(sagas: tuple[WorkflowSagaConcordo, ...]) -> None:
+def _saga_config_of(saga: WorkflowSagaConcordo | SagaConfig) -> SagaConfig:
+    """Return the underlying ``SagaConfig`` of a Concordo or raw config."""
+    return saga if isinstance(saga, SagaConfig) else saga.config
+
+
+def _validate_sagas(sagas: tuple[WorkflowSagaConcordo | SagaConfig, ...]) -> None:
     """Reject duplicate saga config names on one agent."""
     seen: set[str] = set()
     for saga in sagas:
-        saga_name = saga.config.name
+        saga_name = _saga_config_of(saga).name
         if saga_name in seen:
             raise ValueError(
                 f"AgentDefinition.sagas contains duplicate saga name {saga_name!r}."
@@ -141,18 +150,30 @@ class AgentDefinition:
         role_event_type: The event type that assigns the role at
             runtime. Defaults to ``"role.assigned"``. The definition
             names the type, not the schema (ADR-088 §3.7).
-        fsm: The zero-token governance state machine, if any.
-        sagas: The deliberative tool-orchestration workflows.
+        fsm: The zero-token governance state machine (a ``BusinessFSMConcordo``
+            or raw ``FSMConfig``), if any.
+        sagas: The deliberative tool-orchestration workflows
+            (``WorkflowSagaConcordo`` or raw ``SagaConfig`` entries).
         domain_types: The concrete ``DomainComponent`` subclasses the
             agent's Specifications read via ``ctx.get_component``.
+        extra_systems: Additional ``WorldSystem`` instances appended to
+            the derived bundle.
+        extra_projections: Additional ``WorldProjection`` instances
+            appended to the derived bundle after ``RoleProjection``.
+        role_projection_cls: The ``RoleProjection`` class instantiated
+            by ``derive_bundle``. Verticals with a custom role event
+            payload schema may pass a subclass here (ADR-088 §4).
     """
 
     name: str
     persona: RoleSpec
     role_event_type: str = DEFAULT_ROLE_EVENT_TYPE
-    fsm: BusinessFSMConcordo | None = None
-    sagas: tuple[WorkflowSagaConcordo, ...] = ()
+    fsm: BusinessFSMConcordo | FSMConfig | None = None
+    sagas: tuple[WorkflowSagaConcordo | SagaConfig, ...] = ()
     domain_types: tuple[type[DomainComponent], ...] = ()
+    extra_systems: tuple[WorldSystem, ...] = ()
+    extra_projections: tuple[WorldProjection, ...] = ()
+    role_projection_cls: type[RoleProjection] = RoleProjection
 
     def __post_init__(self) -> None:
         _validate_non_empty(self.name, "AgentDefinition.name")
@@ -169,7 +190,7 @@ class AgentDefinition:
         """
         tools: set[str] = set()
         for saga in self.sagas:
-            for step in saga.config.steps:
+            for step in _saga_config_of(saga).steps:
                 if step.tool_name is not None:
                     tools.add(step.tool_name)
                 if step.compensate_tool is not None:
@@ -211,25 +232,36 @@ class AgentDefinition:
         self,
         dispatcher: ReactiveDispatcher,
         *,
-        principal: Principal,
+        principal: Principal | None = None,
+        agent_ids: Sequence[str] = (),
     ) -> None:
         """Register the derived systems and projections on the dispatcher.
 
-        The principal is the host's runtime credential; it is never
-        stored in the definition (ADR-088 §2.4). Its ``agent_id``
-        identifies the agent being installed, so the dispatcher is told
-        to watch it and the derived ``RoleProjection`` is scoped to it.
+        When ``principal`` is supplied (single-instance install), the
+        dispatcher watches ``principal.agent_id`` and the derived
+        ``RoleProjection`` is scoped to that agent unless additional
+        ``agent_ids`` are also passed. When neither is supplied, the
+        definition is installed as an archetype for any agent instance.
 
         Args:
             dispatcher: The dispatcher that owns the runtime.
-            principal: The credential of the agent being installed.
+            principal: Optional credential of a single agent instance.
+            agent_ids: Optional additional agent identifiers to track.
         """
-        bundle = self.bundle(agent_id=principal.agent_id)
+        tracked: list[str] = []
+        if principal is not None:
+            tracked.append(principal.agent_id)
+        tracked.extend(agent_ids)
+        scoped_agent_id = (
+            principal.agent_id if principal is not None and not agent_ids else None
+        )
+        bundle = self.bundle(agent_id=scoped_agent_id)
         for system in bundle.systems:
             dispatcher.add_system(system)
         for projection in bundle.projections:
             dispatcher.add_projection(projection)
-        dispatcher.track_agent(principal.agent_id)
+        for agent_id in tracked:
+            dispatcher.track_agent(agent_id)
 
 
 __all__ = ["AgentDefinition", "RoleSpec"]
