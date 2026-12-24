@@ -28,6 +28,59 @@ if TYPE_CHECKING:
     from kntgraph.security.principal import Principal
 
 
+DEFAULT_ROLE_EVENT_TYPE = "role.assigned"
+
+
+def _validate_non_empty(value: str, field_name: str) -> None:
+    """Reject empty or whitespace-only identifiers."""
+    if not value or not value.strip():
+        raise ValueError(f"{field_name} must be a non-empty string.")
+
+
+def _validate_allowed_tools(allowed_tools: tuple[str, ...]) -> None:
+    """Reject blank or duplicate tool names in ``RoleSpec.allowed_tools``."""
+    seen: set[str] = set()
+    for tool in allowed_tools:
+        if not tool or not tool.strip():
+            raise ValueError(
+                "RoleSpec.allowed_tools must not contain empty tool names."
+            )
+        if tool in seen:
+            raise ValueError(
+                f"RoleSpec.allowed_tools contains duplicate tool name {tool!r}."
+            )
+        seen.add(tool)
+
+
+def _validate_domain_types(domain_types: tuple[type[DomainComponent], ...]) -> None:
+    """Reject the abstract ``DomainComponent`` base and duplicate entries."""
+    seen: set[type[DomainComponent]] = set()
+    for comp_type in domain_types:
+        if comp_type is DomainComponent:
+            raise ValueError(
+                "AgentDefinition.domain_types must list concrete "
+                "DomainComponent subclasses, not the abstract base."
+            )
+        if comp_type in seen:
+            raise ValueError(
+                f"AgentDefinition.domain_types contains duplicate entry "
+                f"{comp_type.__name__!r}."
+            )
+        seen.add(comp_type)
+
+
+def _validate_sagas(sagas: tuple[WorkflowSagaConcordo, ...]) -> None:
+    """Reject duplicate saga config names on one agent."""
+    seen: set[str] = set()
+    for saga in sagas:
+        saga_name = saga.config.name
+        if saga_name in seen:
+            raise ValueError(
+                f"AgentDefinition.sagas contains duplicate saga name {saga_name!r}."
+            )
+        seen.add(saga_name)
+
+
 @dataclass(frozen=True, slots=True)
 class RoleSpec:
     """The persona and capability policy of an agent.
@@ -45,6 +98,10 @@ class RoleSpec:
 
     persona: str
     allowed_tools: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        _validate_non_empty(self.persona, "RoleSpec.persona")
+        _validate_allowed_tools(self.allowed_tools)
 
     def to_component(
         self,
@@ -82,21 +139,50 @@ class AgentDefinition:
             identifier (``agent:<name>``).
         persona: The persona and capability policy.
         role_event_type: The event type that assigns the role at
-            runtime. The definition names the type, not the schema
-            (ADR-088 §3.7).
+            runtime. Defaults to ``"role.assigned"``. The definition
+            names the type, not the schema (ADR-088 §3.7).
         fsm: The zero-token governance state machine, if any.
         sagas: The deliberative tool-orchestration workflows.
-        domain_types: The ``DomainComponent`` subclasses the agent's
-            Specifications read. Inert until the type-indexed domain
-            access lands (DEBT §2.42 open item 1).
+        domain_types: The concrete ``DomainComponent`` subclasses the
+            agent's Specifications read via ``ctx.get_component``.
     """
 
     name: str
     persona: RoleSpec
-    role_event_type: str
+    role_event_type: str = DEFAULT_ROLE_EVENT_TYPE
     fsm: BusinessFSMConcordo | None = None
     sagas: tuple[WorkflowSagaConcordo, ...] = ()
     domain_types: tuple[type[DomainComponent], ...] = ()
+
+    def __post_init__(self) -> None:
+        _validate_non_empty(self.name, "AgentDefinition.name")
+        _validate_non_empty(self.role_event_type, "AgentDefinition.role_event_type")
+        _validate_domain_types(self.domain_types)
+        _validate_sagas(self.sagas)
+
+    def referenced_tools(self) -> frozenset[str]:
+        """Return every tool name referenced by this agent's sagas.
+
+        Includes both forward step tools (``tool_name``) and rollback
+        tools (``compensate_tool``), ignoring human steps whose tool
+        name is ``None``.
+        """
+        tools: set[str] = set()
+        for saga in self.sagas:
+            for step in saga.config.steps:
+                if step.tool_name is not None:
+                    tools.add(step.tool_name)
+                if step.compensate_tool is not None:
+                    tools.add(step.compensate_tool)
+        return frozenset(tools)
+
+    def missing_allowed_tools(self) -> frozenset[str]:
+        """Return saga tools not declared in ``persona.allowed_tools``.
+
+        An empty set means every tool the agent's sagas can dispatch
+        (including compensation tools) is permitted by its role policy.
+        """
+        return self.referenced_tools() - frozenset(self.persona.allowed_tools)
 
     def bundle(
         self,

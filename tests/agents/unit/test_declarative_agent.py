@@ -540,3 +540,81 @@ def test_two_agents_installed_on_same_dispatcher_do_not_clobber_roles() -> None:
     assert role_b is not None
     assert role_a.allowed_tools == ["reserve_inventory"]
     assert role_b.allowed_tools == ["charge_payment"]
+
+
+# ---------------------------------------------------------------------------
+# Validation and introspection
+# ---------------------------------------------------------------------------
+
+
+def test_role_spec_rejects_empty_persona() -> None:
+    """RoleSpec requires a non-empty persona name."""
+    with pytest.raises(ValueError, match="persona"):
+        RoleSpec(persona="")
+    with pytest.raises(ValueError, match="persona"):
+        RoleSpec(persona="   ")
+
+
+def test_role_spec_rejects_empty_or_duplicate_allowed_tools() -> None:
+    """RoleSpec rejects blank and duplicate tool names."""
+    with pytest.raises(ValueError, match="allowed_tools"):
+        RoleSpec(persona="fulfilment", allowed_tools=("",))
+    with pytest.raises(ValueError, match="duplicate"):
+        RoleSpec(persona="fulfilment", allowed_tools=("reserve", "reserve"))
+
+
+def test_agent_definition_defaults_role_event_type() -> None:
+    """role_event_type defaults to 'role.assigned'."""
+    definition = AgentDefinition(
+        name="checkout",
+        persona=RoleSpec(persona="fulfilment"),
+    )
+
+    assert definition.role_event_type == "role.assigned"
+
+
+def test_agent_definition_rejects_empty_name_or_role_event_type() -> None:
+    """AgentDefinition rejects blank name or role_event_type."""
+    with pytest.raises(ValueError, match="name"):
+        _definition(name="   ")
+    with pytest.raises(ValueError, match="role_event_type"):
+        _definition(role_event_type="")
+
+
+def test_agent_definition_rejects_abstract_or_duplicate_domain_types() -> None:
+    """domain_types must contain unique concrete DomainComponent subclasses."""
+    with pytest.raises(ValueError, match="DomainComponent"):
+        _definition(domain_types=(DomainComponent,))
+    with pytest.raises(ValueError, match="duplicate"):
+        _definition(domain_types=(OrderComponent, OrderComponent))
+
+
+def test_agent_definition_rejects_duplicate_saga_names() -> None:
+    """Two sagas sharing a config name cannot coexist on one agent."""
+    saga_a = WorkflowSagaConcordo(config=_saga_config())
+    saga_b = WorkflowSagaConcordo(config=_saga_config())
+
+    with pytest.raises(ValueError, match="duplicate saga"):
+        _definition(sagas=(saga_a, saga_b))
+
+
+def test_agent_definition_referenced_tools_and_missing_allowed_tools() -> None:
+    """Introspection surfaces saga tools and gaps against allowed_tools."""
+    definition = _definition(
+        persona=RoleSpec(persona="fulfilment", allowed_tools=("reserve_inventory",)),
+        sagas=(WorkflowSagaConcordo(config=_saga_config()),),
+    )
+
+    assert definition.referenced_tools() == frozenset(
+        {"reserve_inventory", "release_inventory"}
+    )
+    assert definition.missing_allowed_tools() == frozenset({"release_inventory"})
+
+    covered = _definition(
+        persona=RoleSpec(
+            persona="fulfilment",
+            allowed_tools=("reserve_inventory", "release_inventory"),
+        ),
+        sagas=(WorkflowSagaConcordo(config=_saga_config()),),
+    )
+    assert covered.missing_allowed_tools() == frozenset()
