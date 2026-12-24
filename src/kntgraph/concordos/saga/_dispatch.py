@@ -24,7 +24,6 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from kntgraph.core.components.memory import ContinuityComponent
-from kntgraph.core.components.role import RoleComponent, has_tool_access
 
 if TYPE_CHECKING:
     from kntgraph.concordos.base import ViewTrigger
@@ -34,49 +33,12 @@ if TYPE_CHECKING:
     from kntgraph.core.world.view import AgentView
 
 
-__all__ = ["check_gate2_tool_access", "dispatch_step", "enrich_params"]
+__all__ = ["dispatch_step", "enrich_params"]
 
 
 # Reuse the canonical ``_SagaSystemLike`` Protocol from
 # ``_records.py`` (single source of truth).
 from ._records import _SagaSystemLike
-
-
-def check_gate2_tool_access(
-    saga: _SagaSystemLike,
-    view: AgentView,
-    tool_name: str,
-    trigger: ViewTrigger,
-    *,
-    saga_id: JsonValue,
-    extra_data: Mapping[str, JsonValue] | None = None,
-) -> Event | None:
-    """Enforce Gate 2 (ADR-060 §3.0) before a saga emits a tool request.
-
-    Returns a ``tool.<tool_name>.failed`` event with
-    ``error="permission_denied"`` when the agent carries a
-    ``RoleComponent`` that does not admit ``tool_name``, or ``None``
-    when the request is permitted.
-    """
-    role = view.components.get(RoleComponent)
-    if has_tool_access(role, tool_name):
-        return None
-    from ._records import emit
-
-    payload: dict[str, JsonValue] = {
-        "saga_id": saga_id,
-        "tool_name": tool_name,
-        "error": "permission_denied",
-        "source": "saga_gate2",
-    }
-    if extra_data:
-        payload.update(extra_data)
-    return emit(
-        saga,
-        trigger,
-        event_type=f"tool.{tool_name}.failed",
-        data=payload,
-    )
 
 
 def dispatch_step(
@@ -102,6 +64,7 @@ def dispatch_step(
     ``saga.<step_name>.rejected`` event arrives
     (ADR-069 §9.2 item 3).
     """
+    from ._gate2 import emit_tool_or_gate2_denied
     from ._records import emit
 
     if step_config.tool_name is None:
@@ -111,18 +74,8 @@ def dispatch_step(
             event_type=(f"saga.{saga._cfg.name}.{step_config.name}.awaiting_approval"),
             data={"step_name": step_config.name},
         )
-    resolved_saga_id = _resolve_saga_id(saga_id, trigger)
-    denied = check_gate2_tool_access(
-        saga,
-        view,
-        step_config.tool_name,
-        trigger,
-        saga_id=resolved_saga_id,
-    )
-    if denied is not None:
-        return denied
     params: dict[str, JsonValue] = {
-        "saga_id": resolved_saga_id,
+        "saga_id": _resolve_saga_id(saga_id, trigger),
     }
     enrich_params(
         saga,
@@ -133,15 +86,7 @@ def dispatch_step(
         step_results=step_results,
         initial_params=initial_params,
     )
-    from kntgraph.tools.system import build_tool_request_event
-
-    return build_tool_request_event(
-        agent_id=trigger.agent_id,
-        tool_name=step_config.tool_name,
-        params=params,
-        causation_id=trigger.event_id,
-        correlation=trigger.correlation,
-    )
+    return emit_tool_or_gate2_denied(saga, view, step_config.tool_name, params, trigger)
 
 
 def _resolve_saga_id(saga_id: str | None, trigger: ViewTrigger) -> JsonValue:
