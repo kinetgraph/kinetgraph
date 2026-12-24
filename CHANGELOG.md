@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.4] — 2026-12-24
+
 ### Added
 - **Agent contract verifier (`AgentContractVerifier`).**
   `kntgraph.testing` now exports `AgentContractVerifier` and
@@ -62,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   when no `RoleComponent` is present). Updated
   `examples/30_declarative_agent_modelling.py` so its
   `allowed_tools` covers compensation tools as well.
+
 
 ## [0.20.3] — 2026-12-10
 
