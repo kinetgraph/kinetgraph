@@ -21,6 +21,10 @@ Public surface:
     a ``WorldSystem`` inside a correlation scope (ADR-037).
 """
 
+from .agent_harness import (
+    AgentContractVerifier,
+    AgentContractViolation,
+)
 from .clock import fixed_now
 from .concordo_harness import (
     AdapterContractVerifier,
@@ -43,6 +47,8 @@ from .world_builder import (
 __all__ = [
     "AdapterContractVerifier",
     "AdapterContractViolation",
+    "AgentContractVerifier",
+    "AgentContractViolation",
     "AgentViewBuilder",
     "ContractViolation",
     "FSMContractVerifier",
