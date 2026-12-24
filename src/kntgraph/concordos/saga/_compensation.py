@@ -139,6 +139,19 @@ def begin_compensation(
         )
         from kntgraph.tools.system import build_tool_request_event
 
+        from ._dispatch import check_gate2_tool_access
+
+        denied = check_gate2_tool_access(
+            saga,
+            view,
+            step_cfg.compensate_tool,
+            trigger,
+            saga_id=progress.saga_id,
+            extra_data={"compensating_step": step_name},
+        )
+        if denied is not None:
+            out.append(denied)
+            continue
         comp_params: dict[str, JsonValue] = {
             "saga_id": progress.saga_id,
             "compensating_step": step_name,

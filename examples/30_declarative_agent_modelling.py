@@ -218,7 +218,14 @@ ORDER_AGENT = AgentDefinition(
     name="order-fulfilment",
     persona=RoleSpec(
         persona="fulfilment",
-        allowed_tools=("reserve_inventory", "charge_payment", "create_shipment"),
+        allowed_tools=(
+            "reserve_inventory",
+            "release_inventory",
+            "charge_payment",
+            "refund_payment",
+            "create_shipment",
+            "cancel_shipment",
+        ),
     ),
     role_event_type="role.assigned",
     fsm=BusinessFSMConcordo(config=ORDER_FSM),
