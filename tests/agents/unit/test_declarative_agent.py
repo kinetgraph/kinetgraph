@@ -433,3 +433,300 @@ def test_agent_bundle_is_frozen() -> None:
 def test_agent_bundle_type_is_exported() -> None:
     """The bundle type is reachable from the package's public API."""
     assert AgentBundle.__name__ == "AgentBundle"
+
+
+# ---------------------------------------------------------------------------
+# Multi-agent RoleProjection scoping
+# ---------------------------------------------------------------------------
+
+
+def test_role_projection_exposes_read_only_properties() -> None:
+    """RoleProjection exposes its configuration as read-only attributes."""
+    spec = RoleSpec(persona="fulfilment", allowed_tools=("reserve_inventory",))
+    projection = RoleProjection(
+        spec=spec,
+        event_type=ROLE_EVENT,
+        agent_id="agent-1",
+        match_persona=True,
+    )
+
+    assert projection.spec is spec
+    assert projection.event_type == ROLE_EVENT
+    assert projection.agent_id == "agent-1"
+    assert projection.match_persona is True
+
+
+def test_role_projection_scoped_by_agent_id_ignores_other_agents() -> None:
+    """An agent-scoped projection ignores role events for other agents."""
+    spec_a = RoleSpec(persona="fulfilment", allowed_tools=("reserve_inventory",))
+    projection = RoleProjection(spec=spec_a, event_type=ROLE_EVENT, agent_id="agent-a")
+    world = (
+        WorldBuilder()
+        .with_agent(AgentViewBuilder("agent-a").with_trigger("order.submitted").build())
+        .with_agent(AgentViewBuilder("agent-b").with_trigger("order.submitted").build())
+        .build()
+    )
+
+    projected = projection(
+        world,
+        [
+            _role_event("agent-a", persona="fulfilment"),
+            _role_event("agent-b", persona="billing"),
+        ],
+    )
+
+    view_a = projected.get_agent("agent-a")
+    view_b = projected.get_agent("agent-b")
+    assert view_a is not None and view_a.get_component(RoleComponent) is not None
+    assert view_a.get_component(RoleComponent).allowed_tools == ["reserve_inventory"]  # type: ignore[union-attr]
+    assert view_b is not None and view_b.get_component(RoleComponent) is None
+
+
+def test_role_projection_scoped_by_persona_ignores_mismatched_persona() -> None:
+    """A persona-scoped projection only reacts to matching persona payloads."""
+    spec_a = RoleSpec(persona="fulfilment", allowed_tools=("reserve_inventory",))
+    projection = RoleProjection(spec=spec_a, event_type=ROLE_EVENT, match_persona=True)
+    world = (
+        WorldBuilder()
+        .with_agent(AgentViewBuilder("agent-a").with_trigger("order.submitted").build())
+        .with_agent(AgentViewBuilder("agent-b").with_trigger("order.submitted").build())
+        .build()
+    )
+
+    projected = projection(
+        world,
+        [
+            _role_event("agent-a", persona="fulfilment"),
+            _role_event("agent-b", persona="billing"),
+        ],
+    )
+
+    view_a = projected.get_agent("agent-a")
+    view_b = projected.get_agent("agent-b")
+    assert view_a is not None and view_a.get_component(RoleComponent) is not None
+    assert view_b is not None and view_b.get_component(RoleComponent) is None
+
+
+def test_two_agents_installed_on_same_dispatcher_do_not_clobber_roles() -> None:
+    """Two agents sharing role.assigned keep isolated tool policies."""
+    agent_a = _definition(
+        name="fulfilment",
+        persona=RoleSpec(persona="fulfilment", allowed_tools=("reserve_inventory",)),
+    )
+    agent_b = _definition(
+        name="billing",
+        persona=RoleSpec(persona="billing", allowed_tools=("charge_payment",)),
+    )
+    dispatcher = _dispatcher()
+    agent_a.install(dispatcher, principal=_principal("agent-a"))
+    agent_b.install(dispatcher, principal=_principal("agent-b"))
+
+    world = (
+        WorldBuilder()
+        .with_agent(AgentViewBuilder("agent-a").with_trigger("order.submitted").build())
+        .with_agent(AgentViewBuilder("agent-b").with_trigger("order.submitted").build())
+        .build()
+    )
+    events = [
+        _role_event("agent-a", persona="fulfilment"),
+        _role_event("agent-b", persona="billing"),
+    ]
+    for projection in dispatcher._projections:
+        world = projection(world, events)
+
+    role_a = world.get_agent("agent-a").get_component(RoleComponent)  # type: ignore[union-attr]
+    role_b = world.get_agent("agent-b").get_component(RoleComponent)  # type: ignore[union-attr]
+    assert role_a is not None
+    assert role_b is not None
+    assert role_a.allowed_tools == ["reserve_inventory"]
+    assert role_b.allowed_tools == ["charge_payment"]
+
+
+# ---------------------------------------------------------------------------
+# Validation and introspection
+# ---------------------------------------------------------------------------
+
+
+def test_role_spec_rejects_empty_persona() -> None:
+    """RoleSpec requires a non-empty persona name."""
+    with pytest.raises(ValueError, match="persona"):
+        RoleSpec(persona="")
+    with pytest.raises(ValueError, match="persona"):
+        RoleSpec(persona="   ")
+
+
+def test_role_spec_rejects_empty_or_duplicate_allowed_tools() -> None:
+    """RoleSpec rejects blank and duplicate tool names."""
+    with pytest.raises(ValueError, match="allowed_tools"):
+        RoleSpec(persona="fulfilment", allowed_tools=("",))
+    with pytest.raises(ValueError, match="duplicate"):
+        RoleSpec(persona="fulfilment", allowed_tools=("reserve", "reserve"))
+
+
+def test_agent_definition_defaults_role_event_type() -> None:
+    """role_event_type defaults to 'role.assigned'."""
+    definition = AgentDefinition(
+        name="checkout",
+        persona=RoleSpec(persona="fulfilment"),
+    )
+
+    assert definition.role_event_type == "role.assigned"
+
+
+def test_agent_definition_rejects_empty_name_or_role_event_type() -> None:
+    """AgentDefinition rejects blank name or role_event_type."""
+    with pytest.raises(ValueError, match="name"):
+        _definition(name="   ")
+    with pytest.raises(ValueError, match="role_event_type"):
+        _definition(role_event_type="")
+
+
+def test_agent_definition_rejects_abstract_or_duplicate_domain_types() -> None:
+    """domain_types must contain unique concrete DomainComponent subclasses."""
+    with pytest.raises(ValueError, match="DomainComponent"):
+        _definition(domain_types=(DomainComponent,))
+    with pytest.raises(ValueError, match="duplicate"):
+        _definition(domain_types=(OrderComponent, OrderComponent))
+
+
+def test_agent_definition_rejects_duplicate_saga_names() -> None:
+    """Two sagas sharing a config name cannot coexist on one agent."""
+    saga_a = WorkflowSagaConcordo(config=_saga_config())
+    saga_b = WorkflowSagaConcordo(config=_saga_config())
+
+    with pytest.raises(ValueError, match="duplicate saga"):
+        _definition(sagas=(saga_a, saga_b))
+
+
+def test_agent_definition_referenced_tools_and_missing_allowed_tools() -> None:
+    """Introspection surfaces saga tools and gaps against allowed_tools."""
+    definition = _definition(
+        persona=RoleSpec(persona="fulfilment", allowed_tools=("reserve_inventory",)),
+        sagas=(WorkflowSagaConcordo(config=_saga_config()),),
+    )
+
+    assert definition.referenced_tools() == frozenset(
+        {"reserve_inventory", "release_inventory"}
+    )
+    assert definition.missing_allowed_tools() == frozenset({"release_inventory"})
+
+    covered = _definition(
+        persona=RoleSpec(
+            persona="fulfilment",
+            allowed_tools=("reserve_inventory", "release_inventory"),
+        ),
+        sagas=(WorkflowSagaConcordo(config=_saga_config()),),
+    )
+    assert covered.missing_allowed_tools() == frozenset()
+
+
+# ---------------------------------------------------------------------------
+# Raw configs, extensibility, and archetype install
+# ---------------------------------------------------------------------------
+
+
+def test_agent_definition_accepts_raw_fsm_and_saga_configs() -> None:
+    """AgentDefinition accepts pure FSMConfig and SagaConfig directly."""
+    definition = AgentDefinition(
+        name="checkout",
+        persona=RoleSpec(
+            persona="fulfilment",
+            allowed_tools=("reserve_inventory", "release_inventory"),
+        ),
+        fsm=_fsm_config(),
+        sagas=(_saga_config(),),
+    )
+
+    assert definition.referenced_tools() == frozenset(
+        {"reserve_inventory", "release_inventory"}
+    )
+    bundle = definition.bundle()
+    assert [type(s).__name__ for s in bundle.systems] == [
+        "FSMSystem",
+        "SagaSystem",
+        "SagaTimeoutSystem",
+    ]
+    assert [type(p).__name__ for p in bundle.projections] == [
+        "FSMProjection",
+        "SagaProjection",
+        "RoleProjection",
+    ]
+
+
+def test_agent_definition_rejects_duplicate_raw_saga_config_names() -> None:
+    """Duplicate SagaConfig names are rejected just like Concordo duplicates."""
+    with pytest.raises(ValueError, match="duplicate saga"):
+        _definition(sagas=(_saga_config(), _saga_config()))
+
+
+def test_agent_definition_includes_extra_systems_and_projections() -> None:
+    """Custom systems and projections are appended to the derived bundle."""
+
+    def _custom_system(world: World) -> list[Event]:
+        return []
+
+    def _custom_projection(world: World, events: list[Event]) -> World:
+        return world
+
+    definition = _definition(
+        extra_systems=(_custom_system,),
+        extra_projections=(_custom_projection,),
+    )
+
+    bundle = definition.bundle()
+    assert bundle.systems == (_custom_system,)
+    assert len(bundle.projections) == 2
+    assert isinstance(bundle.projections[0], RoleProjection)
+    assert bundle.projections[1] is _custom_projection
+
+
+def test_agent_definition_supports_custom_role_projection_subclass() -> None:
+    """Verticals can plug in a RoleProjection subclass declaratively."""
+
+    class _CustomRoleProjection(RoleProjection):
+        def _component_from(self, event: Event) -> RoleComponent:
+            prompt = event.data.get("custom_prompt")
+            return self.spec.to_component(
+                instructions=prompt if isinstance(prompt, str) else "",
+            )
+
+    definition = _definition(role_projection_cls=_CustomRoleProjection)
+    bundle = definition.bundle()
+    projection = bundle.projections[0]
+    assert isinstance(projection, _CustomRoleProjection)
+
+    event = Event.create(
+        event_type=ROLE_EVENT,
+        agent_id="agent-1",
+        event_class="domain",
+        correlation=CorrelationContext.new(),
+        data={"custom_prompt": "Custom instructions."},
+    )
+    projected = projection(_world_with_agent("agent-1"), [event])
+    view = projected.get_agent("agent-1")
+    assert view is not None
+    role = view.get_component(RoleComponent)
+    assert role is not None
+    assert role.instructions == "Custom instructions."
+
+
+def test_install_without_principal_supports_archetype_and_agent_ids() -> None:
+    """install() works without Principal and can track multiple agent_ids."""
+    dispatcher = _dispatcher()
+    definition = _definition()
+
+    definition.install(dispatcher, agent_ids=("order-1", "order-2"))
+
+    assert dispatcher._tracked_agents == {"order-1", "order-2"}
+    role_proj = dispatcher._projections[-1]
+    assert isinstance(role_proj, RoleProjection)
+    assert role_proj.agent_id is None
+
+
+def test_install_without_principal_or_agent_ids_tracks_nothing() -> None:
+    """Installing an archetype with no targets registers runtime only."""
+    dispatcher = _dispatcher()
+    _definition().install(dispatcher)
+
+    assert dispatcher._tracked_agents == set()
+    assert len(dispatcher._projections) == 1

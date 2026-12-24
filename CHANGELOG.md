@@ -15,6 +15,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Agent contract verifier (`AgentContractVerifier`).**
+  `kntgraph.testing` now exports `AgentContractVerifier` and
+  `AgentContractViolation` (ADR-088 §5, ADR-089) to verify
+  policy coherence (`allowed_tools` vs. saga tools),
+  `domain_types` alignment with the FSM, sub-concordo
+  contracts, bundle derivation, `RoleProjection` Gate 2
+  round-trips, and fleet name uniqueness.
+- **Validation and tool introspection on `RoleSpec` and
+  `AgentDefinition`.** Both dataclasses now validate
+  non-empty identifiers, reject blank/duplicate tools,
+  abstract `DomainComponent` entries, and duplicate saga
+  names in `__post_init__`. `AgentDefinition` also exposes
+  `referenced_tools()` and `missing_allowed_tools()`.
+- **Raw configs, extensibility hooks, and archetype install
+  on `AgentDefinition`.** `AgentDefinition` now accepts raw
+  `FSMConfig` and `SagaConfig` instances directly alongside
+  Concordos, supports `extra_systems`, `extra_projections`,
+  and custom `role_projection_cls` subclasses, defaults
+  `role_event_type` to `"role.assigned"`, and allows
+  `install(dispatcher, *, principal=None, agent_ids=())`
+  for multi-instance archetypes.
+
+### Changed
+- **Read-only properties on `RoleProjection`.** Exposes
+  `spec`, `event_type`, `agent_id`, and `match_persona` as
+  read-only properties matching its docstring, and cleaned
+  up the obsolete `kntgraph.agents` package docstring.
+
+### Fixed
+- **Multi-agent `RoleProjection` isolation.** Installing
+  multiple agents sharing `role.assigned` on the same
+  `ReactiveDispatcher` previously caused the last
+  `RoleProjection` to overwrite every agent's
+  `RoleComponent` policy. `RoleProjection` now supports
+  `agent_id` and `match_persona` scoping, and
+  `AgentDefinition.install(..., principal=...)` scopes the
+  derived projection to `principal.agent_id`.
+- **Gate 2 enforcement in `WorkflowSagaConcordo`.** Saga
+  step dispatch and compensation rollback now check
+  `RoleComponent.allowed_tools` via `has_tool_access`
+  before emitting `tool.<name>.requested`, emitting
+  `tool.<name>.failed` with `error="permission_denied"`
+  when disallowed (preserving legacy permissive behaviour
+  when no `RoleComponent` is present). Updated
+  `examples/30_declarative_agent_modelling.py` so its
+  `allowed_tools` covers compensation tools as well.
+
 ## [0.20.3] — 2026-12-10
 
 ### Added

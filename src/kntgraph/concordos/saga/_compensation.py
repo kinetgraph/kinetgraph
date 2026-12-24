@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING
 
 from .._context import build_step_context
 from ..base import ViewTrigger
+from ._gate2 import emit_tool_or_gate2_denied
 
 if TYPE_CHECKING:
     from kntgraph.concordos.saga._components import SagaProgressComponent
@@ -137,20 +138,17 @@ def begin_compensation(
                 },
             )
         )
-        from kntgraph.tools.system import build_tool_request_event
-
-        comp_params: dict[str, JsonValue] = {
-            "saga_id": progress.saga_id,
-            "compensating_step": step_name,
-            **step_result_payload(progress, step_name),
-        }
         out.append(
-            build_tool_request_event(
-                agent_id=trigger.agent_id,
-                tool_name=step_cfg.compensate_tool,
-                params=comp_params,
-                causation_id=trigger.event_id,
-                correlation=trigger.correlation,
+            emit_tool_or_gate2_denied(
+                saga,
+                view,
+                step_cfg.compensate_tool,
+                {
+                    "saga_id": progress.saga_id,
+                    "compensating_step": step_name,
+                    **step_result_payload(progress, step_name),
+                },
+                trigger,
             )
         )
     return out

@@ -21,7 +21,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from kntgraph.agents._projection import RoleProjection
+from kntgraph.concordos.fsm import BusinessFSMConcordo, FSMConfig
+from kntgraph.concordos.saga import SagaConfig, WorkflowSagaConcordo
 
 if TYPE_CHECKING:
     from kntgraph.agents._definition import AgentDefinition
@@ -50,11 +51,20 @@ class AgentBundle:
     projections: tuple[WorldProjection, ...]
 
 
-def derive_bundle(definition: AgentDefinition) -> AgentBundle:
+def derive_bundle(
+    definition: AgentDefinition,
+    *,
+    agent_id: str | None = None,
+    match_persona: bool = False,
+) -> AgentBundle:
     """Derive the installable runtime from a declaration.
 
     Args:
         definition: The agent to derive.
+        agent_id: Optional agent identifier scoping the derived
+            ``RoleProjection`` to a single agent instance.
+        match_persona: When ``True``, scope the derived
+            ``RoleProjection`` to events matching ``persona.persona``.
 
     Returns:
         The bundle of systems and projections to register.
@@ -62,14 +72,29 @@ def derive_bundle(definition: AgentDefinition) -> AgentBundle:
     systems: list[WorldSystem] = []
     projections: list[WorldProjection] = []
     if definition.fsm is not None:
-        systems.extend(definition.fsm.systems)
-        projections.extend(definition.fsm.projections)
+        fsm_concordo = (
+            BusinessFSMConcordo(config=definition.fsm)
+            if isinstance(definition.fsm, FSMConfig)
+            else definition.fsm
+        )
+        systems.extend(fsm_concordo.systems)
+        projections.extend(fsm_concordo.projections)
     for saga in definition.sagas:
-        systems.extend(saga.systems)
-        projections.extend(saga.projections)
+        saga_concordo = (
+            WorkflowSagaConcordo(config=saga) if isinstance(saga, SagaConfig) else saga
+        )
+        systems.extend(saga_concordo.systems)
+        projections.extend(saga_concordo.projections)
     projections.append(
-        RoleProjection(spec=definition.persona, event_type=definition.role_event_type)
+        definition.role_projection_cls(
+            spec=definition.persona,
+            event_type=definition.role_event_type,
+            agent_id=agent_id,
+            match_persona=match_persona,
+        )
     )
+    systems.extend(definition.extra_systems)
+    projections.extend(definition.extra_projections)
     return AgentBundle(
         name=f"agent:{definition.name}",
         systems=tuple(systems),
