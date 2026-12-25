@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # ADR-093: Declarative Agent Loader — Separating Agent Definition from Capability Implementation
 
-- **Status:** Proposed
+- **Status:** Accepted (Implemented 2026-12-24)
 - **Date:** 2026-12-24
 - **Author:** kinetgraph architecture team
 - **Related to:**
@@ -154,8 +154,8 @@ sagas:
 
 ## 4. Acceptance Criteria (When Implemented)
 
-- [ ] `AgentCapabilityRegistry` exists in `src/kntgraph/agents/` with built-in framework specs pre-registered and strict duplicate/unknown-name errors.
-- [ ] `load_agent_dict`, `load_agent_yaml`, and `load_agent_json` validate via Pydantic and return a frozen `AgentDefinition` (including wired `FSMTransition.guard` and `SagaStepConfig` specs via `all_of`/`any_of`/`not`).
-- [ ] Loaded definitions pass `AgentContractVerifier` end-to-end without special cases.
-- [ ] No arbitrary `importlib` execution from YAML strings; only explicitly registered capabilities can be bound.
-- [ ] `tests/architecture/test_agent_awareness.py` and `scripts/design_gate.py` pass with zero boundary violations.
+- [x] `AgentCapabilityRegistry` exists in `src/kntgraph/agents/` with built-in framework specs pre-registered and strict duplicate/unknown-name errors.
+- [x] `load_agent_dict`, `load_agent_yaml`, and `load_agent_json` validate via Pydantic and return a frozen `AgentDefinition` (including wired `FSMTransition.guard` and `SagaStepConfig` specs via `all_of`/`any_of`/`not`).
+- [x] Loaded definitions pass `AgentContractVerifier` end-to-end without special cases.
+- [x] No arbitrary `importlib` execution from YAML strings; only explicitly registered capabilities can be bound.
+- [x] `tests/architecture/test_agent_awareness.py` and `scripts/design_gate.py` pass with zero boundary violations.
