@@ -127,23 +127,19 @@ class SagaSystem:
         return out
 
     def _events_for_agent(self, view: AgentView, world: World) -> list[Event]:
-        saga = view.get_component(SagaProgressComponent)
-        if saga is None:
-            return []
+        from ._versioning import dispatch_versioned_agent
 
-        # The trigger is derived from the view, exactly as the
-        # FSM does (§3.4): ``view.domain_phase`` is the last
-        # domain event's type, ``view.last_event_id`` its id,
-        # and ``view.components[trigger_type]`` its data (the
-        # default fold installs the event payload under a
-        # component keyed by the event_type). Correlation comes
-        # from the middleware (non-None inside a tick, ADR-037).
-        # No ``view.last_event`` envelope is required (ADR-069
-        # §11.16).
-        trigger = self._build_trigger(view)
-        if trigger is None:
-            return []
+        return dispatch_versioned_agent(
+            _saga_self(self), view, world, self._build_trigger, self._dispatch_agent
+        )
 
+    def _dispatch_agent(
+        self,
+        view: AgentView,
+        world: World,
+        saga: SagaProgressComponent,
+        trigger: ViewTrigger,
+    ) -> list[Event]:
         # Saga start
         if trigger.event_type == f"saga.{self._cfg.name}.started":
             return self._start(view, world, trigger, saga)

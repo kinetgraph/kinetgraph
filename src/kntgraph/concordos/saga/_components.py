@@ -84,3 +84,6 @@ class SagaProgressComponent(DomainComponent):
     # preserved across ticks so later steps can resolve ``enrich_from``
     # fields from initial saga inputs.
     initial_params: Mapping[str, JsonValue] = field(default_factory=dict)
+    # ``definition_version``: version pinned at saga start (ADR-092).
+    # ``None`` for legacy events persisted before ADR-092.
+    definition_version: str | None = None

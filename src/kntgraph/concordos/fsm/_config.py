@@ -61,6 +61,7 @@ class FSMConfig:
     transitions: Mapping[str, Mapping[str, FSMTransition]]
     on_entry: Mapping[str, str] = field(default_factory=dict)
     terminal: frozenset[str] = field(default_factory=frozenset)
+    version: str = "1.0"
 
     def __post_init__(self) -> None:
         if self.component_type is DomainComponent:
@@ -68,3 +69,6 @@ class FSMConfig:
                 "FSMConfig.component_type must be a concrete "
                 "DomainComponent subclass, not the abstract base."
             )
+        from kntgraph.concordos.saga._versioning import validate_version
+
+        validate_version(self.version, "FSMConfig.version")

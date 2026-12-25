@@ -223,10 +223,12 @@ class AgentDefinition:
     extra_projections: tuple[WorldProjection, ...] = ()
     role_projection_cls: type[RoleProjection] = RoleProjection
     interface: AgentInterface = AgentInterface()
+    version: str = "1.0"
 
     def __post_init__(self) -> None:
         _validate_non_empty(self.name, "AgentDefinition.name")
         _validate_non_empty(self.role_event_type, "AgentDefinition.role_event_type")
+        _validate_non_empty(self.version, "AgentDefinition.version")
         _validate_domain_types(self.domain_types)
         _validate_sagas(self.sagas)
 
