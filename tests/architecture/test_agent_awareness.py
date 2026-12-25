@@ -50,6 +50,7 @@ FRAMEWORK_PACKAGES = frozenset(
 #: Names that would betray agent-awareness in the framework.
 FORBIDDEN_NAMES = frozenset(
     {
+        "AgentCapabilityRegistry",
         "AgentDefinition",
         "AgentBundle",
         "AgentInterface",

@@ -45,12 +45,19 @@ See ADR-088 and ``docs/declarative_agent_modelling.md``.
 
 from kntgraph.agents._bundle import AgentBundle
 from kntgraph.agents._definition import AgentDefinition, AgentInterface, RoleSpec
+from kntgraph.agents._loader import load_agent_dict, load_agent_json, load_agent_yaml
 from kntgraph.agents._projection import RoleProjection
+from kntgraph.agents._registry import AgentCapabilityRegistry, AgentLoaderError
 
 __all__ = [
     "AgentBundle",
+    "AgentCapabilityRegistry",
     "AgentDefinition",
     "AgentInterface",
+    "AgentLoaderError",
     "RoleProjection",
     "RoleSpec",
+    "load_agent_dict",
+    "load_agent_json",
+    "load_agent_yaml",
 ]
