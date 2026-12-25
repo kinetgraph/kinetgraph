@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # ADR-092: Declarative Definition Versioning and In-Flight Replay Compatibility
 
-- **Status:** Proposed
+- **Status:** Accepted (Implemented 2026-12-24)
 - **Date:** 2026-12-24
 - **Author:** kinetgraph architecture team
 - **Related to:**
@@ -85,7 +85,7 @@ The derived bundle identifier remains stable for single-version installs (`agent
 
 ## 4. Acceptance Criteria (When Implemented)
 
-- [ ] `version: str = "1.0"` exists and is validated on `AgentDefinition`, `FSMConfig`, and `SagaConfig`.
-- [ ] `SagaProgressComponent.definition_version` is populated from `saga.<name>.started` and defaults to `None` for legacy events.
-- [ ] `SagaSystem` supports drain-only mode for retired versions and emits `saga.<name>.version_mismatch` on unhandled version mismatches.
-- [ ] Unit tests cover: legacy (`None`) compatibility, side-by-side `v1`/`v2` draining, and mismatch fail-fast behaviour.
+- [x] `version: str = "1.0"` exists and is validated on `AgentDefinition`, `FSMConfig`, and `SagaConfig`.
+- [x] `SagaProgressComponent.definition_version` is populated from `saga.<name>.started` and defaults to `None` for legacy events.
+- [x] `SagaSystem` supports drain-only mode for retired versions and emits `saga.<name>.version_mismatch` on unhandled version mismatches.
+- [x] Unit tests cover: legacy (`None`) compatibility, side-by-side `v1`/`v2` draining, and mismatch fail-fast behaviour.

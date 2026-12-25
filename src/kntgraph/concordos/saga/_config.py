@@ -103,3 +103,11 @@ class SagaConfig:
     steps: tuple[SagaStepConfig, ...]
     fail_when: Specification | None = None  # None = fail on first failure
     saga_timeout_ms: int = 300_000
+    version: str = "1.0"
+    drain_only: bool = False
+    draining_versions: frozenset[str] = frozenset()
+
+    def __post_init__(self) -> None:
+        from ._versioning import validate_version
+
+        validate_version(self.version, "SagaConfig.version")

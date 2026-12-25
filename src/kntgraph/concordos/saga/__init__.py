@@ -31,6 +31,7 @@ from ._config import SagaConfig, SagaStepConfig
 from ._state import SagaProjection
 from ._system import SagaSystem
 from ._timeout_system import SagaTimeoutSystem
+from ._versioning import concordo_name_for
 
 if TYPE_CHECKING:
     from kntgraph.core.system import WorldSystem
@@ -83,8 +84,8 @@ class WorkflowSagaConcordo:
     def __post_init__(self) -> None:
         # The dataclass is frozen; use ``object.__setattr__``
         # to derive the derived fields. The name convention
-        # is ``saga:<SagaName>`` (ADR-069 §3.3).
-        object.__setattr__(self, "name", f"saga:{self.config.name}")
+        # is ``saga:<SagaName>`` (or ``@<version>`` when draining).
+        object.__setattr__(self, "name", concordo_name_for(self.config))
         # ``SagaSystem`` drives the saga forward; the
         # ``SagaTimeoutSystem`` runs the per-tick deadline
         # check (mapped by saga name so a single instance

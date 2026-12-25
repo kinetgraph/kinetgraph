@@ -40,6 +40,7 @@ from kntgraph.core.world.world import World
 
 from ._components import SagaProgressComponent
 from ._config import SagaConfig
+from ._versioning import extract_definition_version
 
 __all__ = ["SagaProjection", "reconcile_saga_progress"]
 
@@ -120,6 +121,7 @@ class SagaState:
     started_at: datetime | None = None
     awaiting_approval_at: dict[str, datetime] = field(default_factory=dict)
     initial_params: dict[str, JsonValue] = field(default_factory=dict)
+    definition_version: str | None = None
 
 
 def _init_state(config: SagaConfig) -> SagaState:
@@ -135,6 +137,7 @@ def _on_started(e: Event, state: SagaState, config: SagaConfig) -> SagaState:
         direction="forward",
         started_at=e.timestamp,
         initial_params=dict(e.data),
+        definition_version=extract_definition_version(e.data),
     )
     # The first step is not yet dispatched; the SagaSystem
     # dispatches it on the next tick. ``current_step`` stays
@@ -368,6 +371,7 @@ def _fold_agent(
             started_at=base.started_at,
             awaiting_approval_at=dict(base.awaiting_approval_at),
             initial_params=dict(base.initial_params),
+            definition_version=base.definition_version,
         )
 
     prefix = f"saga.{config.name}."
@@ -430,6 +434,7 @@ def _build_component(config: SagaConfig, state: SagaState) -> SagaProgressCompon
         started_at=state.started_at or utcnow(),
         awaiting_approval_at=dict(state.awaiting_approval_at),
         initial_params=dict(state.initial_params),
+        definition_version=state.definition_version,
     )
 
 
