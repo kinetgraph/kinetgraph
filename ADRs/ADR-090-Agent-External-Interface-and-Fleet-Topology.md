@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # ADR-090: Agent External Interface and Fleet Topology Verification
 
-- **Status:** Proposed
+- **Status:** Accepted (Implemented 2026-12-24)
 - **Date:** 2026-12-24
 - **Author:** kinetgraph architecture team
 - **Related to:**
@@ -100,7 +100,7 @@ Per `ADR-088 §3.6`, `ReactiveDispatcher` remains completely ignorant of `AgentI
 
 ## 4. Acceptance Criteria (When Implemented)
 
-- [ ] `AgentInterface` frozen dataclass exists in `src/kntgraph/agents/` with `__post_init__` validation (no blank/duplicate entries; `terminal_events` must be a subset of `outbound_events`).
-- [ ] `AgentDefinition.interface` defaults to `AgentInterface()`.
-- [ ] `AgentContractVerifier.verify_fleet` checks missing producers, unconsumed non-terminal events, and non-terminal cycles, with happy-path and failure-mode tests.
-- [ ] `tests/architecture/test_agent_awareness.py` continues to pass (zero framework awareness of `AgentInterface`).
+- [x] `AgentInterface` frozen dataclass exists in `src/kntgraph/agents/` with `__post_init__` validation (no blank/duplicate entries; `terminal_events` must be a subset of `outbound_events`).
+- [x] `AgentDefinition.interface` defaults to `AgentInterface()`.
+- [x] `AgentContractVerifier.verify_fleet` checks missing producers, unconsumed non-terminal events, and non-terminal cycles, with happy-path and failure-mode tests.
+- [x] `tests/architecture/test_agent_awareness.py` continues to pass (zero framework awareness of `AgentInterface`).

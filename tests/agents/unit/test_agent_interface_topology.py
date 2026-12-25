@@ -1,0 +1,201 @@
+# SPDX-FileCopyrightText: 2026 kinetgraph
+# SPDX-License-Identifier: Apache-2.0
+"""Unit tests for ADR-090: AgentInterface and fleet topology verification."""
+
+from __future__ import annotations
+
+from dataclasses import FrozenInstanceError
+
+import pytest
+
+from kntgraph.agents import AgentDefinition, AgentInterface, RoleSpec
+from kntgraph.testing import AgentContractVerifier, AgentContractViolation
+
+
+def _agent(
+    name: str,
+    *,
+    interface: AgentInterface | None = None,
+) -> AgentDefinition:
+    if interface is None:
+        return AgentDefinition(name=name, persona=RoleSpec(persona=name))
+    return AgentDefinition(
+        name=name,
+        persona=RoleSpec(persona=name),
+        interface=interface,
+    )
+
+
+# ---------------------------------------------------------------------------
+# AgentInterface validation
+# ---------------------------------------------------------------------------
+
+
+def test_agent_interface_is_frozen_and_validates_entries() -> None:
+    """AgentInterface is frozen and rejects blank, duplicate, or invalid entries."""
+    iface = AgentInterface(
+        inbound_intents=("order.submitted",),
+        inbound_events=("credit.approved",),
+        outbound_events=("invoice.issued", "invoice.failed"),
+        terminal_events=("invoice.issued",),
+    )
+    assert iface.inbound_intents == ("order.submitted",)
+    with pytest.raises(FrozenInstanceError):
+        iface.inbound_intents = ()  # type: ignore[misc]
+
+    with pytest.raises(ValueError, match="inbound_intents"):
+        AgentInterface(inbound_intents=("",))
+    with pytest.raises(ValueError, match="duplicate"):
+        AgentInterface(outbound_events=("a", "a"))
+    with pytest.raises(ValueError, match="terminal_events"):
+        AgentInterface(
+            outbound_events=("invoice.issued",),
+            terminal_events=("invoice.unknown",),
+        )
+
+
+def test_agent_definition_defaults_to_empty_interface() -> None:
+    """AgentDefinition defaults interface to an empty AgentInterface."""
+    definition = _agent("checkout")
+    assert definition.interface == AgentInterface()
+
+
+# ---------------------------------------------------------------------------
+# Fleet choreography topology verification
+# ---------------------------------------------------------------------------
+
+
+def test_verify_fleet_accepts_coherent_bounded_context_choreography() -> None:
+    """A coherent multi-context event choreography passes verification."""
+    antifraud = _agent(
+        "antifraud",
+        interface=AgentInterface(
+            inbound_intents=("order.submitted",),
+            outbound_events=("credit.approved", "credit.rejected"),
+            terminal_events=("credit.rejected",),
+        ),
+    )
+    billing = _agent(
+        "billing",
+        interface=AgentInterface(
+            inbound_events=("credit.approved",),
+            outbound_events=("invoice.issued",),
+            terminal_events=("invoice.issued",),
+        ),
+    )
+
+    AgentContractVerifier.verify_fleet((antifraud, billing))
+
+
+def test_verify_fleet_allows_inbound_intents_without_producer_agent() -> None:
+    """Inbound intents come from external adapters and need no producer agent."""
+    intake = _agent(
+        "intake",
+        interface=AgentInterface(
+            inbound_intents=("webhook.payment_received",),
+            outbound_events=("payment.recorded",),
+            terminal_events=("payment.recorded",),
+        ),
+    )
+
+    AgentContractVerifier.verify_fleet((intake,))
+
+
+def test_verify_fleet_rejects_missing_producer_for_inbound_event() -> None:
+    """An inbound_event with no producing agent fails fleet verification."""
+    billing = _agent(
+        "billing",
+        interface=AgentInterface(
+            inbound_events=("credit.approved",),
+            outbound_events=("invoice.issued",),
+            terminal_events=("invoice.issued",),
+        ),
+    )
+
+    with pytest.raises(AgentContractViolation, match="credit.approved"):
+        AgentContractVerifier.verify_fleet((billing,))
+
+
+def test_verify_fleet_rejects_unconsumed_non_terminal_outbound_event() -> None:
+    """A non-terminal outbound_event with no consumer fails fleet verification."""
+    billing = _agent(
+        "billing",
+        interface=AgentInterface(
+            inbound_intents=("invoice.requested",),
+            outbound_events=("invoice.issued", "invoice.failed"),
+            terminal_events=("invoice.issued",),
+        ),
+    )
+
+    with pytest.raises(AgentContractViolation, match="invoice.failed"):
+        AgentContractVerifier.verify_fleet((billing,))
+
+
+def test_verify_fleet_rejects_non_terminal_event_cycle() -> None:
+    """A cycle of agents with no terminal exit fails fleet verification."""
+    agent_a = _agent(
+        "agent_a",
+        interface=AgentInterface(
+            inbound_events=("b.ping",),
+            outbound_events=("a.ping",),
+        ),
+    )
+    agent_b = _agent(
+        "agent_b",
+        interface=AgentInterface(
+            inbound_events=("a.ping",),
+            outbound_events=("b.ping",),
+        ),
+    )
+
+    with pytest.raises(AgentContractViolation, match="cycle"):
+        AgentContractVerifier.verify_fleet((agent_a, agent_b))
+
+
+def test_verify_fleet_allows_cycle_with_terminal_exit() -> None:
+    """A cycle where at least one participating agent has a terminal exit passes."""
+    agent_a = _agent(
+        "agent_a",
+        interface=AgentInterface(
+            inbound_intents=("start",),
+            inbound_events=("b.retry",),
+            outbound_events=("a.try",),
+        ),
+    )
+    agent_b = _agent(
+        "agent_b",
+        interface=AgentInterface(
+            inbound_events=("a.try",),
+            outbound_events=("b.retry", "b.done"),
+            terminal_events=("b.done",),
+        ),
+    )
+
+    AgentContractVerifier.verify_fleet((agent_a, agent_b))
+
+
+def test_render_fleet_mermaid_produces_valid_flowchart() -> None:
+    """render_fleet_mermaid renders intents, inter-agent edges, and terminals."""
+    antifraud = _agent(
+        "antifraud",
+        interface=AgentInterface(
+            inbound_intents=("order.submitted",),
+            outbound_events=("credit.approved",),
+        ),
+    )
+    billing = _agent(
+        "billing",
+        interface=AgentInterface(
+            inbound_events=("credit.approved",),
+            outbound_events=("invoice.issued",),
+            terminal_events=("invoice.issued",),
+        ),
+    )
+
+    diagram = AgentContractVerifier.render_fleet_mermaid((antifraud, billing))
+    assert diagram.startswith("flowchart LR")
+    assert "order.submitted" in diagram
+    assert "credit.approved" in diagram
+    assert "invoice.issued" in diagram
+    assert "antifraud" in diagram
+    assert "billing" in diagram

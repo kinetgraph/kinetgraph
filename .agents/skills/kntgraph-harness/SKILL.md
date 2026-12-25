@@ -122,9 +122,12 @@ regime.
 | `tests/architecture/test_agent_awareness.py` | No framework module names the agent model's types, and the dispatcher tier never reads `RoleComponent` (ADR-088 §3.6). | fail-fast |
 | `tests/architecture/test_debt_inventory.py` | The inventoried debt does not grow: no file introduces debt the baseline does not record. | conditional |
 | `tests/architecture/test_harness_parity.py` | Every check is registered in this skill, and every registered check exists. | fail-fast |
+| `tests/architecture/test_check_sanity.py` | Every architecture check (and the design gate) is proven non-vacuous against synthetic violations in `tmp_path`. | fail-fast |
 
 The rules the *debt inventory* covers are listed in
-[`.agents/rules/fix_on_touch.md`](../../../.agents/rules/fix_on_touch.md).
+[`.agents/rules/fix_on_touch.md`](../../../.agents/rules/fix_on_touch.md);
+turning recurring defect classes into executable checks is governed by
+[`.agents/rules/defect_to_check.md`](../../../.agents/rules/defect_to_check.md).
 The known debt is recorded in `.debt-baseline.json`; regenerate it
 after an intentional cleanup with:
 
