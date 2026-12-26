@@ -34,7 +34,7 @@ need identity. Transports only need execution. The
 Protocols let each consumer ask for what it needs:
 
   - ``ToolRegistry`` accepts ``Describable``.
-  - ``SolutionPromoter`` accepts a ``Callable`` (the
+  - ``SolutionPromoterSystem`` accepts a ``Callable`` (the
     redactor is a transformer, not a Tool).
   - ``ToolInvoker`` accepts a ``Tool``.
 
@@ -42,7 +42,7 @@ This also breaks the import cycle that Iter 25 is
 closing: the promoter's redactor slot can be typed
 as a ``Callable`` Protocol without importing
 ``kntgraph.agents.tools.pii`` (the concrete class), so the
-load-time cycle through ``_promoter.py`` is gone.
+load-time cycle through the promoter is gone.
 
 The ``kntgraph.agents.tools.protocol`` module is a
 re-export shim for backward compatibility.

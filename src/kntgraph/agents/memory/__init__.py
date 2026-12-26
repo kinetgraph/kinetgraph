@@ -57,19 +57,17 @@ from kntgraph.agents.memory.solution_review_publisher import (
     SolutionReviewPublisherSystem,
 )
 from kntgraph.agents.memory.solutions import (
+    Redactor,
     SolutionCandidate,
     SolutionExtractor,
-    SolutionPromoter,
-    SolutionPromotionBus,
 )
 
 __all__ = [
     "PromoteStats",
+    "Redactor",
     "SolutionCandidate",
     "SolutionExtractor",
     "SolutionExtractorSystem",
-    "SolutionPromoter",
     "SolutionPromoterSystem",
-    "SolutionPromotionBus",
     "SolutionReviewPublisherSystem",
 ]

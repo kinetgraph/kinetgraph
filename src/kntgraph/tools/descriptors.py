@@ -8,7 +8,7 @@ Tool descriptor -- the static description of a Tool.
 The canonical :class:`ToolDescriptor` dataclass. Populated
 by :meth:`kntgraph.tools.manager.WorkerManager.list_descriptors`
 and consumed by the
-:class:`kntgraph.agents.memory.solutions.SolutionPromoter` on
+:class:`kntgraph.agents.memory.solution_promoter.SolutionPromoterSystem` on
 boot to ``MERGE`` a ``(:Tool)`` node per known tool.
 This is the **class** -- the runtime
 ``(:Action)-[:ON_TOOL]->(:Tool)`` edge points here.

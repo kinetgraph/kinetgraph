@@ -30,6 +30,7 @@ from kntgraph.agents.memory.solutions._fingerprints import (
 )
 from kntgraph.agents.memory.solutions._values import (
     Action,
+    JsonValue,
     Outcome,
     Problem,
     SolutionCandidate,
@@ -484,6 +485,58 @@ class SolutionExtractor:
             confidence=1,
             source_request_event_id=str(request.event_id),
             source_result_event_id=str(result.event_id),
+        )
+
+    async def candidate_from_extracted(self, event: Event) -> SolutionCandidate:
+        """
+        Rebuild a `SolutionCandidate` from a
+        ``solution.candidate_extracted`` event.
+
+        ``SolutionExtractorSystem`` emits a flat payload; the promoter
+        rebuilds the `(Problem, Action, Outcome)` triple from it, with the
+        same fingerprints and tags the extractor computes from the
+        request/result pair.
+        """
+        data = event.data
+        raw_params = data.get("params")
+        params: dict[str, JsonValue] = (
+            dict(raw_params) if isinstance(raw_params, dict) else {}
+        )
+        problem_text = json.dumps(params, sort_keys=True, default=str)
+        tags = await self._extract_tags_async(problem_text)
+
+        # An unknown status is not a completed call; the Outcome value
+        # object only accepts the two canonical statuses.
+        raw_status = data.get("completion_status")
+        status = raw_status if raw_status in {"completed", "failed"} else "failed"
+        result = data.get("result")
+        error = data.get("error")
+        raw_confidence = data.get("cross_agent_count")
+        confidence = raw_confidence if isinstance(raw_confidence, int) else 1
+
+        return SolutionCandidate(
+            problem=Problem(
+                fingerprint=fingerprint_problem(params),
+                tags=tags,
+                text=problem_text,
+            ),
+            action=Action(
+                request_event_id=str(data["request_event_id"]),
+                tool_name=str(data["tool_name"]),
+                params_fingerprint=fingerprint_params(params),
+                params=params,
+            ),
+            outcome=Outcome(
+                status=status,
+                latency_ms=maybe_float(data.get("latency_ms")),
+                result_signature=(
+                    result_signature(result) if status == "completed" else ""
+                ),
+                error_message=str(error) if error is not None else None,
+            ),
+            source_agent_id=event.agent_id,
+            confidence=confidence,
+            source_request_event_id=str(data["request_event_id"]),
         )
 
     async def _extract_tags_async(self, text: str) -> dict[str, str]:

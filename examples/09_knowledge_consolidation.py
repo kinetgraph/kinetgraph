@@ -39,6 +39,7 @@ from kntgraph.agents.knowledge.solution_projector import (
 )
 from kntgraph.agents.memory.solution_extractor import SolutionExtractorSystem
 from kntgraph.agents.memory.solution_promoter import SolutionPromoterSystem
+from kntgraph.agents.tools.pii import PiiRedactionTool
 from kntgraph.core.event import Event, correlation_middleware
 from kntgraph.infra.graph import GraphPool
 from kntgraph.infra.redis._event_log import RedisEventLogAdapter
@@ -117,9 +118,14 @@ async def main() -> None:
         pass
 
     extractor = SolutionExtractorSystem(bump_min_agents=1)
-    # SolutionProjector provides upsert_solution
     projector = SolutionProjector(client=fdb, embedding=embedding, tenant_id=TENANT)
-    promoter = SolutionPromoterSystem(tenant_id=TENANT, graph_pool=projector)
+    # The promoter is fail-closed on PII: it never writes unredacted data.
+    redactor = PiiRedactionTool(level=1).redact
+    promoter = SolutionPromoterSystem(
+        tenant_id=TENANT,
+        projector=projector,
+        redactor=redactor,
+    )
 
     try:
         await seed_event_log(log)
@@ -136,9 +142,7 @@ async def main() -> None:
         if extracted:
             await log.append_batch(extracted)
 
-        promoted = promoter(extracted)
-        if not isinstance(promoted, list):
-            promoted = await promoted
+        promoted = await promoter(extracted)
         print(f"Promoter emitted {len(promoted)} event(s)")
         if promoted:
             await log.append_batch(promoted)

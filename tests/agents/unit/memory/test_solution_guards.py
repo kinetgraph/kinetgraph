@@ -9,7 +9,7 @@ threshold below one, an event that is not a candidate.
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Mapping
 
 import pytest
 
@@ -26,6 +26,7 @@ from kntgraph.agents.memory.solutions._values import (
     Problem,
     SolutionCandidate,
 )
+from kntgraph.core._typing import JsonValue
 from kntgraph.core.event import Event
 from kntgraph.core.event.correlation import CorrelationContext
 
@@ -33,15 +34,22 @@ from kntgraph.core.event.correlation import CorrelationContext
 class _Queue:
     """A review queue that accepts everything."""
 
-    def publish(self, entry: dict[str, Any]) -> bool:
+    def publish(self, entry: Mapping[str, JsonValue]) -> bool:
         return True
 
 
-class _Pool:
-    """A graph pool that accepts every candidate."""
+class _Projector:
+    """A projector that accepts every candidate."""
 
-    def upsert_solution(self, candidate: dict[str, Any]) -> int:
-        return 1
+    async def upsert(self, candidate: SolutionCandidate) -> int:
+        return 4
+
+
+def _redactor() -> object:
+    """The real level-1 redactor (regex only, no external dependency)."""
+    from kntgraph.agents.tools.pii import PiiRedactionTool
+
+    return PiiRedactionTool(level=1).redact
 
 
 def _candidate(confidence: int) -> SolutionCandidate:
@@ -102,14 +110,23 @@ def test_the_review_publisher_ignores_other_events() -> None:
 def test_the_promoter_refuses_an_empty_tenant() -> None:
     """A promoter without a tenant cannot write to the graph."""
     with pytest.raises(ValueError, match="tenant_id must be set"):
-        SolutionPromoterSystem(tenant_id="", graph_pool=_Pool())
+        SolutionPromoterSystem(
+            tenant_id="",
+            projector=_Projector(),  # type: ignore[arg-type]
+            redactor=_redactor(),  # type: ignore[arg-type]
+        )
 
 
-def test_the_promoter_ignores_other_events() -> None:
+@pytest.mark.asyncio
+async def test_the_promoter_ignores_other_events() -> None:
     """An event that is not a candidate is not upserted."""
-    system = SolutionPromoterSystem(tenant_id="t-1", graph_pool=_Pool())
+    system = SolutionPromoterSystem(
+        tenant_id="t-1",
+        projector=_Projector(),  # type: ignore[arg-type]
+        redactor=_redactor(),  # type: ignore[arg-type]
+    )
 
-    assert system([_other_event()]) == []
+    assert await system([_other_event()]) == []
 
 
 def test_the_extractor_refuses_a_bump_threshold_below_one() -> None:

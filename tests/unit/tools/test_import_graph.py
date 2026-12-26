@@ -41,10 +41,10 @@ class TestImportGraphNoCycle:
 
         assert solutions is not None
 
-    def test_solutions_promoter_imports_alone(self):
-        from kntgraph.agents.memory.solutions import _promoter
+    def test_solutions_promoter_helpers_import_alone(self):
+        from kntgraph.agents.memory.solutions import _promoter_helpers
 
-        assert _promoter is not None
+        assert _promoter_helpers is not None
 
     def test_knowledge_solution_projector_imports_alone(self):
         from kntgraph.agents.knowledge import solution_projector
@@ -145,7 +145,7 @@ class TestCyclicImportRegression:
         "kntgraph.agents.memory.solution_promoter",
         "kntgraph.agents.memory.solution_review_publisher",
         "kntgraph.agents.memory.solutions",
-        "kntgraph.agents.memory.solutions._promoter",
+        "kntgraph.agents.memory.solutions._promoter_helpers",
         "kntgraph.agents.knowledge.solution_projector",
         "kntgraph.agents.tools.pii",
         "kntgraph.agents.tools.protocol",
