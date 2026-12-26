@@ -18,6 +18,7 @@ import pytest
 
 from kntgraph.agents import AgentDefinition, RoleSpec
 from kntgraph.concordos.fsm import BusinessFSMConcordo, FSMConfig, FSMTransition
+from kntgraph.concordos.saga import SagaConfig, SagaStepConfig
 from kntgraph.core.world import DomainComponent
 from kntgraph.testing import AgentContractVerifier, AgentContractViolation
 
@@ -96,3 +97,23 @@ def test_referenced_tools_covers_a_concordo_wrapped_fsm() -> None:
     )
 
     assert definition.referenced_tools() == frozenset({"charge"})
+
+
+def test_a_human_step_and_a_step_without_compensation_reference_no_tool() -> None:
+    """A human step and a step with no rollback tool add nothing."""
+    definition = AgentDefinition(
+        name="checkout",
+        persona=RoleSpec(persona="checkout", allowed_tools=("charge",)),
+        sagas=(
+            SagaConfig(
+                name="S",
+                steps=(
+                    SagaStepConfig(name="approve", tool_name=None),
+                    SagaStepConfig(name="charge", tool_name="charge"),
+                ),
+            ),
+        ),
+    )
+
+    assert definition.referenced_tools() == frozenset({"charge"})
+    assert definition.missing_allowed_tools() == frozenset()

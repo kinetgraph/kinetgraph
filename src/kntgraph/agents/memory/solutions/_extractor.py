@@ -389,20 +389,21 @@ class SolutionExtractor:
             # the bump counts the OTHER agents.
             other_agents = len(agents - {c.source_agent_id})
             if other_agents + 1 >= min_agents:
-                bump = other_agents + 1 - 1  # the candidate's own agent
-                if bump > 0:
-                    out.append(
-                        SolutionCandidate(
-                            problem=c.problem,
-                            action=c.action,
-                            outcome=c.outcome,
-                            source_agent_id=c.source_agent_id,
-                            confidence=c.confidence + bump,
-                            source_request_event_id=c.source_request_event_id,
-                            source_result_event_id=c.source_result_event_id,
-                        )
+                # ``min_agents >= 2`` here (the early return above), so
+                # the threshold implies ``other_agents >= 1``: the bump
+                # counts the other agents and is always positive.
+                out.append(
+                    SolutionCandidate(
+                        problem=c.problem,
+                        action=c.action,
+                        outcome=c.outcome,
+                        source_agent_id=c.source_agent_id,
+                        confidence=c.confidence + other_agents,
+                        source_request_event_id=c.source_request_event_id,
+                        source_result_event_id=c.source_result_event_id,
                     )
-                    continue
+                )
+                continue
             out.append(c)
         return out
 
@@ -512,8 +513,6 @@ class SolutionExtractor:
           - `date` (date type) → `date`.
           - `money` (money type) → `amount`.
         """
-        if self.entity_extractor is None:
-            return {}
         import asyncio
 
         try:
