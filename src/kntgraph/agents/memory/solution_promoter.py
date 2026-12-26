@@ -42,7 +42,7 @@ class GraphPoolLike(Protocol):
     concrete FalkorDB adapter.
     """
 
-    def upsert_solution(self, candidate: dict) -> int: ...
+    def upsert_solution(self, candidate: dict) -> int: ...  # pragma: no branch
 
 
 @dataclass(frozen=True)

@@ -140,3 +140,50 @@ class TestCostBudget:
         cb = CostBudget(per_hour_usd=0.5)
         await cb.charge(1.0)
         assert await cb.remaining_usd() == 0.0
+
+
+class TestLoadEnv:
+    """``load_env`` reads an explicit ``.env`` path or the default candidates."""
+
+    def test_explicit_dotenv_path_is_loaded(self, tmp_path, monkeypatch):
+        import os
+
+        from kntgraph.agents.config.llm import load_env
+
+        marker = "KNT_LLM_TEST_MARKER"
+        monkeypatch.delenv(marker, raising=False)
+        env_file = tmp_path / ".env"
+        env_file.write_text(f"{marker}=loaded\n", encoding="utf-8")
+
+        try:
+            assert load_env(env_file) is True
+            assert os.environ.get(marker) == "loaded"
+        finally:
+            os.environ.pop(marker, None)
+
+
+class TestLLMSettingsPrefix:
+    """A non-default env prefix is surfaced, not silently ignored."""
+
+    def test_non_default_prefix_warns(self):
+        from kntgraph.agents.config.llm import _LLMSettings
+
+        with pytest.warns(UserWarning, match="KNT_LLM_"):
+            _LLMSettings(_env_prefix="OTHER_")
+
+
+class TestCostBudgetWindow:
+    """The sliding window evicts charges older than an hour."""
+
+    @pytest.mark.asyncio
+    async def test_a_charge_older_than_the_window_is_evicted(self, monkeypatch):
+        import kntgraph.agents.config.llm as llm_config
+
+        budget = CostBudget(per_hour_usd=1.0)
+        await budget.charge(0.9)
+        assert await budget.can_spend(0.9) is False
+
+        clock = {"now": llm_config.time.monotonic() + 3601.0}
+        monkeypatch.setattr(llm_config.time, "monotonic", lambda: clock["now"])
+
+        assert await budget.can_spend(0.9) is True

@@ -31,7 +31,7 @@ class ReviewQueueLike(Protocol):
     """Subset of the Redis Stream review queue used
     by the publisher. Decoupled for testability."""
 
-    def publish(self, entry: Mapping[str, Any]) -> bool: ...
+    def publish(self, entry: Mapping[str, Any]) -> bool: ...  # pragma: no branch
 
 
 @dataclass(frozen=True)
