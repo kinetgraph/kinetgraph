@@ -322,7 +322,7 @@ class TestAccepted:
         e = log.events[0]
         assert e.event_type == "tool.fake.echo.requested"
         assert e.data["tool"] == "fake.echo"
-        assert e.data["args"] == {"msg": "hi"}
+        assert e.data["params"] == {"msg": "hi"}
         assert e.data["source"] == "http.intent_router"
 
     def test_event_id_is_deterministic_for_same_body(self):
@@ -555,3 +555,115 @@ class TestListTools:
             headers={"X-API-Key": "key-for-a1"},
         )
         assert r.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# The appended event's contract
+# ---------------------------------------------------------------------------
+
+
+class TestIntentEventContract:
+    """The event an accepted intent appends (ADR-012 §2.2, ADR-036).
+
+    Three invariants the worker and the gates depend on:
+
+      - the payload uses the canonical ``params`` key (ADR-036); the
+        legacy ``args`` key is what ``coerce_tool_params`` still
+        tolerates, not what a current adapter should emit;
+      - ``producer_principal_id`` carries the authenticated principal,
+        without which Gate 1 cannot evaluate the tool's ACL;
+      - ``type`` keeps the ``tool.invoke`` / ``role.invoke``
+        discriminator, which the event type alone loses.
+    """
+
+    def test_payload_uses_the_canonical_params_key(self):
+        log = FakeEventLog()
+        client = _build_app(log=log)
+        r = client.post(
+            "/agents/agent-1/intents",
+            headers={"X-API-Key": "key-for-a1"},
+            json={"type": "tool.invoke", "tool": "fake.echo", "args": {"msg": "hi"}},
+        )
+        assert r.status_code == 202
+        event = log.events[0]
+        assert event.data["params"] == {"msg": "hi"}
+        assert "args" not in event.data
+
+    def test_event_carries_the_producer_principal(self):
+        log = FakeEventLog()
+        client = _build_app(log=log)
+        r = client.post(
+            "/agents/agent-1/intents",
+            headers={"X-API-Key": "key-for-a1"},
+            json={"type": "tool.invoke", "tool": "fake.echo", "args": {}},
+        )
+        assert r.status_code == 202
+        assert log.events[0].producer_principal_id == "agent-1"
+
+    def test_role_invoke_keeps_the_type_discriminator(self):
+        log = FakeEventLog()
+        client = _build_app(log=log)
+        r = client.post(
+            "/agents/agent-1/intents",
+            headers={"X-API-Key": "key-for-a1"},
+            json={"type": "role.invoke", "role": "summarizer", "args": {"text": "x"}},
+        )
+        assert r.status_code == 202
+        event = log.events[0]
+        assert event.event_type == "tool.summarizer.requested"
+        assert event.data["type"] == "role.invoke"
+
+
+# ---------------------------------------------------------------------------
+# Failure paths
+# ---------------------------------------------------------------------------
+
+
+class TestFailurePaths:
+    """The two refusals the gateway owes the client when the log misbehaves."""
+
+    def test_append_failure_returns_503(self):
+        """An EventLog append failure is a 503, not a 202 with a lost event."""
+        from kntgraph.core.result import Err
+
+        class _FailingLog(FakeEventLog):
+            async def append(self, event):  # type: ignore[override]
+                self.events.append(event)
+                return Err(RuntimeError("stream unavailable"))
+
+        log = _FailingLog()
+        client = _build_app(log=log)
+        r = client.post(
+            "/agents/agent-1/intents",
+            headers={"X-API-Key": "key-for-a1"},
+            json={"type": "tool.invoke", "tool": "fake.echo", "args": {}},
+        )
+        assert r.status_code == 503
+
+    def test_status_ignores_a_terminal_event_of_another_request(self):
+        """A ``.completed`` event for another request leaves the status pending.
+
+        The window must be non-zero: with ``timeout_s=0`` the long-poll
+        helper returns before it reads, so the predicate never runs.
+        """
+        from kntgraph.core.event import CorrelationContext, Event
+
+        log = FakeEventLog()
+        log.events.append(
+            Event.domain_from(
+                agent_id="agent-1",
+                type="tool.fake.echo.completed",
+                data={"result": "ok"},
+                correlation=CorrelationContext.new(),
+                event_id="evt-other",  # type: ignore[arg-type]
+                causation_id="another-request",  # type: ignore[arg-type]
+            )
+        )
+        client = _build_app(log=log)
+        r = client.get(
+            "/agents/agent-1/events/some-pending-id/status",
+            params={"timeout_s": 0.05},
+            headers={"X-API-Key": "key-for-a1"},
+        )
+        assert r.status_code == 200
+        assert r.json()["status"] == "pending"

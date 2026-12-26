@@ -28,13 +28,13 @@ proving that an FSM guard and a Saga skip condition observe the same
 data. The example `examples/30_declarative_agent_modelling.py` and
 the guide `docs/declarative_agent_modelling.md` already specify the
 API — the example defines `RoleSpec`, `AgentDefinition` and
-`AgentBundle` **locally**, because the library does not have them yet.
+`AgentRuntime` **locally**, because the library does not have them yet.
 
 What is missing is the three modules ADR-088 §3.1 places:
 
 ```
 src/kntgraph/agents/_definition.py    RoleSpec, AgentDefinition
-src/kntgraph/agents/_bundle.py        AgentBundle, the derivation
+src/kntgraph/agents/_runtime.py        AgentRuntime, the derivation
 src/kntgraph/agents/_projection.py    RoleProjection
 ```
 
@@ -63,7 +63,7 @@ src/kntgraph/agents/_projection.py    RoleProjection
 
 | # | Decision | Rationale | ADR / Skill |
 |---|---|---|---|
-| D1 | `AgentBundle` carries a derived `name` (`agent:<name>`) | The `Concordo` Protocol (ADR-069 §3.2) requires `name`, and §2.4 supports the catalog path. The name is derived, never stored on the definition. | [ADR-069](../../ADRs/ADR-069-Agent-Concordo-Foundation.md) §3.2 |
+| D1 | `AgentRuntime` carries a derived `name` (`agent:<name>`) | The `Concordo` Protocol (ADR-069 §3.2) requires `name`, and §2.4 supports the catalog path. The name is derived, never stored on the definition. | [ADR-069](../../ADRs/ADR-069-Agent-Concordo-Foundation.md) §3.2 |
 | D2 | `install()` uses `principal.agent_id` to call `dispatcher.track_agent(...)` | The principal is the runtime credential the host supplies. Tracking the agent it identifies is the one dispatcher-native action the credential enables. | [ADR-060](../../ADRs/ADR-060-fmh-office-v2-pillars.md) §2.0 |
 | D3 | A role event with a missing payload key still materialises the component, with the spec's policy | `allowed_tools` is the capability policy and must not depend on the event's well-formedness; dropping it would silently disable gate 2. | [ADR-088](../../ADRs/ADR-088-Declarative-Agent-Definition-over-Concordos.md) §2.6 |
 | D4 | The projection is a pure function of `(world, events)` | The dispatcher replays ticks during recovery; a projection that is not pure breaks replay. | [ADR-069](../../ADRs/ADR-069-Agent-Concordo-Foundation.md) §9.2 |
@@ -73,7 +73,7 @@ src/kntgraph/agents/_projection.py    RoleProjection
 | # | Phase | Deliverable | Verified by |
 |---|---|---|---|
 | F1 | The model | `RoleSpec`, `AgentDefinition` | `tests/agents/unit/test_declarative_agent.py` |
-| F2 | The derivation | `AgentBundle`, `bundle()` | `tests/agents/unit/test_declarative_agent.py` |
+| F2 | The derivation | `AgentRuntime`, `runtime()` | `tests/agents/unit/test_declarative_agent.py` |
 | F3 | The projection | `RoleProjection` | `tests/agents/unit/test_declarative_agent.py` |
 | F4 | The installation | `install()` | `tests/agents/unit/test_declarative_agent.py` |
 | F5 | The example | `examples/30_declarative_agent_modelling.py` uses the library | `tests/unit/examples/` |
@@ -82,10 +82,10 @@ src/kntgraph/agents/_projection.py    RoleProjection
 
 - [x] **D1** — `RoleSpec` and `AgentDefinition` exist in `src/kntgraph/agents/_definition.py` as frozen dataclasses with slots, and hold no runtime handle
   - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_role_spec_is_frozen_and_carries_no_runtime_handle`
-- [x] **D2** — `AgentBundle` exists in `src/kntgraph/agents/_bundle.py` and satisfies the `Concordo` Protocol
-  - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_agent_bundle_satisfies_the_concordo_protocol`
-- [x] **D3** — `AgentDefinition.bundle()` derives the systems and projections, including the `RoleProjection`, and stores no duplicated field
-  - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_bundle_derives_systems_and_projections`
+- [x] **D2** — `AgentRuntime` exists in `src/kntgraph/agents/_runtime.py` and satisfies the `Concordo` Protocol
+  - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_agent_runtime_satisfies_the_concordo_protocol`
+- [x] **D3** — `AgentDefinition.runtime()` derives the systems and projections, including the `RoleProjection`, and stores no duplicated field
+  - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_runtime_derives_systems_and_projections`
 - [x] **D4** — `AgentDefinition.install(dispatcher, principal=principal)` registers the systems and projections on the dispatcher
   - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_install_registers_systems_and_projections`
 - [x] **D5** — `RoleProjection` materialises `RoleComponent` from the declared event type, combining `RoleSpec.allowed_tools` with the event's persona and instructions
@@ -105,12 +105,12 @@ src/kntgraph/agents/_projection.py    RoleProjection
 
 ## Implementation notes
 
-The derivation lives in `_bundle.py`; `_definition.py` imports it.
-The dependency direction is one-way — `_bundle.py` refers to
+The derivation lives in `_runtime.py`; `_definition.py` imports it.
+The dependency direction is one-way — `_runtime.py` refers to
 `AgentDefinition` only under `TYPE_CHECKING` — so there is no
 import cycle and no deferred import inside a method.
 
 The example currently defines `RoleSpec`, `AgentDefinition` and
-`AgentBundle` locally. After this task it must import them from
+`AgentRuntime` locally. After this task it must import them from
 `kntgraph.agents`; a local copy would be a second vocabulary for the
 same concept, which is exactly the drift the harness prevents.

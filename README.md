@@ -219,15 +219,15 @@ Nothing above is registered by hand. The declaration derives the
 systems and projections the dispatcher runs:
 
 ```python
-bundle = ORDER_AGENT.bundle()
-# AgentBundle(
+runtime = ORDER_AGENT.runtime()
+# AgentRuntime(
 #     name="agent:order-fulfilment",
 #     systems=(FSMSystem, SagaSystem, SagaTimeoutSystem),
 #     projections=(FSMProjection, SagaProjection, RoleProjection),
 # )
 ```
 
-The bundle repeats **no** field of the declaration, so the two can
+The runtime repeats **no** field of the declaration, so the two can
 never disagree. Installing it takes the runtime credential the host
 owns — a `Principal` is never stored in a model:
 
@@ -245,12 +245,12 @@ ORDER_AGENT.install(dispatcher, principal=principal)
 ```
 
 Several agents install through the catalog path, which takes the
-derived bundles:
+derived runtimes:
 
 ```python
 from kntgraph.concordos import ConcordoCatalog
 
-catalog = ConcordoCatalog(*(d.bundle() for d in definitions))
+catalog = ConcordoCatalog(*(d.runtime() for d in definitions))
 catalog.install_all(dispatcher)
 ```
 
@@ -342,7 +342,7 @@ condition and the derived runtime — in
 
 | Capability | How it works |
 | --- | --- |
-| **Declarative agent model (ADR-088)** | `AgentDefinition` declares the persona, the capability policy, the FSM and the sagas; the framework derives the installable runtime (`AgentBundle`) and projects `RoleComponent` from the role event stream. The dispatcher never learns the concept of an agent. |
+| **Declarative agent model (ADR-088)** | `AgentDefinition` declares the persona, the capability policy, the FSM and the sagas; the framework derives the installable runtime (`AgentRuntime`) and projects `RoleComponent` from the role event stream. The dispatcher never learns the concept of an agent. |
 | **Replayable state** | `World` is a pure fold over the EventLog. Re-fold from event 0 to reproduce any past state exactly. |
 | **Portable business rules** | A `Specification` is a pure predicate over the carrier. The carrier is built in one place (`build_step_context`), so the same rule serves as an FSM guard and as a Saga skip condition. |
 | **At-most-once tools** | `idempotency_key` on every tool call deduplicates side effects across retries and restarts. |
@@ -431,7 +431,7 @@ kntgraph/
 │   ├── cli/         # knt CLI — scaffold generator
 │   └── agents/      # Declarative agent model + LLM/PII adapters
 │       ├── _definition.py # RoleSpec, AgentDefinition
-│       ├── _bundle.py     # AgentBundle, derive_bundle
+│       ├── _runtime.py     # AgentRuntime, derive_runtime
 │       ├── _projection.py # RoleProjection
 │       ├── role_systems/  # ChatRoleSystem, PlannerRoleSystem, etc.
 │       ├── tools/   # LiteLLMToolWorker, PiiRedactionTool

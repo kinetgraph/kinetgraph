@@ -12,7 +12,7 @@ Verifies the architectural invariants of a declarative agent
     FSM's ``component_type`` is included.
   - Sub-concordo contracts: delegates FSM reachability and Saga step
     config checks to ``FSMContractVerifier`` and ``SagaContractVerifier``.
-  - Bundle derivation: asserts ``bundle()`` produces the expected
+  - Runtime derivation: asserts ``runtime()`` produces the expected
     name, system count, projection count, and ``RoleProjection`` type.
   - Role round-trip: asserts ``RoleProjection`` materialises
     ``RoleComponent`` from the declared ``role_event_type`` and that
@@ -70,9 +70,40 @@ def _saga_config_of(saga: WorkflowSagaConcordo | SagaConfig) -> SagaConfig:
     return saga.config
 
 
+def _expected_systems(definition: AgentDefinition) -> int:
+    """The number of systems ``definition.runtime()`` must derive.
+
+    One per declared FSM, two per saga (the system and its timeout
+    system) plus one for a declared ``trigger_event``, plus the extras.
+    """
+    per_saga = sum(
+        2 + (1 if _saga_config_of(saga).trigger_event is not None else 0)
+        for saga in definition.sagas
+    )
+    return (
+        (1 if definition.fsm is not None else 0)
+        + per_saga
+        + len(definition.extra_systems)
+    )
+
+
+def _expected_projections(definition: AgentDefinition) -> int:
+    """The number of projections ``definition.runtime()`` must derive.
+
+    One per declared FSM, one per saga, the role projection, plus the
+    extras.
+    """
+    return (
+        (1 if definition.fsm is not None else 0)
+        + len(definition.sagas)
+        + 1
+        + len(definition.extra_projections)
+    )
+
+
 @dataclass(frozen=True, slots=True)
 class AgentContractVerifier:
-    """Verifies ADR-088 declarative agent definitions and derived bundles."""
+    """Verifies ADR-088 declarative agent definitions and derived runtimes."""
 
     @staticmethod
     def verify_definition(
@@ -106,41 +137,32 @@ class AgentContractVerifier:
             SagaContractVerifier.verify_step_configs(_saga_config_of(saga))
 
     @staticmethod
-    def verify_bundle_derivation(definition: AgentDefinition) -> None:
-        """Assert ``definition.bundle()`` derives the expected runtime surface."""
-        bundle = definition.bundle()
+    def verify_runtime_derivation(definition: AgentDefinition) -> None:
+        """Assert ``definition.runtime()`` derives the expected runtime surface."""
+        runtime = definition.runtime()
         expected_name = f"agent:{definition.name}"
-        if bundle.name != expected_name:
+        if runtime.name != expected_name:
             raise AgentContractViolation(
-                f"Expected bundle name {expected_name!r}, got {bundle.name!r}."
+                f"Expected runtime name {expected_name!r}, got {runtime.name!r}."
             )
 
-        expected_systems = (
-            (1 if definition.fsm is not None else 0)
-            + 2 * len(definition.sagas)
-            + len(definition.extra_systems)
-        )
-        if len(bundle.systems) != expected_systems:
+        expected_systems = _expected_systems(definition)
+        if len(runtime.systems) != expected_systems:
             raise AgentContractViolation(
-                f"Agent {definition.name!r} derived {len(bundle.systems)} systems; "
+                f"Agent {definition.name!r} derived {len(runtime.systems)} systems; "
                 f"expected {expected_systems}."
             )
 
-        expected_projections = (
-            (1 if definition.fsm is not None else 0)
-            + len(definition.sagas)
-            + 1
-            + len(definition.extra_projections)
-        )
-        if len(bundle.projections) != expected_projections:
+        expected_projections = _expected_projections(definition)
+        if len(runtime.projections) != expected_projections:
             raise AgentContractViolation(
-                f"Agent {definition.name!r} derived {len(bundle.projections)} "
+                f"Agent {definition.name!r} derived {len(runtime.projections)} "
                 f"projections; expected {expected_projections}."
             )
 
         role_projections = [
             p
-            for p in bundle.projections
+            for p in runtime.projections
             if isinstance(p, definition.role_projection_cls)
         ]
         if len(role_projections) != 1:
@@ -157,18 +179,18 @@ class AgentContractVerifier:
         agent_id: str = "contract-agent",
     ) -> None:
         """Assert ``RoleProjection`` round-trips ``RoleSpec`` through Gate 2."""
-        bundle = definition.bundle(agent_id=agent_id)
+        runtime = definition.runtime(agent_id=agent_id)
         role_projection = next(
             (
                 p
-                for p in bundle.projections
+                for p in runtime.projections
                 if isinstance(p, definition.role_projection_cls)
             ),
             None,
         )
         if role_projection is None:
             raise AgentContractViolation(
-                f"Agent {definition.name!r} bundle has no "
+                f"Agent {definition.name!r} runtime has no "
                 f"{definition.role_projection_cls.__name__}."
             )
 

@@ -276,7 +276,7 @@ def agent(
     components, and the two execution cycles are its Concordos.
 
     The runtime is derived from the declaration
-    (``definition.bundle()``); the dispatcher installs it with
+    (``definition.runtime()``); the dispatcher installs it with
     ``definition.install(dispatcher, principal=principal)``.
     """
     context_name, agent_name = require_target(

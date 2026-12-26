@@ -180,7 +180,7 @@ def test_load_agent_dict_builds_verified_definition_with_wired_specs() -> None:
 
     # Full ADR-088/089 contract verification works unchanged on loaded definitions.
     AgentContractVerifier.verify_definition(definition, initial_state="draft")
-    AgentContractVerifier.verify_bundle_derivation(definition)
+    AgentContractVerifier.verify_runtime_derivation(definition)
     AgentContractVerifier.verify_role_roundtrip(definition)
 
     # Verify wired FSM guard and Saga combinator specs actually evaluate.
@@ -276,3 +276,71 @@ def test_load_agent_missing_file_raises_file_not_found(tmp_path: Path) -> None:
         load_agent_json(tmp_path / "missing.json", registry=_registry())
     with pytest.raises(FileNotFoundError):
         load_agent_yaml(tmp_path / "missing.yaml", registry=_registry())
+
+
+@pytest.mark.parametrize(
+    ("expression", "expected"),
+    [
+        ({"all_of": ["profile_tier_is"]}, "all_of\\[0\\]"),
+        (
+            {"spec": "profile_tier_is", "args": {"tier": "vip"}, "extra": 1},
+            "unexpected keys",
+        ),
+        ({"spec": 123}, "must be a string name"),
+        ({"spec": "profile_tier_is", "args": []}, "must be a mapping"),
+        (
+            {
+                "all_of": [{"spec": "order_is_free"}],
+                "any_of": [{"spec": "order_is_free"}],
+            },
+            "must have one operator",
+        ),
+        ({"xor": [{"spec": "order_is_free"}]}, "unknown spec operator"),
+        ({"not": "order_is_free"}, "operand must be a mapping"),
+    ],
+    ids=[
+        "item-not-a-mapping",
+        "unexpected-key",
+        "name-not-a-string",
+        "args-not-a-mapping",
+        "two-operators",
+        "unknown-operator",
+        "not-operand-not-a-mapping",
+    ],
+)
+def test_load_agent_rejects_malformed_spec_expressions(
+    expression: dict[str, JsonValue],
+    expected: str,
+) -> None:
+    """Every malformed spec expression fails with a dotted path."""
+    payload = _full_agent_dict()
+    payload["sagas"][0]["steps"][0]["skip_when"] = expression  # type: ignore[index]
+
+    with pytest.raises(AgentLoaderError, match=expected):
+        load_agent_dict(payload, registry=_registry())
+
+
+def test_load_agent_rejects_a_top_level_that_is_not_a_mapping(tmp_path: Path) -> None:
+    """A JSON array or a YAML sequence is not an agent definition."""
+    json_file = tmp_path / "agent.json"
+    json_file.write_text(json.dumps([1, 2]), encoding="utf-8")
+    with pytest.raises(AgentLoaderError, match="top-level JSON must be an object"):
+        load_agent_json(json_file, registry=_registry())
+
+    yaml = pytest.importorskip("yaml")
+    yaml_file = tmp_path / "agent.yaml"
+    yaml_file.write_text(yaml.safe_dump(["a", "b"]), encoding="utf-8")
+    with pytest.raises(AgentLoaderError, match="top-level YAML must be a mapping"):
+        load_agent_yaml(yaml_file, registry=_registry())
+
+
+def test_registry_refusals() -> None:
+    """The registry refuses a blank name, a foreign projection and an unknown one."""
+    registry = _registry()
+
+    with pytest.raises(ValueError, match="non-empty string"):
+        registry.register_spec("   ", OrderIsFree)
+    with pytest.raises(ValueError, match="must subclass RoleProjection"):
+        registry.register_role_projection("not_a_projection", object)  # type: ignore[arg-type]
+    with pytest.raises(AgentLoaderError, match="unregistered role projection"):
+        registry.resolve_role_projection("never_registered")

@@ -16,7 +16,7 @@ The example must:
   - Run end to end without raising -- every assertion inside
     ``main()`` holds.
   - Use the **library**'s declarative model, not a local copy. A
-    local ``RoleSpec`` / ``AgentDefinition`` / ``AgentBundle`` in the
+    local ``RoleSpec`` / ``AgentDefinition`` / ``AgentRuntime`` in the
     example would be a second vocabulary for the same concept, and
     the two would drift.
 
@@ -70,5 +70,5 @@ def test_example_30_uses_the_library_model() -> None:
     assert "from kntgraph.agents import AgentDefinition, RoleSpec" in source
     assert "class RoleSpec" not in source
     assert "class AgentDefinition" not in source
-    assert "class AgentBundle" not in source
-    assert "def _bundle(" not in source
+    assert "class AgentRuntime" not in source
+    assert "def _runtime(" not in source

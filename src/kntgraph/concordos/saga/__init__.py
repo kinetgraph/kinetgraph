@@ -31,6 +31,7 @@ from ._config import SagaConfig, SagaStepConfig
 from ._state import SagaProjection
 from ._system import SagaSystem
 from ._timeout_system import SagaTimeoutSystem
+from ._trigger import SagaTriggerSystem
 from ._versioning import concordo_name_for
 
 if TYPE_CHECKING:
@@ -44,6 +45,7 @@ __all__ = [
     "SagaStepConfig",
     "SagaSystem",
     "SagaTimeoutSystem",
+    "SagaTriggerSystem",
     "WorkflowSagaConcordo",
 ]
 
@@ -89,15 +91,16 @@ class WorkflowSagaConcordo:
         # ``SagaSystem`` drives the saga forward; the
         # ``SagaTimeoutSystem`` runs the per-tick deadline
         # check (mapped by saga name so a single instance
-        # services every saga in the bundle).
-        object.__setattr__(
-            self,
-            "systems",
-            (
-                SagaSystem(self.config),
-                SagaTimeoutSystem({self.config.name: self.config}),
-            ),
-        )
+        # services every saga in the bundle). A declared
+        # ``trigger_event`` adds the ``SagaTriggerSystem`` that
+        # turns the trigger into ``saga.<name>.started``.
+        systems: list[WorldSystem] = [
+            SagaSystem(self.config),
+            SagaTimeoutSystem({self.config.name: self.config}),
+        ]
+        if self.config.trigger_event is not None:
+            systems.append(SagaTriggerSystem(self.config))
+        object.__setattr__(self, "systems", tuple(systems))
         # ``SagaProjection`` auto-hydrates
         # ``SagaProgressComponent`` so the saga system can
         # read it by class.

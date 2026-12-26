@@ -16,8 +16,9 @@ Example:
         company_size: str
 """
 
-from collections.abc import Callable
-from typing import ClassVar, TypeVar
+import dataclasses
+from collections.abc import Callable, Sequence
+from typing import ClassVar, Protocol, TypeVar
 
 
 class DomainComponent:
@@ -26,6 +27,63 @@ class DomainComponent:
     """
 
     __domain_registry__: ClassVar[dict[str, type["DomainComponent"]]] = {}
+
+
+class DataclassInstance(Protocol):
+    """Structural type of a dataclass instance (``__dataclass_fields__``).
+
+    The protocol exists so :func:`restore_with_defaults` can name what
+    it restores without importing ``Any`` into a framework signature
+    (kntgraph-type-discipline §3).
+    """
+
+    __dataclass_fields__: ClassVar[dict[str, "dataclasses.Field[object]"]]
+
+
+def restore_with_defaults(instance: DataclassInstance, state: Sequence[object]) -> None:
+    """Restore a pickled slotted dataclass, padding the fields it predates.
+
+    ``__getstate__`` of a slotted dataclass is the positional list of its
+    field values. An instance pickled before a field was added carries a
+    shorter list, and the generated ``__setstate__`` leaves the new slot
+    unset, so the first read raises ``AttributeError``. This restores the
+    state and fills each missing trailing field with its default, which
+    upgrades a checkpoint when it is loaded (ADR-005). ADR-074's
+    ``AgentView.cursors`` and ADR-092's
+    ``SagaProgressComponent.definition_version`` are the two fields that
+    made the gap visible.
+
+    Only additive changes are safe: the padding is positional, so a field
+    inserted before the end would misalign every value after it. A
+    missing field with no default is refused with ``ValueError`` rather
+    than restored half-built. A surplus value -- a checkpoint written by
+    a newer version, read by an older one -- is ignored, as the generated
+    method does.
+
+    Args:
+        instance: The instance being restored, already allocated.
+        state: The pickled field values, in declaration order. The list
+            is heterogeneous by construction (datetimes, mappings,
+            components), so no narrower element type than ``object``
+            describes it.
+    """
+    declared = list(instance.__dataclass_fields__.values())
+    values = list(state)
+    for missing in declared[len(values) :]:
+        if missing.default is not dataclasses.MISSING:
+            values.append(missing.default)
+        elif missing.default_factory is not dataclasses.MISSING:
+            values.append(missing.default_factory())
+        else:
+            raise ValueError(
+                f"restore_with_defaults: field {missing.name!r} has no default "
+                "and is missing from the pickled state; a field added without "
+                "a default cannot be upgraded on load."
+            )
+    # ``strict=False``: a surplus value (a checkpoint written by a newer
+    # version) is ignored, as the generated ``__setstate__`` does.
+    for field, value in zip(declared, values, strict=False):
+        object.__setattr__(instance, field.name, value)
 
 
 T = TypeVar("T", bound=type[DomainComponent])
@@ -115,4 +173,10 @@ def reset_domain_registry() -> None:
     DomainComponent.__domain_registry__.clear()
 
 
-__all__ = ["DomainComponent", "domain_component", "reset_domain_registry"]
+__all__ = [
+    "DataclassInstance",
+    "DomainComponent",
+    "domain_component",
+    "reset_domain_registry",
+    "restore_with_defaults",
+]

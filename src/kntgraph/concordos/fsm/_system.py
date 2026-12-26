@@ -31,8 +31,9 @@ from kntgraph.core.clock import injectable_clock
 from kntgraph.core.event.correlation import correlation_middleware
 
 from .._context import build_step_context
+from .._gate2 import emit_tool_or_gate2_denied
 from ..base import ViewTrigger
-from ._config import FSMConfig
+from ._config import FSMConfig, tool_name_from_entry_event
 
 if TYPE_CHECKING:
     from kntgraph.core._typing import JsonValue
@@ -259,7 +260,7 @@ class FSMSystem:
 
         entry_type = self.config.on_entry.get(transition.to)
         if entry_type is not None:
-            emitted.append(self._entry_event(trigger, transition.to, entry_type))
+            emitted.append(self._entry_event(view, trigger, transition.to, entry_type))
 
         return emitted, transition.to
 
@@ -298,11 +299,12 @@ class FSMSystem:
 
     def _entry_event(
         self,
+        view: AgentView,
         trigger: ViewTrigger,
         state: str,
         entry_type: str,
     ) -> Event:
-        return _build_fsm_entry_event(trigger, state, entry_type)
+        return _build_fsm_entry_event(view, trigger, state, entry_type)
 
     def _emit(
         self,
@@ -324,22 +326,25 @@ class FSMSystem:
 
 
 def _build_fsm_entry_event(
+    view: AgentView,
     trigger: ViewTrigger,
     state: str,
     entry_type: str,
 ) -> Event:
-    """Build an FSM ``on_entry`` event, delegating ``tool.<name>.requested``
-    targets to the canonical ADR-036 ``build_tool_request_event``."""
-    if entry_type.startswith("tool.") and entry_type.endswith(".requested"):
-        from kntgraph.tools.system import build_tool_request_event
+    """Build an FSM ``on_entry`` event.
 
-        tool_name = entry_type[len("tool.") : -len(".requested")]
-        return build_tool_request_event(
-            agent_id=trigger.agent_id,
-            tool_name=tool_name,
-            params={"state": state},
-            causation_id=trigger.event_id,
-            correlation=trigger.correlation,
+    A ``tool.<name>.requested`` target goes through Gate 2 and the
+    canonical ADR-036 ``build_tool_request_event``; any other target
+    is a domain event carrying the entered state.
+    """
+    tool_name = tool_name_from_entry_event(entry_type)
+    if tool_name is not None:
+        return emit_tool_or_gate2_denied(
+            view,
+            tool_name,
+            {"state": state},
+            trigger,
+            source="fsm_gate2",
         )
     from kntgraph.core.event.event import Event
 
