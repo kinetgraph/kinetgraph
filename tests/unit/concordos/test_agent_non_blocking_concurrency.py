@@ -3,26 +3,33 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """
-Integration test verifying agent non-blocking execution under interleaved tools.
+Integration test: an agent does not block on a slow tool.
 
-Scenario:
-  Two tool requests arrive for the SAME agent simultaneously:
-    1. Request 1: 'tool.slow_3s_tool.requested' (takes 3.0s to execute)
-    2. Request 2: 'tool.fast_005s_tool.requested' (takes 0.05s to execute)
+Scenario: two tool requests arrive for the SAME agent. The slow tool is
+still in flight when the fast tool completes; the fast completion must
+reach the EventLog and be folded into the agent's component **while the
+slow tool is still running**.
 
-Invariants Validated:
-  - The agent DOES NOT block/freeze waiting for the slow tool to finish.
-  - 'tool.fast_005s_tool.completed' is processed and folded into the agent's
-    DomainComponent at t < 0.3s.
-  - The fast tool completion is fully processed ~2.7s BEFORE the slow tool finishes.
+The invariant is **interleaving**, not elapsed time. An earlier version
+of this test asserted wall-clock budgets (``< 0.5s`` for the fast tool,
+``>= 2.8s`` for the slow one, ``> 2.0s`` between them) against tools that
+slept for 3.0s and 0.05s: under load the polling budget ran out and the
+test reported a blocking agent that never existed. Here the tools are
+**gated** -- each returns only when the test releases it -- and the
+dispatcher is driven **tick by tick** (``dispatch_once``), so the only
+wall-clock left is the deadlock guard in ``_tick_until_event``.
+
+If the framework ever awaited the slow tool before consuming the fast
+one, the fast completion would never appear while the slow gate is
+closed and the guard would fail the test.
 """
 
 from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import Any
 
 import pytest
 from fakeredis.aioredis import FakeRedis
@@ -39,67 +46,57 @@ from kntgraph.tools.router import ToolRouter
 
 pytestmark = [pytest.mark.asyncio]
 
+AGENT_ID = "agent-non-blocking-001"
+SLOW_REQUESTED = "tool.gated_slow_tool.requested"
+SLOW_COMPLETED = "tool.gated_slow_tool.completed"
+FAST_REQUESTED = "tool.gated_fast_tool.requested"
+FAST_COMPLETED = "tool.gated_fast_tool.completed"
+
+#: Deadlock guard for "the completion never arrives". Generous on
+#: purpose: it is not an assertion about speed.
+_GUARD_TIMEOUT_S = 10.0
+
 
 # ---------------------------------------------------------------------------
-# Domain Component & Projection
+# Domain component & projection
 # ---------------------------------------------------------------------------
 
 
 @domain_component("request.submitted")
 @dataclass(frozen=True, slots=True)
 class InterleavedAgentComponent(DomainComponent):
-    """Component tracking completion timestamps for fast and slow tools."""
+    """Which of the two tool completions the fold has already seen."""
 
     fast_completed: bool = False
     slow_completed: bool = False
-    fast_completed_time: float = 0.0
-    slow_completed_time: float = 0.0
 
 
 class InterleavedAgentProjection:
-    """Folds tool completions into InterleavedAgentComponent."""
+    """Folds tool completions into :class:`InterleavedAgentComponent`."""
 
     def __call__(self, world: World, events: list[Event]) -> World:
         new_views = dict(world.views)
         changed = False
 
         for event in events:
-            agent_id = event.agent_id
-            view = new_views.get(agent_id)
+            view = new_views.get(event.agent_id)
             if view is None:
                 continue
-
             comp = view.get_component(InterleavedAgentComponent)
             if comp is None:
                 continue
 
-            if (
-                event.event_type == "tool.fast_005s_tool.completed"
-                and not comp.fast_completed
-            ):
-                new_comp = replace(
-                    comp,
-                    fast_completed=True,
-                    fast_completed_time=time.monotonic(),
-                )
-                new_components = dict(view.components)
-                new_components[InterleavedAgentComponent] = new_comp
-                new_views[agent_id] = replace(view, components=new_components)
-                changed = True
+            if event.event_type == FAST_COMPLETED and not comp.fast_completed:
+                new_comp = replace(comp, fast_completed=True)
+            elif event.event_type == SLOW_COMPLETED and not comp.slow_completed:
+                new_comp = replace(comp, slow_completed=True)
+            else:
+                continue
 
-            elif (
-                event.event_type == "tool.slow_3s_tool.completed"
-                and not comp.slow_completed
-            ):
-                new_comp = replace(
-                    comp,
-                    slow_completed=True,
-                    slow_completed_time=time.monotonic(),
-                )
-                new_components = dict(view.components)
-                new_components[InterleavedAgentComponent] = new_comp
-                new_views[agent_id] = replace(view, components=new_components)
-                changed = True
+            new_components = dict(view.components)
+            new_components[InterleavedAgentComponent] = new_comp
+            new_views[event.agent_id] = replace(view, components=new_components)
+            changed = True
 
         if not changed:
             return world
@@ -114,62 +111,130 @@ class InterleavedAgentProjection:
         return World(tick=world.tick, storage=new_storage, views=new_views)
 
 
+class RecordingSystem:
+    """Records the agent's component on every tick (the observable state)."""
+
+    def __init__(self) -> None:
+        self.seen: list[InterleavedAgentComponent | None] = []
+
+    def __call__(self, world: World) -> list[Event]:
+        view = world.views.get(AGENT_ID)
+        self.seen.append(
+            view.get_component(InterleavedAgentComponent) if view is not None else None
+        )
+        return []
+
+    @property
+    def latest(self) -> InterleavedAgentComponent | None:
+        """The component as of the last tick, or ``None`` before the first."""
+        return self.seen[-1] if self.seen else None
+
+
 # ---------------------------------------------------------------------------
-# Tool Workers
+# Gated tool workers
 # ---------------------------------------------------------------------------
 
 
-@tool_worker(name="slow_3s_tool", max_concurrency=10, retries=0)
-class Slow3sTool:
-    """Tool taking 3 seconds to complete."""
+@tool_worker(name="gated_slow_tool", max_concurrency=10, retries=0)
+class GatedSlowTool:
+    """A tool that returns only when the test releases its gate."""
+
+    gate: asyncio.Event = asyncio.Event()
 
     async def invoke(
         self,
         *,
         idempotency_key: str,
         state: str = "",
-        **kwargs: Any,
-    ) -> Result[dict, ToolError]:
-        await asyncio.sleep(3.0)
-        return Ok({"status": "slow_3s_done"})
+        **kwargs: object,
+    ) -> Result[dict[str, str], ToolError]:
+        await type(self).gate.wait()
+        return Ok({"status": "slow_done"})
 
 
-@tool_worker(name="fast_005s_tool", max_concurrency=10, retries=0)
-class Fast005sTool:
-    """Tool taking 0.05 seconds to complete."""
+@tool_worker(name="gated_fast_tool", max_concurrency=10, retries=0)
+class GatedFastTool:
+    """A tool that returns only when the test releases its gate."""
+
+    gate: asyncio.Event = asyncio.Event()
 
     async def invoke(
         self,
         *,
         idempotency_key: str,
         state: str = "",
-        **kwargs: Any,
-    ) -> Result[dict, ToolError]:
-        await asyncio.sleep(0.05)
-        return Ok({"status": "fast_005s_done"})
+        **kwargs: object,
+    ) -> Result[dict[str, str], ToolError]:
+        await type(self).gate.wait()
+        return Ok({"status": "fast_done"})
 
 
 # ---------------------------------------------------------------------------
-# Test Case
+# Helpers
 # ---------------------------------------------------------------------------
 
 
-async def test_agent_does_not_block_on_slow_tool() -> None:
-    """Verify that an agent processing a 3.0s tool does NOT block from receiving and
-    reacting to a 0.05s fast tool completion for the same agent."""
+async def _tick_until_folded(
+    dispatcher: ReactiveDispatcher,
+    log: EventLog,
+    recorder: RecordingSystem,
+    event_type: str,
+    is_folded: Callable[[InterleavedAgentComponent], bool],
+    *,
+    timeout_s: float = _GUARD_TIMEOUT_S,
+) -> list[Event]:
+    """Tick until ``event_type`` is in the log **and** folded into the agent.
+
+    The log and the World are one tick apart: a completion appended while
+    a tick is running is read by the *next* tick. Waiting for the fold --
+    not for the append -- is what makes the assertion below meaningful.
+
+    The timeout is a deadlock guard, not a timing assertion: a blocked
+    agent exhausts it and the test fails naming the event that never
+    arrived.
+    """
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        await dispatcher.dispatch_once()
+        events = await log.read(AGENT_ID)
+        folded = recorder.latest
+        if (
+            any(event.event_type == event_type for event in events)
+            and folded is not None
+            and is_folded(folded)
+        ):
+            return events
+        # Let the worker manager's consume loops make progress.
+        await asyncio.sleep(0.005)
+    raise AssertionError(
+        f"{event_type} never reached the agent's World within {timeout_s}s "
+        f"(guard, not a timing assertion): the agent blocked."
+    )
+
+
+def _types(events: list[Event]) -> list[str]:
+    """The event types, in log order."""
+    return [event.event_type for event in events]
+
+
+# ---------------------------------------------------------------------------
+# Test case
+# ---------------------------------------------------------------------------
+
+
+async def test_the_agent_folds_a_fast_completion_while_a_slow_tool_runs() -> None:
+    """A slow tool in flight must not stop the agent from folding a fast one."""
     redis_client = FakeRedis(decode_responses=False)
     event_log = EventLog(RedisEventLogAdapter(client=redis_client))
     tool_router = ToolRouter(redis_client)
+    recorder = RecordingSystem()
 
     dispatcher = ReactiveDispatcher(
         log=event_log,
-        systems=[],  # Pure projection-driven test
+        systems=[recorder],
         projections=[InterleavedAgentProjection()],
         redis=redis_client,
         tool_router=tool_router,
-        poll_interval=0.01,
-        rediscovery_interval_seconds=0.1,
-        heartbeat_interval_seconds=0.0,
     )
 
     worker_manager = WorkerManager(
@@ -178,12 +243,13 @@ async def test_agent_does_not_block_on_slow_tool() -> None:
         reaper_interval=5.0,
         reaper_idle_time=10.0,
     )
-    worker_manager.register(Slow3sTool, acl=None)
-    worker_manager.register(Fast005sTool, acl=None)
+    worker_manager.register(GatedSlowTool, acl=None)
+    worker_manager.register(GatedFastTool, acl=None)
 
-    agent_id = "agent-non-blocking-001"
+    GatedSlowTool.gate = asyncio.Event()
+    GatedFastTool.gate = asyncio.Event()
 
-    # Seed initial agent state and dispatch BOTH tool requests to the SAME agent
+    # Seed the agent and dispatch BOTH tool requests to the SAME agent.
     correlation_middleware.start(metadata={"test": "non_blocking"})
     corr = correlation_middleware.current()
     principal = "tenant-a.agent-1"
@@ -191,7 +257,7 @@ async def test_agent_does_not_block_on_slow_tool() -> None:
     await event_log.append(
         Event.create(
             event_type="agent.spawned",
-            agent_id=agent_id,
+            agent_id=AGENT_ID,
             event_class="lifecycle",
             correlation=corr,
             data={"role": "test_agent"},
@@ -201,94 +267,80 @@ async def test_agent_does_not_block_on_slow_tool() -> None:
     await event_log.append(
         Event.create(
             event_type="request.submitted",
-            agent_id=agent_id,
+            agent_id=AGENT_ID,
             event_class="domain",
             correlation=corr,
             data={"fast_completed": False, "slow_completed": False},
             producer_principal_id=principal,
         )
     )
-    # Request 1: Slow 3.0s tool
     await event_log.append(
         Event.create(
-            event_type="tool.slow_3s_tool.requested",
-            agent_id=agent_id,
+            event_type=SLOW_REQUESTED,
+            agent_id=AGENT_ID,
             event_class="domain",
             correlation=corr,
-            data={"job": "slow_task"},
+            data={"params": {"job": "slow_task"}},
             producer_principal_id=principal,
         )
     )
-    # Request 2: Fast 0.05s tool
     await event_log.append(
         Event.create(
-            event_type="tool.fast_005s_tool.requested",
-            agent_id=agent_id,
+            event_type=FAST_REQUESTED,
+            agent_id=AGENT_ID,
             event_class="domain",
             correlation=corr,
-            data={"job": "fast_task"},
+            data={"params": {"job": "fast_task"}},
             producer_principal_id=principal,
         )
     )
 
-    dispatcher.track_agent(agent_id)
+    dispatcher.track_agent(AGENT_ID)
     correlation_middleware.clear()
 
-    start_time = time.monotonic()
-    await dispatcher.start()
     await worker_manager.start()
+    try:
+        # The fast tool finishes while the slow one is still gated.
+        GatedFastTool.gate.set()
 
-    # Step 1: Wait up to 0.5s (when slow tool is only 1/6th done)
-    fast_processed_time: float | None = None
-    for _ in range(10):  # 10 x 0.05s = 0.5s max wait
-        events = await event_log.read(agent_id)
-        types = [e.event_type for e in events]
-        if "tool.fast_005s_tool.completed" in types:
-            fast_processed_time = time.monotonic() - start_time
-            break
-        await asyncio.sleep(0.05)
+        events = await _tick_until_folded(
+            dispatcher,
+            event_log,
+            recorder,
+            FAST_COMPLETED,
+            lambda comp: comp.fast_completed,
+        )
 
-    # 🚨 CRITICAL ASSERTION 1: Fast tool MUST be completed and processed in < 0.5s
-    assert fast_processed_time is not None, (
-        "Agent was BLOCKED! Fast tool completion was not processed while "
-        "slow tool was running."
-    )
-    assert fast_processed_time < 0.5, (
-        f"Fast tool completion took {fast_processed_time}s, expected < 0.5s."
-    )
+        assert SLOW_COMPLETED not in _types(events), (
+            "The slow tool completed before its gate was released."
+        )
+        folded = recorder.latest
+        assert folded is not None, "The agent has no component after the fold."
+        assert folded.slow_completed is False, (
+            "The slow completion was folded while its tool was still in flight."
+        )
 
-    # Verify events emitted to agent event_log at t ~ 0.2s (slow tool still running)
-    events_at_fast = await event_log.read(agent_id)
-    types_at_fast = [e.event_type for e in events_at_fast]
-    assert "tool.fast_005s_tool.completed" in types_at_fast, (
-        "Fast tool completion missing in EventLog!"
-    )
-    assert "tool.slow_3s_tool.completed" not in types_at_fast, (
-        "Slow tool should NOT be completed yet at t < 0.5s!"
-    )
+        # Only now does the slow tool finish.
+        GatedSlowTool.gate.set()
 
-    # Step 2: Now wait for the slow tool to finish (~3.0s total)
-    slow_processed_time: float | None = None
-    for _ in range(70):  # up to 3.5s wait
-        events = await event_log.read(agent_id)
-        types = [e.event_type for e in events]
-        if "tool.slow_3s_tool.completed" in types:
-            slow_processed_time = time.monotonic() - start_time
-            break
-        await asyncio.sleep(0.05)
+        events = await _tick_until_folded(
+            dispatcher,
+            event_log,
+            recorder,
+            SLOW_COMPLETED,
+            lambda comp: comp.slow_completed,
+        )
 
-    await dispatcher.stop()
-    await worker_manager.stop()
-
-    # 🚨 CRITICAL ASSERTION 2: Slow tool completes at ~3.0s
-    assert slow_processed_time is not None, "Slow tool failed to complete."
-    assert slow_processed_time >= 2.8, (
-        f"Slow tool completed too early ({slow_processed_time}s)."
-    )
-
-    # Delta assertion: Fast tool was processed ~2.7s before slow tool finished!
-    delta = round(slow_processed_time - fast_processed_time, 2)
-    assert delta > 2.0, (
-        f"Fast tool was processed only {delta}s before slow tool, "
-        f"expected > 2.0s difference."
-    )
+        types = _types(events)
+        assert types.index(FAST_COMPLETED) < types.index(SLOW_COMPLETED), (
+            "The slow completion reached the log before the fast one."
+        )
+        folded = recorder.latest
+        assert folded is not None
+        assert folded.fast_completed is True
+    finally:
+        # Never leave a gated tool in flight: ``stop`` waits for it, so a
+        # failed assertion above would otherwise hang the teardown.
+        GatedFastTool.gate.set()
+        GatedSlowTool.gate.set()
+        await worker_manager.stop()
