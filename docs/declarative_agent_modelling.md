@@ -54,14 +54,14 @@ principle and reviewable in practice.
 The runtime is derived from the declaration by a method on it:
 
 ```python
-bundle = definition.bundle()
+runtime = definition.runtime()
 ```
 
-The bundle carries the live objects the dispatcher registers:
+The runtime carries the live objects the dispatcher registers:
 
 ```python
 @dataclass(frozen=True, slots=True)
-class AgentBundle:
+class AgentRuntime:
     name: str
     systems: tuple[WorldSystem, ...]
     projections: tuple[WorldProjection, ...]
@@ -70,15 +70,15 @@ class AgentBundle:
 It **repeats no field** from the definition, so the two cannot
 disagree. It is ephemeral: built at install time, discarded
 afterwards. Its `name` is derived (`agent:<name>`), which is what
-lets the bundle go through the catalog path:
+lets the runtime go through the catalog path:
 
 ```python
-catalog = ConcordoCatalog(*(d.bundle() for d in definitions))
+catalog = ConcordoCatalog(*(d.runtime() for d in definitions))
 catalog.install_all(dispatcher)
 ```
 
 The projection family is where the role becomes a component: the
-bundle always carries a `RoleProjection`, which materialises
+runtime always carries a `RoleProjection`, which materialises
 `RoleComponent` from the role event stream.
 
 ### Move 3 — Install
@@ -276,7 +276,7 @@ what the framework reads before a tool request leaves the agent
 
 ### The role event
 
-The bundle's `RoleProjection` materialises `RoleComponent` from the
+The runtime's `RoleProjection` materialises `RoleComponent` from the
 role event stream. The definition names the event **type**; the
 schema is the vertical's. The projection reads two payload keys:
 

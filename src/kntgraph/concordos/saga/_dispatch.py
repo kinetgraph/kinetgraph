@@ -64,7 +64,7 @@ def dispatch_step(
     ``saga.<step_name>.rejected`` event arrives
     (ADR-069 §9.2 item 3).
     """
-    from ._gate2 import emit_tool_or_gate2_denied
+    from .._gate2 import emit_tool_or_gate2_denied
     from ._records import emit
 
     if step_config.tool_name is None:
@@ -86,7 +86,13 @@ def dispatch_step(
         step_results=step_results,
         initial_params=initial_params,
     )
-    return emit_tool_or_gate2_denied(saga, view, step_config.tool_name, params, trigger)
+    return emit_tool_or_gate2_denied(
+        view,
+        step_config.tool_name,
+        params,
+        trigger,
+        source="saga_gate2",
+    )
 
 
 def _resolve_saga_id(saga_id: str | None, trigger: ViewTrigger) -> JsonValue:

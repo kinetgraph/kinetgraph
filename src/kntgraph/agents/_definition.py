@@ -7,20 +7,25 @@
 
 The definition holds no runtime handle -- no dispatcher, no
 credential, no derived state. The runtime is derived from it by
-:meth:`AgentDefinition.bundle`.
+:meth:`AgentDefinition.runtime`.
 
 See ADR-088 §2.2 and §3.4.
 """
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from kntgraph.agents._bundle import AgentBundle, derive_bundle
 from kntgraph.agents._projection import RoleProjection
-from kntgraph.concordos.fsm import BusinessFSMConcordo, FSMConfig
+from kntgraph.agents._runtime import AgentRuntime, derive_runtime
+from kntgraph.concordos.fsm import (
+    BusinessFSMConcordo,
+    FSMConfig,
+    tool_name_from_entry_event,
+)
 from kntgraph.concordos.saga import SagaConfig, WorkflowSagaConcordo
 from kntgraph.core.components.role import RoleComponent
 from kntgraph.core.world.component import DomainComponent
@@ -123,6 +128,13 @@ def _saga_config_of(saga: WorkflowSagaConcordo | SagaConfig) -> SagaConfig:
     return saga if isinstance(saga, SagaConfig) else saga.config
 
 
+def _fsm_config_of(fsm: BusinessFSMConcordo | FSMConfig | None) -> FSMConfig | None:
+    """Return the underlying ``FSMConfig`` of a Concordo, raw config, or ``None``."""
+    if fsm is None:
+        return None
+    return fsm if isinstance(fsm, FSMConfig) else fsm.config
+
+
 def _validate_sagas(sagas: tuple[WorkflowSagaConcordo | SagaConfig, ...]) -> None:
     """Reject duplicate saga config names on one agent."""
     seen: set[str] = set()
@@ -189,7 +201,7 @@ class AgentDefinition:
     """Everything the agent is, declared once.
 
     Attributes:
-        name: The agent's stable name. Seeds the derived bundle's
+        name: The agent's stable name. Seeds the derived runtime's
             identifier (``agent:<name>``).
         persona: The persona and capability policy.
         role_event_type: The event type that assigns the role at
@@ -202,11 +214,11 @@ class AgentDefinition:
         domain_types: The concrete ``DomainComponent`` subclasses the
             agent's Specifications read via ``ctx.get_component``.
         extra_systems: Additional ``WorldSystem`` instances appended to
-            the derived bundle.
+            the derived runtime.
         extra_projections: Additional ``WorldProjection`` instances
-            appended to the derived bundle after ``RoleProjection``.
+            appended to the derived runtime after ``RoleProjection``.
         role_projection_cls: The ``RoleProjection`` class instantiated
-            by ``derive_bundle``. Verticals with a custom role event
+            by ``derive_runtime``. Verticals with a custom role event
             payload schema may pass a subclass here (ADR-088 §4).
         interface: Declarative external interface (ports) describing
             inbound intents, inter-agent inbound/outbound events, and
@@ -233,11 +245,12 @@ class AgentDefinition:
         _validate_sagas(self.sagas)
 
     def referenced_tools(self) -> frozenset[str]:
-        """Return every tool name referenced by this agent's sagas.
+        """Return every tool name the agent's components can request.
 
-        Includes both forward step tools (``tool_name``) and rollback
-        tools (``compensate_tool``), ignoring human steps whose tool
-        name is ``None``.
+        Covers saga forward steps (``tool_name``), saga rollback tools
+        (``compensate_tool``) and FSM ``on_entry`` targets of the form
+        ``tool.<name>.requested`` (ADR-071 §3.4). Human steps whose
+        tool name is ``None`` reference no tool.
         """
         tools: set[str] = set()
         for saga in self.sagas:
@@ -246,25 +259,32 @@ class AgentDefinition:
                     tools.add(step.tool_name)
                 if step.compensate_tool is not None:
                     tools.add(step.compensate_tool)
+        fsm_config = _fsm_config_of(self.fsm)
+        if fsm_config is not None:
+            for entry_type in fsm_config.on_entry.values():
+                tool_name = tool_name_from_entry_event(entry_type)
+                if tool_name is not None:
+                    tools.add(tool_name)
         return frozenset(tools)
 
     def missing_allowed_tools(self) -> frozenset[str]:
-        """Return saga tools not declared in ``persona.allowed_tools``.
+        """Return referenced tools not declared in ``persona.allowed_tools``.
 
-        An empty set means every tool the agent's sagas can dispatch
-        (including compensation tools) is permitted by its role policy.
+        An empty set means every tool the agent's components can
+        request (saga steps, compensations and FSM ``on_entry``
+        targets) is permitted by its role policy.
         """
         return self.referenced_tools() - frozenset(self.persona.allowed_tools)
 
-    def bundle(
+    def runtime(
         self,
         *,
         agent_id: str | None = None,
         match_persona: bool = False,
-    ) -> AgentBundle:
+    ) -> AgentRuntime:
         """Derive the installable runtime.
 
-        Ephemeral: built at install time and discarded. The bundle
+        Ephemeral: built at install time and discarded. The runtime
         repeats no field of the definition, so the two cannot disagree.
 
         Args:
@@ -273,11 +293,33 @@ class AgentDefinition:
             match_persona: When ``True``, scope the derived
                 ``RoleProjection`` to events matching ``persona.persona``.
         """
-        return derive_bundle(
+        return derive_runtime(
             self,
             agent_id=agent_id,
             match_persona=match_persona,
         )
+
+    def bundle(
+        self,
+        *,
+        agent_id: str | None = None,
+        match_persona: bool = False,
+    ) -> AgentRuntime:
+        """Deprecated alias of :meth:`runtime` (removal target v0.22.0).
+
+        The derived runtime was named ``AgentBundle`` until v0.21.0;
+        the word "bundle" belongs to the Concordo file format
+        (ADR-073), not to the agent layer. Kept for one minor cycle
+        with a ``DeprecationWarning`` (kntgraph-deprecation-policy
+        §2.1); removed in v0.22.0.
+        """
+        warnings.warn(
+            "AgentDefinition.bundle() is deprecated; use runtime(). "
+            "Removal target: v0.22.0.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
+        return self.runtime(agent_id=agent_id, match_persona=match_persona)
 
     def install(
         self,
@@ -306,10 +348,10 @@ class AgentDefinition:
         scoped_agent_id = (
             principal.agent_id if principal is not None and not agent_ids else None
         )
-        bundle = self.bundle(agent_id=scoped_agent_id)
-        for system in bundle.systems:
+        runtime = self.runtime(agent_id=scoped_agent_id)
+        for system in runtime.systems:
             dispatcher.add_system(system)
-        for projection in bundle.projections:
+        for projection in runtime.projections:
             dispatcher.add_projection(projection)
         for agent_id in tracked:
             dispatcher.track_agent(agent_id)

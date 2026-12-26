@@ -180,7 +180,7 @@ def test_load_agent_dict_builds_verified_definition_with_wired_specs() -> None:
 
     # Full ADR-088/089 contract verification works unchanged on loaded definitions.
     AgentContractVerifier.verify_definition(definition, initial_state="draft")
-    AgentContractVerifier.verify_bundle_derivation(definition)
+    AgentContractVerifier.verify_runtime_derivation(definition)
     AgentContractVerifier.verify_role_roundtrip(definition)
 
     # Verify wired FSM guard and Saga combinator specs actually evaluate.

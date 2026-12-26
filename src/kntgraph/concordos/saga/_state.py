@@ -58,6 +58,7 @@ def _saga_event_types(config: SagaConfig) -> frozenset[str]:
             f"saga.{name}.step_failed",
             f"saga.{name}.compensating",
             f"saga.{name}.completed",
+            f"saga.{name}.compensated",
             f"saga.{name}.dlq",
             f"saga.{name}.timed_out",
             f"saga.{name}.compensation_failed",
@@ -130,7 +131,12 @@ def _init_state(config: SagaConfig) -> SagaState:
 
 
 def _on_started(e: Event, state: SagaState, config: SagaConfig) -> SagaState:
-    """``saga.<name>.started``: begin the saga in ``forward``."""
+    """``saga.<name>.started``: begin the saga in ``forward``.
+
+    A ``started`` event always begins a new instance, so the history
+    fields reset: an agent carries one ``SagaProgressComponent`` per
+    saga, and a finished instance's steps must not leak into the next.
+    """
     return replace(
         state,
         saga_id=str(e.data.get("saga_id", state.saga_id)),
@@ -138,6 +144,11 @@ def _on_started(e: Event, state: SagaState, config: SagaConfig) -> SagaState:
         started_at=e.timestamp,
         initial_params=dict(e.data),
         definition_version=extract_definition_version(e.data),
+        current_step="",
+        step_states={},
+        step_results={},
+        compensate_stack=[],
+        awaiting_approval_at={},
     )
     # The first step is not yet dispatched; the SagaSystem
     # dispatches it on the next tick. ``current_step`` stays
@@ -299,6 +310,11 @@ def _on_completed(e: Event, state: SagaState, config: SagaConfig) -> SagaState:
     return replace(state, direction="done")
 
 
+def _on_saga_compensated(e: Event, state: SagaState, config: SagaConfig) -> SagaState:
+    """``saga.<name>.compensated``: every pending compensation completed."""
+    return replace(state, direction="compensated")
+
+
 def _on_dlq(e: Event, state: SagaState, config: SagaConfig) -> SagaState:
     """``saga.<name>.dlq``: compensation could not finish."""
     stuck = e.data.get("stuck_step")
@@ -341,6 +357,7 @@ _HANDLERS: dict[str, Callable[[Event, SagaState, SagaConfig], SagaState]] = {
     "step_failed": _on_step_failed,
     "compensating": _on_compensating,
     "completed": _on_completed,
+    "compensated": _on_saga_compensated,
     "dlq": _on_dlq,
     "timed_out": _on_timed_out,
     "compensation_failed": _on_compensation_failed,

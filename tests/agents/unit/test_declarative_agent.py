@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Unit tests for the declarative agent model (ADR-088).
 
-Covers ``RoleSpec``, ``AgentDefinition``, ``AgentBundle`` and
+Covers ``RoleSpec``, ``AgentDefinition``, ``AgentRuntime`` and
 ``RoleProjection``. Every public function is exercised on its happy
 path and on at least one failure mode.
 
@@ -17,7 +17,7 @@ from dataclasses import FrozenInstanceError, dataclass
 
 import pytest
 
-from kntgraph.agents import AgentBundle, AgentDefinition, RoleProjection, RoleSpec
+from kntgraph.agents import AgentDefinition, AgentRuntime, RoleProjection, RoleSpec
 from kntgraph.concordos import Concordo
 from kntgraph.concordos.fsm import (
     BusinessFSMConcordo,
@@ -204,51 +204,51 @@ def test_role_spec_to_component_prefers_the_runtime_persona() -> None:
 
 
 # ---------------------------------------------------------------------------
-# AgentBundle
+# AgentRuntime
 # ---------------------------------------------------------------------------
 
 
-def test_agent_bundle_satisfies_the_concordo_protocol() -> None:
-    """The bundle is installable through the catalog path (ADR-069 §3.2)."""
-    bundle = _definition().bundle()
+def test_agent_runtime_satisfies_the_concordo_protocol() -> None:
+    """The runtime is installable through the catalog path (ADR-069 §3.2)."""
+    runtime = _definition().runtime()
 
-    assert isinstance(bundle, Concordo)
-    assert bundle.name == "agent:checkout"
+    assert isinstance(runtime, Concordo)
+    assert runtime.name == "agent:checkout"
 
 
-def test_bundle_derives_systems_and_projections() -> None:
-    """The bundle carries the FSM's and the sagas' runtime objects."""
+def test_runtime_derives_systems_and_projections() -> None:
+    """The runtime carries the FSM's and the sagas' runtime objects."""
     definition = _definition(
         fsm=BusinessFSMConcordo(config=_fsm_config()),
         sagas=(WorkflowSagaConcordo(config=_saga_config()),),
     )
 
-    bundle = definition.bundle()
+    runtime = definition.runtime()
 
-    system_names = [type(system).__name__ for system in bundle.systems]
+    system_names = [type(system).__name__ for system in runtime.systems]
     assert system_names == ["FSMSystem", "SagaSystem", "SagaTimeoutSystem"]
-    projection_names = [type(p).__name__ for p in bundle.projections]
+    projection_names = [type(p).__name__ for p in runtime.projections]
     assert projection_names == ["FSMProjection", "SagaProjection", "RoleProjection"]
-    # The bundle repeats no field of the definition.
-    assert not hasattr(bundle, "persona")
-    assert not hasattr(bundle, "fsm")
-    assert not hasattr(bundle, "sagas")
+    # The runtime repeats no field of the definition.
+    assert not hasattr(runtime, "persona")
+    assert not hasattr(runtime, "fsm")
+    assert not hasattr(runtime, "sagas")
 
 
-def test_bundle_without_fsm_derives_only_the_role_projection() -> None:
+def test_runtime_without_fsm_derives_only_the_role_projection() -> None:
     """A declaration with no FSM still derives its role projection."""
-    bundle = _definition().bundle()
+    runtime = _definition().runtime()
 
-    assert bundle.systems == ()
-    assert [type(p).__name__ for p in bundle.projections] == ["RoleProjection"]
+    assert runtime.systems == ()
+    assert [type(p).__name__ for p in runtime.projections] == ["RoleProjection"]
 
 
-def test_bundle_is_ephemeral_and_does_not_mutate_the_definition() -> None:
-    """Deriving twice yields equal bundles; the definition is unchanged."""
+def test_runtime_is_ephemeral_and_does_not_mutate_the_definition() -> None:
+    """Deriving twice yields equal runtimes; the definition is unchanged."""
     definition = _definition(fsm=BusinessFSMConcordo(config=_fsm_config()))
 
-    first = definition.bundle()
-    second = definition.bundle()
+    first = definition.runtime()
+    second = definition.runtime()
 
     assert first.name == second.name
     assert len(first.systems) == len(second.systems)
@@ -270,8 +270,8 @@ def test_install_registers_systems_and_projections() -> None:
 
     definition.install(dispatcher, principal=_principal())
 
-    bundle = definition.bundle()
-    assert len(dispatcher.systems) == len(bundle.systems)
+    runtime = definition.runtime()
+    assert len(dispatcher.systems) == len(runtime.systems)
     # The role projection is registered after the concordo projections.
     assert isinstance(dispatcher._projections[-1], RoleProjection)
 
@@ -406,12 +406,12 @@ def test_projected_component_is_what_gate_two_reads() -> None:
     assert has_tool_access(role, "charge_payment") is False
 
 
-def test_agent_bundle_exposes_no_credential() -> None:
-    """The bundle holds no runtime credential."""
-    bundle = _definition().bundle()
+def test_agent_runtime_exposes_no_credential() -> None:
+    """The runtime holds no runtime credential."""
+    runtime = _definition().runtime()
 
-    assert not hasattr(bundle, "principal")
-    assert not hasattr(bundle, "key_id")
+    assert not hasattr(runtime, "principal")
+    assert not hasattr(runtime, "key_id")
 
 
 def test_agent_definition_is_frozen() -> None:
@@ -422,17 +422,17 @@ def test_agent_definition_is_frozen() -> None:
         definition.name = "other"  # type: ignore[misc]
 
 
-def test_agent_bundle_is_frozen() -> None:
-    """The derived bundle cannot be mutated after construction."""
-    bundle = _definition().bundle()
+def test_agent_runtime_is_frozen() -> None:
+    """The derived runtime cannot be mutated after construction."""
+    runtime = _definition().runtime()
 
     with pytest.raises(FrozenInstanceError):
-        bundle.name = "other"  # type: ignore[misc]
+        runtime.name = "other"  # type: ignore[misc]
 
 
-def test_agent_bundle_type_is_exported() -> None:
-    """The bundle type is reachable from the package's public API."""
-    assert AgentBundle.__name__ == "AgentBundle"
+def test_agent_runtime_type_is_exported() -> None:
+    """The runtime type is reachable from the package's public API."""
+    assert AgentRuntime.__name__ == "AgentRuntime"
 
 
 # ---------------------------------------------------------------------------
@@ -640,13 +640,13 @@ def test_agent_definition_accepts_raw_fsm_and_saga_configs() -> None:
     assert definition.referenced_tools() == frozenset(
         {"reserve_inventory", "release_inventory"}
     )
-    bundle = definition.bundle()
-    assert [type(s).__name__ for s in bundle.systems] == [
+    runtime = definition.runtime()
+    assert [type(s).__name__ for s in runtime.systems] == [
         "FSMSystem",
         "SagaSystem",
         "SagaTimeoutSystem",
     ]
-    assert [type(p).__name__ for p in bundle.projections] == [
+    assert [type(p).__name__ for p in runtime.projections] == [
         "FSMProjection",
         "SagaProjection",
         "RoleProjection",
@@ -660,7 +660,7 @@ def test_agent_definition_rejects_duplicate_raw_saga_config_names() -> None:
 
 
 def test_agent_definition_includes_extra_systems_and_projections() -> None:
-    """Custom systems and projections are appended to the derived bundle."""
+    """Custom systems and projections are appended to the derived runtime."""
 
     def _custom_system(world: World) -> list[Event]:
         return []
@@ -673,11 +673,11 @@ def test_agent_definition_includes_extra_systems_and_projections() -> None:
         extra_projections=(_custom_projection,),
     )
 
-    bundle = definition.bundle()
-    assert bundle.systems == (_custom_system,)
-    assert len(bundle.projections) == 2
-    assert isinstance(bundle.projections[0], RoleProjection)
-    assert bundle.projections[1] is _custom_projection
+    runtime = definition.runtime()
+    assert runtime.systems == (_custom_system,)
+    assert len(runtime.projections) == 2
+    assert isinstance(runtime.projections[0], RoleProjection)
+    assert runtime.projections[1] is _custom_projection
 
 
 def test_agent_definition_supports_custom_role_projection_subclass() -> None:
@@ -691,8 +691,8 @@ def test_agent_definition_supports_custom_role_projection_subclass() -> None:
             )
 
     definition = _definition(role_projection_cls=_CustomRoleProjection)
-    bundle = definition.bundle()
-    projection = bundle.projections[0]
+    runtime = definition.runtime()
+    projection = runtime.projections[0]
     assert isinstance(projection, _CustomRoleProjection)
 
     event = Event.create(

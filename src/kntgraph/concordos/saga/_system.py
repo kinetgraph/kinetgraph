@@ -40,10 +40,8 @@ from __future__ import annotations
 import dataclasses
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, cast
-from uuid import UUID
 
 from kntgraph.core.clock import injectable_clock
-from kntgraph.core.event.correlation import correlation_middleware
 from kntgraph.core.world.components import ToolCallCompletion
 from kntgraph.core.world.world import World
 
@@ -51,6 +49,7 @@ from .._context import build_step_context
 from ..base import StepContext, ViewTrigger
 from ._components import SagaProgressComponent
 from ._config import SagaConfig, SagaStepConfig
+from ._trigger import build_view_trigger
 
 if TYPE_CHECKING:
     from kntgraph.core.clock import Clock
@@ -91,6 +90,9 @@ class SagaSystem:
     - ``saga.<name>.timed_out``           → force compensation
                                             (SagaTimeoutSystem)
     - ``saga.<name>.compensation_failed`` → DLQ + alert (§4.5.1)
+    - ``tool.<comp>.completed`` while compensating → ``<step>.compensated``,
+                                            then ``saga.<name>.compensated``
+                                            when the stack empties
 
     Reads ``ToolCallCompletion`` from the ``tool_completions``
     slot (already materialised by ``project_tool_calls``,
@@ -154,13 +156,16 @@ class SagaSystem:
 
             return [dlq_event(_saga_self(self), saga, trigger)]
 
-        # A compensation tool that itself fails while the saga is
-        # compensating (§4.5.1): emit ``compensation_failed`` then
-        # ``dlq`` so the operator can intervene.
-        if saga.direction == "compensating" and self._is_compensation_failure(
-            trigger, saga
-        ):
-            return self._on_compensation_failure(saga, trigger)
+        # While compensating, a tool event is the rollback's own
+        # outcome (ADR-069 §11.18.2), never a forward step's.
+        if saga.direction == "compensating":
+            return self._on_compensation_tool_event(view, saga, trigger)
+
+        # A tool event after the saga reached a terminal direction
+        # (``done``, ``compensated``, ``compensation_failed``) advances
+        # nothing.
+        if saga.direction != "forward":
+            return []
 
         # Tool completion / failure / timeout
         if not self._is_tool_trigger(trigger):
@@ -172,22 +177,43 @@ class SagaSystem:
 
         return self._handle_completion(view, world, saga, step_config, trigger)
 
+    def _on_compensation_tool_event(
+        self,
+        view: AgentView,
+        saga: SagaProgressComponent,
+        trigger: ViewTrigger,
+    ) -> list[Event]:
+        """Resolve a ``tool.*`` event that arrives while compensating.
+
+        A compensation tool that failed or timed out routes to the DLQ
+        (§4.5.1). One that completed records ``<step>.compensated`` and,
+        when no compensation is pending any more, the saga's own
+        ``compensated``. Any other tool event is not the rollback's and
+        emits nothing.
+        """
+        from ._compensation import compensated_step
+        from ._records import record_compensated, saga_compensated
+
+        if not self._is_tool_trigger(trigger):
+            return []
+        if self._is_compensation_failure(trigger, saga):
+            return self._on_compensation_failure(saga, trigger)
+        if not trigger.event_type.endswith(".completed"):
+            return []
+        step_name = compensated_step(_saga_self(self), view, saga, trigger)
+        if step_name is None:
+            return []
+        out = [record_compensated(_saga_self(self), saga, step_name, trigger)]
+        pending = [name for name in saga.compensate_stack if name != step_name]
+        if not pending:
+            out.append(saga_compensated(_saga_self(self), saga, trigger))
+        return out
+
     def _build_trigger(self, view: AgentView) -> ViewTrigger | None:
         """Derive the trigger from the view's existing fields
         (ADR-069 §11.16). ``None`` when the agent has no domain
         event yet."""
-        trigger_type = view.domain_phase
-        if trigger_type is None:
-            return None
-        return ViewTrigger(
-            agent_id=view.agent_id,
-            event_type=trigger_type,
-            event_id=UUID(str(view.last_event_id))
-            if view.last_event_id is not None
-            else None,
-            data=view.components.get(trigger_type, {}),
-            correlation=correlation_middleware.current(),
-        )
+        return build_view_trigger(view)
 
     def _on_saga_timeout(
         self,

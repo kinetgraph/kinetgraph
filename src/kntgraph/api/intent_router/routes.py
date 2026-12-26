@@ -325,8 +325,14 @@ def register_post_intent(
             data={
                 "request_id": event_id,
                 "tool": target,
-                "args": body.args,
+                # ``params`` is the canonical ADR-036 key; ``args`` is the
+                # legacy v0.14 shape ``coerce_tool_params`` still tolerates.
+                "params": body.args,
                 "source": "http.intent_router",
+                # The event type loses the ``tool.invoke`` /
+                # ``role.invoke`` distinction (both become
+                # ``tool.<target>.requested``), so the payload keeps it.
+                "type": body.type,
             },
             correlation=correlation,
             # Pin the Event's ``event_id`` to the
@@ -337,6 +343,10 @@ def register_post_intent(
             # trail would break on the first emit
             # without this pin).
             event_id=UUID(event_id),
+            # Gate 1 evaluates the tool's ACL against this principal
+            # (``evaluate_acl``); without it every ACL-protected tool
+            # denies an externally routed request.
+            producer_principal_id=principal.agent_id,
         )
         append_result = await log.append(event)  # type: ignore[union-attr]
         if append_result.is_err():

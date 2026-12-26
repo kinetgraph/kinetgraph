@@ -322,7 +322,7 @@ class TestAccepted:
         e = log.events[0]
         assert e.event_type == "tool.fake.echo.requested"
         assert e.data["tool"] == "fake.echo"
-        assert e.data["args"] == {"msg": "hi"}
+        assert e.data["params"] == {"msg": "hi"}
         assert e.data["source"] == "http.intent_router"
 
     def test_event_id_is_deterministic_for_same_body(self):
@@ -555,3 +555,60 @@ class TestListTools:
             headers={"X-API-Key": "key-for-a1"},
         )
         assert r.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# The appended event's contract
+# ---------------------------------------------------------------------------
+
+
+class TestIntentEventContract:
+    """The event an accepted intent appends (ADR-012 §2.2, ADR-036).
+
+    Three invariants the worker and the gates depend on:
+
+      - the payload uses the canonical ``params`` key (ADR-036); the
+        legacy ``args`` key is what ``coerce_tool_params`` still
+        tolerates, not what a current adapter should emit;
+      - ``producer_principal_id`` carries the authenticated principal,
+        without which Gate 1 cannot evaluate the tool's ACL;
+      - ``type`` keeps the ``tool.invoke`` / ``role.invoke``
+        discriminator, which the event type alone loses.
+    """
+
+    def test_payload_uses_the_canonical_params_key(self):
+        log = FakeEventLog()
+        client = _build_app(log=log)
+        r = client.post(
+            "/agents/agent-1/intents",
+            headers={"X-API-Key": "key-for-a1"},
+            json={"type": "tool.invoke", "tool": "fake.echo", "args": {"msg": "hi"}},
+        )
+        assert r.status_code == 202
+        event = log.events[0]
+        assert event.data["params"] == {"msg": "hi"}
+        assert "args" not in event.data
+
+    def test_event_carries_the_producer_principal(self):
+        log = FakeEventLog()
+        client = _build_app(log=log)
+        r = client.post(
+            "/agents/agent-1/intents",
+            headers={"X-API-Key": "key-for-a1"},
+            json={"type": "tool.invoke", "tool": "fake.echo", "args": {}},
+        )
+        assert r.status_code == 202
+        assert log.events[0].producer_principal_id == "agent-1"
+
+    def test_role_invoke_keeps_the_type_discriminator(self):
+        log = FakeEventLog()
+        client = _build_app(log=log)
+        r = client.post(
+            "/agents/agent-1/intents",
+            headers={"X-API-Key": "key-for-a1"},
+            json={"type": "role.invoke", "role": "summarizer", "args": {"text": "x"}},
+        )
+        assert r.status_code == 202
+        event = log.events[0]
+        assert event.event_type == "tool.summarizer.requested"
+        assert event.data["type"] == "role.invoke"

@@ -322,6 +322,7 @@ def _build_saga_config(saga: SagaConfigSchema, bundle_id: str | None) -> SagaCon
         name=saga.id.removeprefix("saga:"),
         steps=tuple(steps),
         saga_timeout_ms=saga.saga_timeout_ms,
+        trigger_event=saga.trigger_event,
     )
 
 

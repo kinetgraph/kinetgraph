@@ -97,6 +97,11 @@ class SagaConfig:
                            Default: fail on first REQUIRED step failure.
     ``saga_timeout_ms`` -- wall-clock timeout for the entire saga;
                            enforced by SagaTimeoutSystem (CyclicSystem).
+    ``trigger_event``   -- the event type that starts the saga
+                           (ADR-073 §4.5). ``None`` means the host
+                           emits ``saga.<name>.started`` itself; a
+                           declared trigger makes ``SagaTriggerSystem``
+                           emit it.
     """
 
     name: str
@@ -106,8 +111,13 @@ class SagaConfig:
     version: str = "1.0"
     drain_only: bool = False
     draining_versions: frozenset[str] = frozenset()
+    trigger_event: str | None = None
 
     def __post_init__(self) -> None:
         from ._versioning import validate_version
 
         validate_version(self.version, "SagaConfig.version")
+        if self.trigger_event is not None and not self.trigger_event.strip():
+            raise ValueError(
+                "SagaConfig.trigger_event must be a non-empty string or None."
+            )

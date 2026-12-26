@@ -50,9 +50,11 @@ if TYPE_CHECKING:
 __all__ = [
     "dlq_event",
     "emit",
+    "record_compensated",
     "record_start",
     "record_step_completed",
     "record_step_failed",
+    "saga_compensated",
     "saga_completed",
 ]
 
@@ -125,6 +127,39 @@ def saga_completed(
         saga,
         trigger,
         event_type=f"saga.{saga._cfg.name}.completed",
+        data={"saga_id": progress.saga_id},
+    )
+
+
+def record_compensated(
+    saga: _SagaSystemLike,
+    progress: SagaProgressComponent,
+    step_name: str,
+    trigger: ViewTrigger,
+) -> Event:
+    """Record that ``step_name``'s compensation tool completed.
+
+    The fold projection reads this marker to pop the step off the
+    ``compensate_stack`` (ADR-069 §11.18.2).
+    """
+    return emit(
+        saga,
+        trigger,
+        event_type=f"saga.{saga._cfg.name}.{step_name}.compensated",
+        data={"saga_id": progress.saga_id, "step_name": step_name},
+    )
+
+
+def saga_compensated(
+    saga: _SagaSystemLike,
+    progress: SagaProgressComponent,
+    trigger: ViewTrigger,
+) -> Event:
+    """Record that every pending compensation of the saga completed."""
+    return emit(
+        saga,
+        trigger,
+        event_type=f"saga.{saga._cfg.name}.compensated",
         data={"saga_id": progress.saga_id},
     )
 

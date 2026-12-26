@@ -15,6 +15,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A saga declares the event that starts it (`SagaConfig.trigger_event`).**
+  The field the bundle format already carried (ADR-073 §4.5) reaches
+  the Python config, and the bundle loader no longer drops it. A
+  declared trigger adds `SagaTriggerSystem` to
+  `WorkflowSagaConcordo`: it turns the trigger into
+  `saga.<name>.started` with an id derived from the trigger event, so a
+  re-fold cannot start a second instance (ADR-069 §7.1), and it pins
+  `definition_version` at the start (ADR-092 §2.2). A trigger arriving
+  while an instance is in flight starts nothing.
+- **Compensation completion events.**
+  `saga.<name>.<step>.compensated` — the marker the fold projection
+  already read — is now emitted when a compensation tool completes, and
+  `saga.<name>.compensated` when the stack empties. The projection folds
+  the latter into the `compensated` direction.
+- **`tool_name_from_entry_event`** in `kntgraph.concordos.fsm`: the
+  single place that tells an `on_entry` domain event from a
+  `tool.<name>.requested` target, shared by the FSM system and the agent
+  definition's tool derivation.
+
+### Changed
+- **`AgentBundle` is now `AgentRuntime`.** The derived runtime of an
+  `AgentDefinition` no longer carries the word "bundle", which belongs
+  to the Concordo file format (ADR-073). `AgentDefinition.bundle()` is
+  `runtime()`, `derive_bundle` is `derive_runtime`,
+  `AgentContractVerifier.verify_bundle_derivation` is
+  `verify_runtime_derivation`, and the module `agents/_bundle.py` is
+  `agents/_runtime.py`. The old names emit `DeprecationWarning` for one
+  minor cycle; removal target v0.22.0.
+- **An FSM `on_entry` tool request passes through Gate 2.** The FSM
+  entry path now shares `concordos._gate2.emit_tool_or_gate2_denied`
+  with the saga: a tool outside `RoleComponent.allowed_tools` yields
+  `tool.<name>.failed` with `error="permission_denied"` instead of a
+  request.
+- **`referenced_tools()` covers FSM `on_entry` tool targets**, so
+  `missing_allowed_tools()` — and `AgentContractVerifier.verify_definition`
+  — see every tool the agent's components can request.
+- **The HTTP gateway emits the canonical request payload.** An accepted
+  intent now carries `params` (ADR-036) instead of the legacy `args`,
+  the authenticated `producer_principal_id` (without which Gate 1
+  denies every ACL-protected tool), and the `type` discriminator that
+  the event type alone loses.
+
+### Fixed
+- **A compensation tool's completion is no longer read as a forward
+  step's.** While a saga is compensating, a `tool.*` event is the
+  rollback's own outcome: a completion records the compensation, a
+  failure or timeout routes to `compensation_failed` and the DLQ. A
+  tool event arriving after the saga reached a terminal direction
+  advances nothing.
+- **A new saga instance starts from a clean history.**
+  `saga.<name>.started` resets the step states, results and compensate
+  stack, so a finished instance's steps no longer leak into the next.
+
 ## [0.20.4] — 2026-12-24
 
 ### Added
