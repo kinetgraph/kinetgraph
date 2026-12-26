@@ -76,6 +76,9 @@ def dispatch_step(
         )
     params: dict[str, JsonValue] = {
         "saga_id": _resolve_saga_id(saga_id, trigger),
+        # The step's own name, so the completion join can tell two
+        # steps sharing a tool apart (ADR-034).
+        "step_name": step_config.name,
     }
     enrich_params(
         saga,

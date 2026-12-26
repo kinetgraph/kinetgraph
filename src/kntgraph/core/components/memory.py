@@ -43,6 +43,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from kntgraph.core.world.component import restore_with_defaults
+
 if TYPE_CHECKING:
     from kntgraph.core._typing import JsonValue
 
@@ -75,6 +77,10 @@ class SessionComponent:
     ended_at: float | None = None
     intent_event_id: str | None = None
 
+    # A checkpoint written before a field was added restores with the
+    # field's default instead of leaving the slot unset (ADR-005).
+    __setstate__ = restore_with_defaults
+
 
 @dataclass(frozen=True, slots=True)
 class ProfileComponent:
@@ -95,6 +101,10 @@ class ProfileComponent:
     tier: str = "standard"  # "vip" | "standard" | "basic"
     created_at: float = 0.0
     updated_at: float = 0.0
+
+    # A checkpoint written before a field was added restores with the
+    # field's default instead of leaving the slot unset (ADR-005).
+    __setstate__ = restore_with_defaults
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +127,10 @@ class ContinuityComponent:
     created_at: float = 0.0
     updated_at: float = 0.0
     cleared_at: float | None = None
+
+    # A checkpoint written before a field was added restores with the
+    # field's default instead of leaving the slot unset (ADR-005).
+    __setstate__ = restore_with_defaults
 
 
 __all__ = [

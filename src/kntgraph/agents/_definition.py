@@ -14,7 +14,6 @@ See ADR-088 §2.2 and §3.4.
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -298,28 +297,6 @@ class AgentDefinition:
             agent_id=agent_id,
             match_persona=match_persona,
         )
-
-    def bundle(
-        self,
-        *,
-        agent_id: str | None = None,
-        match_persona: bool = False,
-    ) -> AgentRuntime:
-        """Deprecated alias of :meth:`runtime` (removal target v0.22.0).
-
-        The derived runtime was named ``AgentBundle`` until v0.21.0;
-        the word "bundle" belongs to the Concordo file format
-        (ADR-073), not to the agent layer. Kept for one minor cycle
-        with a ``DeprecationWarning`` (kntgraph-deprecation-policy
-        §2.1); removed in v0.22.0.
-        """
-        warnings.warn(
-            "AgentDefinition.bundle() is deprecated; use runtime(). "
-            "Removal target: v0.22.0.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return self.runtime(agent_id=agent_id, match_persona=match_persona)
 
     def install(
         self,

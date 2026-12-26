@@ -173,23 +173,6 @@ class AgentContractVerifier:
             )
 
     @staticmethod
-    def verify_bundle_derivation(definition: AgentDefinition) -> None:
-        """Deprecated alias of ``verify_runtime_derivation`` (target v0.22.0).
-
-        Kept for one minor cycle with a ``DeprecationWarning``
-        (kntgraph-deprecation-policy §2.1); removed in v0.22.0.
-        """
-        import warnings
-
-        warnings.warn(
-            "AgentContractVerifier.verify_bundle_derivation() is deprecated; "
-            "use verify_runtime_derivation(). Removal target: v0.22.0.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        AgentContractVerifier.verify_runtime_derivation(definition)
-
-    @staticmethod
     def verify_role_roundtrip(
         definition: AgentDefinition,
         *,

@@ -3,13 +3,12 @@
 """Unit tests for the agent runtime rename (``AgentBundle`` -> ``AgentRuntime``).
 
 The rename is a pure API change: the derived runtime keeps its shape
-and its behaviour. The tests pin three things:
+and its behaviour. The tests pin two things:
 
-  - the new names exist and behave exactly as the old ones did;
-  - the old names still resolve, emit ``DeprecationWarning`` and
-    return the same objects (kntgraph-deprecation-policy §2.1: one
-    minor cycle of warning, then removal);
-  - the word "bundle" is gone from the agent layer's module layout.
+  - the new names exist and behave as the old ones did;
+  - the old names are gone -- the rename is a hard one, with no
+    deprecation window (kntgraph-deprecation-policy §2.1: an API change
+    updates every call site in the same commit).
 """
 
 from __future__ import annotations
@@ -44,38 +43,19 @@ def test_runtime_module_is_agents_private_runtime() -> None:
         importlib.import_module("kntgraph.agents._bundle")
 
 
-def test_deprecated_agent_bundle_alias_warns_and_is_the_same_class() -> None:
-    """``kntgraph.agents.AgentBundle`` warns and resolves to ``AgentRuntime``."""
+def test_the_bundle_names_are_gone() -> None:
+    """``AgentBundle``, ``bundle()`` and ``verify_bundle_derivation`` are gone."""
     import kntgraph.agents as agents
 
-    with pytest.warns(DeprecationWarning, match="AgentRuntime"):
-        legacy = agents.AgentBundle
-
-    assert legacy is AgentRuntime
+    with pytest.raises(AttributeError):
+        _ = agents.AgentBundle
+    assert not hasattr(AgentDefinition, "bundle")
+    assert not hasattr(AgentContractVerifier, "verify_bundle_derivation")
 
 
 def test_unknown_attribute_still_raises_attribute_error() -> None:
-    """The deprecation hook resolves only ``AgentBundle``."""
+    """An unknown attribute on the package raises, as on any module."""
     import kntgraph.agents as agents
 
-    with pytest.raises(AttributeError, match="no attribute"):
+    with pytest.raises(AttributeError):
         _ = agents.NoSuchName
-
-
-def test_deprecated_bundle_method_warns_and_returns_the_runtime() -> None:
-    """``AgentDefinition.bundle()`` warns and returns the same runtime."""
-    definition = _definition()
-
-    with pytest.warns(DeprecationWarning, match="runtime"):
-        legacy = definition.bundle()
-
-    assert isinstance(legacy, AgentRuntime)
-    assert legacy.name == definition.runtime().name
-
-
-def test_deprecated_verify_bundle_derivation_warns_and_passes() -> None:
-    """``verify_bundle_derivation`` warns and still verifies the runtime."""
-    definition = _definition()
-
-    with pytest.warns(DeprecationWarning, match="verify_runtime_derivation"):
-        AgentContractVerifier.verify_bundle_derivation(definition)

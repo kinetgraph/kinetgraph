@@ -57,7 +57,12 @@ will see an `ImportError`; they should use `WorldQuery.filter()`
 or construct `WorldQuery(world, predicate=fn)`.
 """
 
-from .component import DomainComponent, domain_component
+from .component import (
+    DataclassInstance,
+    DomainComponent,
+    domain_component,
+    restore_with_defaults,
+)
 from .projection import Projection, project_default
 from .query import WorldQuery
 from .view import AgentView
@@ -65,10 +70,12 @@ from .world import World
 
 __all__ = [
     "AgentView",
+    "DataclassInstance",
     "DomainComponent",
     "Projection",
     "World",
     "WorldQuery",
     "domain_component",
+    "restore_with_defaults",
     "project_default",
 ]

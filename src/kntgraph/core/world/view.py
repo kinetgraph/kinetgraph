@@ -38,6 +38,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from ..lifecycle import OperationalPhase
+from .component import restore_with_defaults
 from .components import ToolCallCompletion, ToolCallRequest
 
 if TYPE_CHECKING:
@@ -146,6 +147,10 @@ class AgentView:
     # because it broke ``World`` pickling and was redundant
     # with ``frozen=True``).
     cursors: Mapping[str, str] = field(default_factory=dict)
+
+    # A checkpoint written before a field was added restores with the
+    # field's default instead of leaving the slot unset (ADR-005).
+    __setstate__ = restore_with_defaults
 
     @property
     def is_terminated(self) -> bool:

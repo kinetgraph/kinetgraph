@@ -34,6 +34,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   single place that tells an `on_entry` domain event from a
   `tool.<name>.requested` target, shared by the FSM system and the agent
   definition's tool derivation.
+- **`completion_for_step`** in `kntgraph.concordos.saga`: the one join
+  between a step and its tool completion. A forward request names its
+  step under `step_name`, a compensation under `compensating_step`, so
+  two steps sharing a tool cannot read each other's completion.
 
 ### Changed
 - **`AgentBundle` is now `AgentRuntime`.** The derived runtime of an
@@ -42,8 +46,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `runtime()`, `derive_bundle` is `derive_runtime`,
   `AgentContractVerifier.verify_bundle_derivation` is
   `verify_runtime_derivation`, and the module `agents/_bundle.py` is
-  `agents/_runtime.py`. The old names emit `DeprecationWarning` for one
-  minor cycle; removal target v0.22.0.
+  `agents/_runtime.py`. The rename is a hard one: the old names are
+  gone (kntgraph-deprecation-policy §2.1).
 - **An FSM `on_entry` tool request passes through Gate 2.** The FSM
   entry path now shares `concordos._gate2.emit_tool_or_gate2_denied`
   with the saga: a tool outside `RoleComponent.allowed_tools` yields
@@ -57,8 +61,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the authenticated `producer_principal_id` (without which Gate 1
   denies every ACL-protected tool), and the `type` discriminator that
   the event type alone loses.
+- **A saga's forward tool request carries `step_name`** in its params,
+  next to the `saga_id` it already carried. Tools receive it like any
+  other param; the join reads it.
+
+### Removed
+- **`AgentBundle`, `AgentDefinition.bundle()` and
+  `AgentContractVerifier.verify_bundle_derivation`** — replaced by
+  `AgentRuntime`, `runtime()` and `verify_runtime_derivation`.
+- **`reconnect_redis_after_runtime_error`** — deprecated in ADR-082 §3.3
+  with removal target v0.19.0; `reconnect_redis_after_transport_error`
+  is the only name.
 
 ### Fixed
+- **Two steps sharing a tool no longer read each other's completion.**
+  The forward path joined on the tool name alone and returned the first
+  request's completion, so step `b` recorded step `a`'s result. Both
+  paths now read the completion of the step's own request.
 - **A compensation tool's completion is no longer read as a forward
   step's.** While a saga is compensating, a `tool.*` event is the
   rollback's own outcome: a completion records the compensation, a

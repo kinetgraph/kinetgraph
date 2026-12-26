@@ -61,24 +61,3 @@ __all__ = [
     "load_agent_json",
     "load_agent_yaml",
 ]
-
-
-def __getattr__(name: str) -> type[AgentRuntime]:
-    """Resolve the deprecated ``AgentBundle`` alias (removal target v0.22.0).
-
-    The derived runtime was named ``AgentBundle`` until v0.21.0; the
-    word "bundle" belongs to the Concordo file format (ADR-073), not
-    to the agent layer. The alias warns on access and returns
-    ``AgentRuntime`` (kntgraph-deprecation-policy §2.1).
-    """
-    if name == "AgentBundle":
-        import warnings
-
-        warnings.warn(
-            "kntgraph.agents.AgentBundle is deprecated; use AgentRuntime. "
-            "Removal target: v0.22.0.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        return AgentRuntime
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

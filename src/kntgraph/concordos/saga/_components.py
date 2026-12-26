@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from kntgraph.core.world.component import DomainComponent
+from kntgraph.core.world.component import DomainComponent, restore_with_defaults
 
 if TYPE_CHECKING:
     from kntgraph.core._typing import JsonValue
@@ -87,3 +87,7 @@ class SagaProgressComponent(DomainComponent):
     # ``definition_version``: version pinned at saga start (ADR-092).
     # ``None`` for legacy events persisted before ADR-092.
     definition_version: str | None = None
+
+    # A checkpoint written before a field was added restores with the
+    # field's default instead of leaving the slot unset (ADR-005).
+    __setstate__ = restore_with_defaults

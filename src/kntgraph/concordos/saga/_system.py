@@ -49,6 +49,7 @@ from .._context import build_step_context
 from ..base import StepContext, ViewTrigger
 from ._components import SagaProgressComponent
 from ._config import SagaConfig, SagaStepConfig
+from ._join import completion_for_step
 from ._trigger import build_view_trigger
 
 if TYPE_CHECKING:
@@ -306,24 +307,22 @@ class SagaSystem:
         view: AgentView,
         step_config: SagaStepConfig,
     ) -> ToolCallCompletion | None:
-        """Return the ``ToolCallCompletion`` for the step's tool.
+        """Return the ``ToolCallCompletion`` for the step's own request.
 
-        The join uses the ``tool_requests`` slot (ADR-034): the
-        ``ToolCallRequest`` carries the ``tool_name`` and the
-        ``request_event_id``; the ``ToolCallCompletion`` is keyed
-        by that same ``request_event_id`` in the
-        ``tool_completions`` slot. ``None`` when the completion
-        has not yet been folded (the next tick re-runs and picks
-        it up).
+        The join reads the ``tool_requests`` slot (ADR-034) and matches
+        the request that names this step, so two steps sharing a tool
+        cannot read each other's completion. ``None`` when the
+        completion has not yet been folded (the next tick re-runs and
+        picks it up).
         """
         if step_config.tool_name is None:
             return None
-        requests = view.tool_requests
-        completions = view.tool_completions
-        for request in requests.values():
-            if request.tool_name == step_config.tool_name:
-                return completions.get(request.request_event_id)
-        return None
+        return completion_for_step(
+            view,
+            tool_name=step_config.tool_name,
+            step_param="step_name",
+            step_name=step_config.name,
+        )
 
     # ------------------------------------------------------------------
     # Saga lifecycle: start / handle_completion / advance /
