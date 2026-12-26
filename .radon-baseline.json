@@ -201,7 +201,7 @@
       "rank": "A"
     },
     "src/kntgraph/agents/_projection.py:method:__call__": {
-      "complexity": 10,
+      "complexity": 9,
       "lineno": 104,
       "rank": "B"
     },
@@ -212,7 +212,7 @@
     },
     "src/kntgraph/agents/_projection.py:method:_component_from": {
       "complexity": 4,
-      "lineno": 144,
+      "lineno": 142,
       "rank": "A"
     },
     "src/kntgraph/agents/_projection.py:method:_matches": {
@@ -535,54 +535,59 @@
       "lineno": 137,
       "rank": "A"
     },
-    "src/kntgraph/agents/memory/solution_promoter.py:class:GraphPoolLike": {
-      "complexity": 2,
-      "lineno": 39,
-      "rank": "A"
-    },
     "src/kntgraph/agents/memory/solution_promoter.py:class:PromoteStats": {
       "complexity": 2,
-      "lineno": 49,
+      "lineno": 84,
+      "rank": "A"
+    },
+    "src/kntgraph/agents/memory/solution_promoter.py:class:SolutionProjectorLike": {
+      "complexity": 2,
+      "lineno": 72,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_promoter.py:class:SolutionPromoterSystem": {
       "complexity": 3,
-      "lineno": 61,
+      "lineno": 101,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_promoter.py:method:__call__": {
-      "complexity": 4,
-      "lineno": 81,
+      "complexity": 3,
+      "lineno": 139,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_promoter.py:method:__init__": {
       "complexity": 2,
-      "lineno": 68,
+      "lineno": 111,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_promoter.py:method:_emit_promoted": {
       "complexity": 1,
-      "lineno": 122,
+      "lineno": 174,
+      "rank": "A"
+    },
+    "src/kntgraph/agents/memory/solution_promoter.py:method:_promote": {
+      "complexity": 3,
+      "lineno": 156,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_promoter.py:method:stats": {
       "complexity": 1,
-      "lineno": 144,
+      "lineno": 195,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_promoter.py:method:total": {
       "complexity": 1,
-      "lineno": 57,
+      "lineno": 97,
       "rank": "A"
     },
-    "src/kntgraph/agents/memory/solution_promoter.py:method:upsert_solution": {
+    "src/kntgraph/agents/memory/solution_promoter.py:method:upsert": {
       "complexity": 1,
-      "lineno": 45,
+      "lineno": 79,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_review_publisher.py:class:ReviewPublisherStats": {
       "complexity": 2,
-      "lineno": 38,
+      "lineno": 39,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_review_publisher.py:class:ReviewQueueLike": {
@@ -592,17 +597,17 @@
     },
     "src/kntgraph/agents/memory/solution_review_publisher.py:class:SolutionReviewPublisherSystem": {
       "complexity": 4,
-      "lineno": 50,
+      "lineno": 51,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_review_publisher.py:method:__call__": {
       "complexity": 4,
-      "lineno": 74,
+      "lineno": 75,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_review_publisher.py:method:__init__": {
       "complexity": 3,
-      "lineno": 57,
+      "lineno": 58,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_review_publisher.py:method:publish": {
@@ -612,102 +617,77 @@
     },
     "src/kntgraph/agents/memory/solution_review_publisher.py:method:stats": {
       "complexity": 1,
-      "lineno": 117,
+      "lineno": 118,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_review_publisher.py:method:total": {
       "complexity": 1,
-      "lineno": 46,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_bus.py:class:SolutionPromotionBus": {
-      "complexity": 2,
-      "lineno": 27,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_bus.py:method:__init__": {
-      "complexity": 1,
-      "lineno": 45,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_bus.py:method:__len__": {
-      "complexity": 1,
-      "lineno": 56,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_bus.py:method:__repr__": {
-      "complexity": 1,
-      "lineno": 59,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_bus.py:method:drain": {
-      "complexity": 1,
-      "lineno": 51,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_bus.py:method:publish": {
-      "complexity": 1,
-      "lineno": 48,
+      "lineno": 47,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_extractor.py:class:SolutionExtractor": {
       "complexity": 5,
-      "lineno": 49,
+      "lineno": 50,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_extractor.py:method:__post_init__": {
       "complexity": 5,
-      "lineno": 86,
+      "lineno": 87,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_extractor.py:method:_build_candidate": {
       "complexity": 9,
-      "lineno": 411,
+      "lineno": 413,
       "rank": "B"
     },
     "src/kntgraph/agents/memory/solutions/_extractor.py:method:_extract_tags": {
-      "complexity": 3,
-      "lineno": 491,
+      "complexity": 2,
+      "lineno": 545,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_extractor.py:method:_extract_tags_async": {
       "complexity": 1,
-      "lineno": 488,
+      "lineno": 542,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_extractor.py:method:_group_events_by_agent": {
       "complexity": 5,
-      "lineno": 279,
+      "lineno": 280,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_extractor.py:method:_index_results_and_requests": {
       "complexity": 5,
-      "lineno": 299,
+      "lineno": 300,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_extractor.py:method:bump_confidence": {
-      "complexity": 8,
-      "lineno": 333,
+      "complexity": 7,
+      "lineno": 334,
+      "rank": "B"
+    },
+    "src/kntgraph/agents/memory/solutions/_extractor.py:method:candidate_from_extracted": {
+      "complexity": 6,
+      "lineno": 490,
       "rank": "B"
     },
     "src/kntgraph/agents/memory/solutions/_extractor.py:method:create": {
       "complexity": 2,
-      "lineno": 128,
+      "lineno": 129,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_extractor.py:method:extract": {
       "complexity": 1,
-      "lineno": 185,
+      "lineno": 186,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_extractor.py:method:extract_from_events": {
       "complexity": 6,
-      "lineno": 239,
+      "lineno": 240,
       "rank": "B"
     },
     "src/kntgraph/agents/memory/solutions/_extractor.py:method:with_allowlist": {
       "complexity": 3,
-      "lineno": 160,
+      "lineno": 161,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_extractor_helpers.py:function:_entities_to_tags": {
@@ -755,89 +735,39 @@
       "lineno": 53,
       "rank": "A"
     },
-    "src/kntgraph/agents/memory/solutions/_promoter.py:class:SolutionPromoter": {
-      "complexity": 3,
-      "lineno": 75,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_promoter.py:class:_RedactionResultLike": {
+    "src/kntgraph/agents/memory/solutions/_promoter_helpers.py:class:RedactionResultLike": {
       "complexity": 1,
-      "lineno": 35,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_promoter.py:method:__init__": {
-      "complexity": 2,
-      "lineno": 133,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_promoter.py:method:cumulative_stats": {
-      "complexity": 1,
-      "lineno": 184,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_promoter.py:method:has_projector": {
-      "complexity": 1,
-      "lineno": 188,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_promoter.py:method:has_redactor": {
-      "complexity": 1,
-      "lineno": 193,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_promoter.py:method:pump_once": {
-      "complexity": 8,
-      "lineno": 235,
-      "rank": "B"
-    },
-    "src/kntgraph/agents/memory/solutions/_promoter.py:method:tenant_id": {
-      "complexity": 1,
-      "lineno": 180,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_promoter.py:method:upsert_solution": {
-      "complexity": 3,
-      "lineno": 199,
+      "lineno": 28,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_promoter_helpers.py:function:redact_candidate": {
-      "complexity": 3,
-      "lineno": 44,
+      "complexity": 2,
+      "lineno": 47,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_values.py:class:Action": {
       "complexity": 5,
-      "lineno": 73,
+      "lineno": 71,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_values.py:class:Outcome": {
       "complexity": 3,
-      "lineno": 104,
+      "lineno": 102,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_values.py:class:Problem": {
       "complexity": 3,
-      "lineno": 45,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_values.py:class:PromoteStats": {
-      "complexity": 2,
-      "lineno": 165,
+      "lineno": 43,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_values.py:class:SolutionCandidate": {
       "complexity": 4,
-      "lineno": 126,
+      "lineno": 124,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_values.py:method:__post_init__": {
       "complexity": 2,
-      "lineno": 118,
-      "rank": "A"
-    },
-    "src/kntgraph/agents/memory/solutions/_values.py:method:as_dict": {
-      "complexity": 1,
-      "lineno": 185,
+      "lineno": 116,
       "rank": "A"
     },
     "src/kntgraph/agents/role_systems/__init__.py:class:ChatRoleSystem": {
@@ -1197,11 +1127,11 @@
     },
     "src/kntgraph/agents/tools/pii/_level2.py:function:ner_redact": {
       "complexity": 9,
-      "lineno": 78,
+      "lineno": 71,
       "rank": "B"
     },
     "src/kntgraph/agents/tools/pii/_level2.py:function:set_at_path": {
-      "complexity": 3,
+      "complexity": 2,
       "lineno": 56,
       "rank": "A"
     },
@@ -1297,23 +1227,43 @@
     },
     "src/kntgraph/api/_auth/_verifier.py:class:RedisAPIKeyVerifier": {
       "complexity": 4,
-      "lineno": 60,
+      "lineno": 61,
       "rank": "A"
     },
     "src/kntgraph/api/_auth/_verifier.py:method:__init__": {
       "complexity": 1,
-      "lineno": 73,
+      "lineno": 74,
       "rank": "A"
     },
     "src/kntgraph/api/_auth/_verifier.py:method:from_redis": {
       "complexity": 1,
-      "lineno": 88,
+      "lineno": 89,
       "rank": "A"
     },
     "src/kntgraph/api/_auth/_verifier.py:method:verify": {
       "complexity": 1,
       "lineno": 57,
       "rank": "A"
+    },
+    "src/kntgraph/api/intent_router/_sse.py:function:_keep": {
+      "complexity": 5,
+      "lineno": 134,
+      "rank": "A"
+    },
+    "src/kntgraph/api/intent_router/_sse.py:function:_read_batch": {
+      "complexity": 4,
+      "lineno": 112,
+      "rank": "A"
+    },
+    "src/kntgraph/api/intent_router/_sse.py:function:_sse_frame": {
+      "complexity": 1,
+      "lineno": 145,
+      "rank": "A"
+    },
+    "src/kntgraph/api/intent_router/_sse.py:function:sse_event_stream": {
+      "complexity": 8,
+      "lineno": 39,
+      "rank": "B"
     },
     "src/kntgraph/api/intent_router/app_factory.py:function:_create_app": {
       "complexity": 1,
@@ -1342,32 +1292,32 @@
     },
     "src/kntgraph/api/intent_router/routes.py:function:_get_streaming_response": {
       "complexity": 1,
-      "lineno": 370,
+      "lineno": 356,
       "rank": "A"
     },
     "src/kntgraph/api/intent_router/routes.py:function:register_get_status": {
       "complexity": 1,
-      "lineno": 580,
+      "lineno": 490,
       "rank": "A"
     },
     "src/kntgraph/api/intent_router/routes.py:function:register_healthz": {
       "complexity": 1,
-      "lineno": 107,
+      "lineno": 93,
       "rank": "A"
     },
     "src/kntgraph/api/intent_router/routes.py:function:register_list_tools": {
       "complexity": 1,
-      "lineno": 128,
+      "lineno": 114,
       "rank": "A"
     },
     "src/kntgraph/api/intent_router/routes.py:function:register_post_intent": {
       "complexity": 1,
-      "lineno": 172,
+      "lineno": 158,
       "rank": "A"
     },
     "src/kntgraph/api/intent_router/routes.py:function:register_sse_events": {
       "complexity": 1,
-      "lineno": 390,
+      "lineno": 376,
       "rank": "A"
     },
     "src/kntgraph/api/middleware.py:class:PrincipalBindingMiddleware": {
@@ -9970,7 +9920,7 @@
       "rank": "A"
     },
     "src/kntgraph/agents/_projection.py": {
-      "mi": 69.44525080152948,
+      "mi": 70.09019222994431,
       "rank": "A"
     },
     "src/kntgraph/agents/_registry.py": {
@@ -10010,23 +9960,19 @@
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_promoter.py": {
-      "mi": 76.78179711859917,
+      "mi": 72.94809454742936,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solution_review_publisher.py": {
-      "mi": 73.817222173406,
+      "mi": 73.96027251631614,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/__init__.py": {
       "mi": 100.0,
       "rank": "A"
     },
-    "src/kntgraph/agents/memory/solutions/_bus.py": {
-      "mi": 100.0,
-      "rank": "A"
-    },
     "src/kntgraph/agents/memory/solutions/_extractor.py": {
-      "mi": 51.85663160222186,
+      "mi": 51.685542191331585,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_extractor_helpers.py": {
@@ -10037,16 +9983,12 @@
       "mi": 68.86168233559908,
       "rank": "A"
     },
-    "src/kntgraph/agents/memory/solutions/_promoter.py": {
-      "mi": 59.213978718237534,
-      "rank": "A"
-    },
     "src/kntgraph/agents/memory/solutions/_promoter_helpers.py": {
-      "mi": 83.52386655909594,
+      "mi": 96.07116711317525,
       "rank": "A"
     },
     "src/kntgraph/agents/memory/solutions/_values.py": {
-      "mi": 56.857546971359234,
+      "mi": 55.135329091646206,
       "rank": "A"
     },
     "src/kntgraph/agents/role_systems/__init__.py": {
@@ -10090,7 +10032,7 @@
       "rank": "A"
     },
     "src/kntgraph/agents/tools/pii/_level2.py": {
-      "mi": 69.02220685809314,
+      "mi": 70.61512797192661,
       "rank": "A"
     },
     "src/kntgraph/agents/tools/pii/_patterns.py": {
@@ -10126,7 +10068,7 @@
       "rank": "A"
     },
     "src/kntgraph/api/_auth/_verifier.py": {
-      "mi": 78.3692538390268,
+      "mi": 78.38260214431608,
       "rank": "A"
     },
     "src/kntgraph/api/auth/__init__.py": {
@@ -10135,6 +10077,10 @@
     },
     "src/kntgraph/api/intent_router/__init__.py": {
       "mi": 100.0,
+      "rank": "A"
+    },
+    "src/kntgraph/api/intent_router/_sse.py": {
+      "mi": 72.81747337283227,
       "rank": "A"
     },
     "src/kntgraph/api/intent_router/app_factory.py": {
@@ -10150,7 +10096,7 @@
       "rank": "A"
     },
     "src/kntgraph/api/intent_router/routes.py": {
-      "mi": 62.36136379617038,
+      "mi": 68.67111502388893,
       "rank": "A"
     },
     "src/kntgraph/api/middleware.py": {
