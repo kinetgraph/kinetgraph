@@ -46,10 +46,8 @@ pattern inlined 3x before the helper was extracted
 
 from __future__ import annotations
 
-import asyncio
-import json
 import warnings
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 import structlog
@@ -63,7 +61,6 @@ from ...core._typing import (
     RouterApp,
 )
 from ...core.event import Event
-from ...core.event.codec import event_to_dict
 from ...core.long_poll import DEFAULT_POLL_INTERVAL_S, await_terminal_event
 from ...security import Principal
 from ...stream.event_log import EventLog
@@ -78,112 +75,13 @@ from ..schemas import (
 from ..schemas import (
     ToolDescriptor as ToolDescriptorSchema,
 )
+from ._sse import sse_event_stream
 from .helpers import (
     _deterministic_event_id,
     _sanitize_idempotency_key,
 )
 
 logger = structlog.get_logger()
-
-
-#: Idle SSE connections emit a ``:heartbeat`` comment at this cadence
-#: so proxies and load balancers keep them open.
-_SSE_HEARTBEAT_INTERVAL_S = 15.0
-
-#: How long a blocking ``EventLog.subscribe`` read waits for new events.
-_SSE_BLOCK_MS = 15_000
-
-
-async def sse_event_stream(
-    log: EventLog,
-    agent_id: str,
-    *,
-    cursor: str,
-    causation_filter: str | None = None,
-    class_filter: str | None = None,
-    heartbeat_interval_s: float = _SSE_HEARTBEAT_INTERVAL_S,
-    block_ms: int = _SSE_BLOCK_MS,
-) -> AsyncIterator[bytes]:
-    """Yield SSE frames for ``agent_id``'s EventLog until the client goes away.
-
-    The poll-and-yield loop reads with ``log.subscribe`` when the log
-    offers it (the blocking read, ADR-068) and falls back to
-    ``log.read`` otherwise. An empty batch emits a ``:heartbeat``
-    comment once ``heartbeat_interval_s`` has elapsed. The generator
-    ends when the client disconnects: ``CancelledError`` propagates.
-
-    Args:
-        log: The agent's EventLog.
-        agent_id: The agent whose events are streamed.
-        cursor: The stream cursor to start from (``"0"`` = everything).
-        causation_filter: Only events whose ``causation_id`` matches.
-        class_filter: Only events of this ``event_class``.
-        heartbeat_interval_s: Idle cadence of the ``:heartbeat`` comment.
-        block_ms: How long a blocking subscribe read waits.
-    """
-    last_heartbeat = asyncio.get_event_loop().time()
-    while True:
-        events: list[Event] = []
-        try:
-            if hasattr(log, "subscribe"):
-                cursors = {agent_id: cursor} if cursor and cursor != "0" else None
-                _new_cursors, events = await log.subscribe(  # type: ignore[union-attr]
-                    [agent_id],
-                    cursors=cursors,
-                    block_ms=block_ms,
-                )
-            else:
-                start = "-" if cursor == "0" else f"({cursor}"
-                events = await log.read(  # type: ignore[union-attr]
-                    agent_id,
-                    start=start,
-                    end="+",
-                )
-        except asyncio.CancelledError:
-            raise
-        except (
-            ConnectionError,
-            OSError,
-            TimeoutError,
-            ValueError,
-            TypeError,
-            KeyError,
-            AttributeError,
-        ) as e:
-            logger.warning(
-                "intent_router.sse_read_failed",
-                agent_id=agent_id,
-                error=str(e),
-            )
-            await asyncio.sleep(DEFAULT_POLL_INTERVAL_S)
-            continue
-        if not events:
-            now = asyncio.get_event_loop().time()
-            if now - last_heartbeat >= heartbeat_interval_s:
-                yield b":heartbeat\n\n"
-                last_heartbeat = now
-            # An idle read must yield to the loop. A log whose read
-            # returns immediately (the ``read`` fallback, an in-memory
-            # log) would otherwise spin without ever suspending, so the
-            # connection could not be cancelled.
-            await asyncio.sleep(DEFAULT_POLL_INTERVAL_S)
-            continue
-        for ev in events:
-            if (
-                causation_filter is not None
-                and str(ev.causation_id or "") != causation_filter
-            ):
-                continue
-            if class_filter is not None and ev.event_class != class_filter:
-                continue
-            payload = event_to_dict(ev)
-            yield (
-                f"event: {ev.event_type}\n"
-                f"id: {ev.event_id}\n"
-                f"data: {json.dumps(payload, default=str)}\n\n"
-            ).encode()
-            cursor = str(ev.event_id)
-            last_heartbeat = asyncio.get_event_loop().time()
 
 
 # The shape of the closure produced by

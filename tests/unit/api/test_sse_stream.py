@@ -15,7 +15,7 @@ import json
 
 import pytest
 
-from kntgraph.api.intent_router.routes import sse_event_stream
+from kntgraph.api.intent_router._sse import sse_event_stream
 from kntgraph.core.event import CorrelationContext, Event
 from kntgraph.core.event.operational import OperationalEventType
 
