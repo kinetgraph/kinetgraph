@@ -177,7 +177,7 @@ class TestCostBudgetWindow:
 
     @pytest.mark.asyncio
     async def test_a_charge_older_than_the_window_is_evicted(self, monkeypatch):
-        import kntgraph.agents.config.llm as llm_config
+        from kntgraph.agents.config import llm as llm_config
 
         budget = CostBudget(per_hour_usd=1.0)
         await budget.charge(0.9)

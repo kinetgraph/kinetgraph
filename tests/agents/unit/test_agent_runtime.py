@@ -45,7 +45,7 @@ def test_runtime_module_is_agents_private_runtime() -> None:
 
 def test_the_bundle_names_are_gone() -> None:
     """``AgentBundle``, ``bundle()`` and ``verify_bundle_derivation`` are gone."""
-    import kntgraph.agents as agents
+    agents = importlib.import_module("kntgraph.agents")
 
     with pytest.raises(AttributeError):
         _ = agents.AgentBundle
@@ -55,7 +55,7 @@ def test_the_bundle_names_are_gone() -> None:
 
 def test_unknown_attribute_still_raises_attribute_error() -> None:
     """An unknown attribute on the package raises, as on any module."""
-    import kntgraph.agents as agents
+    agents = importlib.import_module("kntgraph.agents")
 
     with pytest.raises(AttributeError):
         _ = agents.NoSuchName

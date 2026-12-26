@@ -10,13 +10,15 @@ the fallback to the next system, and the three view guards.
 
 from __future__ import annotations
 
-from types import MappingProxyType
-from typing import Any
+from collections.abc import Iterator, Mapping
 from uuid import uuid4
 
 from kntgraph.agents.role_systems import ChatRule, RuleBasedChatSystem
+from kntgraph.core._typing import JsonValue
 from kntgraph.core.components.memory import SessionComponent
+from kntgraph.core.event import Event
 from kntgraph.core.world import AgentView, World
+from kntgraph.testing.world_builder import WorldBuilder
 
 MESSAGE = "I want a refund"
 
@@ -39,7 +41,7 @@ def _view(
     *,
     message: str | None = MESSAGE,
     tenant_id: str = "tenant-A",
-    components: Any = None,
+    components: Mapping[str | type, JsonValue | SessionComponent] | None = None,
     agent_id: str = "agent-1",
 ) -> AgentView:
     """A view with a ``user.intent`` payload and a session, unless overridden."""
@@ -56,16 +58,35 @@ def _view(
 
 
 def _world(*views: AgentView) -> World:
-    """A world holding ``views`` keyed by agent id."""
-    empty = World.empty()
-    return World(
-        tick=empty.tick,
-        storage=empty.storage,
-        views={view.agent_id: view for view in views},
-    )
+    """A world holding ``views``, with the storage kept in sync."""
+    builder = WorldBuilder()
+    for view in views:
+        builder = builder.with_agent(view)
+    return builder.build()
 
 
-def _reply(events: list[Any]) -> str:
+class _ReadOnlyComponents(Mapping[str | type, JsonValue | SessionComponent]):
+    """A components bag that is a ``Mapping`` but not a ``dict``.
+
+    ``AgentView.components`` is typed as a read-only view, so a caller may
+    hand a system something that is not a plain dict; the rule system has
+    to skip such a view instead of failing on it.
+    """
+
+    def __init__(self, data: Mapping[str | type, JsonValue | SessionComponent]) -> None:
+        self._data = dict(data)
+
+    def __getitem__(self, key: str | type) -> JsonValue | SessionComponent:
+        return self._data[key]
+
+    def __iter__(self) -> Iterator[str | type]:
+        return iter(self._data)
+
+    def __len__(self) -> int:
+        return len(self._data)
+
+
+def _reply(events: list[Event]) -> str:
     """The deterministic reply carried by the single emitted event."""
     assert len(events) == 1, events
     assert events[0].event_type == "chat.reply.generated"
@@ -161,7 +182,7 @@ def test_a_view_whose_components_are_not_a_dict_is_ignored() -> None:
         rules=[ChatRule(message_pattern="refund", response="Contact billing.")]
     )
     view = _view(
-        components=MappingProxyType(
+        components=_ReadOnlyComponents(
             {"user.intent": {"message": MESSAGE}, SessionComponent: _session()}
         )
     )

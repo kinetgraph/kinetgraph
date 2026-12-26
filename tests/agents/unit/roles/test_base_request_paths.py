@@ -10,14 +10,15 @@ input, and a completion with no pending input.
 
 from __future__ import annotations
 
-from typing import Any
 from uuid import uuid4
 
 from kntgraph.agents.role_systems import ChatRoleSystem
 from kntgraph.agents.role_systems._base import _BaseRoleSystem
+from kntgraph.core._typing import JsonValue
 from kntgraph.core.components.memory import SessionComponent
 from kntgraph.core.world import AgentView, World
 from kntgraph.core.world.components import ToolCallCompletion
+from kntgraph.testing.world_builder import WorldBuilder
 
 
 def _session() -> SessionComponent:
@@ -36,19 +37,21 @@ def _session() -> SessionComponent:
 
 def _view(
     *,
-    payload: Any = None,
+    payload: JsonValue = None,
     session: bool = True,
     last_event_id: str | None = None,
-    extra: dict[str, Any] | None = None,
+    completions: dict[str, ToolCallCompletion] | None = None,
 ) -> AgentView:
     """A view carrying ``user.intent`` (when ``payload`` is given) and a session."""
-    components: dict[str, Any] = {}
+    components: dict[
+        str | type, JsonValue | SessionComponent | dict[str, ToolCallCompletion]
+    ] = {}
     if payload is not None:
         components["user.intent"] = payload
     if session:
         components[SessionComponent] = _session()
-    if extra:
-        components.update(extra)
+    if completions is not None:
+        components["tool_completions"] = completions
     return AgentView(
         agent_id="agent-1",
         components=components,
@@ -57,9 +60,8 @@ def _view(
 
 
 def _world(view: AgentView) -> World:
-    """A one-agent world holding ``view``."""
-    empty = World.empty()
-    return World(tick=empty.tick, storage=empty.storage, views={view.agent_id: view})
+    """A one-agent world holding ``view``, with the storage kept in sync."""
+    return WorldBuilder().with_agent(view).build()
 
 
 def test_is_request_event_without_an_event_id() -> None:
@@ -136,14 +138,12 @@ def test_a_completion_without_a_pending_input_is_ignored() -> None:
         payload=None,
         session=True,
         last_event_id=str(uuid4()),
-        extra={
-            "tool_completions": {
-                "req-1": ToolCallCompletion(
-                    request_event_id="req-1",
-                    status="completed",
-                    result={"text": "{}"},
-                )
-            }
+        completions={
+            "req-1": ToolCallCompletion(
+                request_event_id="req-1",
+                status="completed",
+                result={"text": "{}"},
+            )
         },
     )
 

@@ -10,8 +10,6 @@ transport.
 
 from __future__ import annotations
 
-from typing import Any
-
 from kntgraph.agents.tools.llm import (
     LiteLLMToolWorker,
     LiteLLMTransportAdapter,
@@ -20,19 +18,8 @@ from kntgraph.agents.tools.llm import (
     _StreamDone,
     _StreamTimeout,
 )
+from kntgraph.core._typing import JsonValue
 from kntgraph.tools.llm_transport import LLMRequest
-
-
-def _request(**overrides: Any) -> LLMRequest:
-    """A minimal ``LLMRequest`` with the given overrides."""
-    base: dict[str, Any] = {
-        "model": "gpt-4o-mini",
-        "messages": [{"role": "user", "content": "hi"}],
-        "temperature": 0.0,
-        "max_tokens": 64,
-    }
-    base.update(overrides)
-    return LLMRequest(**base)
 
 
 def test_the_stream_sentinels_are_singletons() -> None:
@@ -49,10 +36,15 @@ def test_the_transport_cost_is_the_fallback_when_litellm_cannot_price_it() -> No
 def test_response_format_is_forwarded_through_litellm_params() -> None:
     """``response_format`` rides in ``litellm_params`` so it survives the filter."""
     adapter = LiteLLMTransportAdapter()
-
-    kwargs = adapter._build_completion_kwargs(
-        _request(response_format={"type": "json_object"}), drop_params=True
+    request = LLMRequest(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": "hi"}],
+        temperature=0.0,
+        max_tokens=64,
+        response_format={"type": "json_object"},
     )
+
+    kwargs = adapter._build_completion_kwargs(request, drop_params=True)
 
     assert kwargs["litellm_params"]["response_format"] == {"type": "json_object"}
     assert kwargs["drop_params"] is True
@@ -63,7 +55,7 @@ def test_dump_response_prefers_model_dump_then_dict_then_repr() -> None:
     adapter = LiteLLMTransportAdapter()
 
     class _Modelled:
-        def model_dump(self) -> dict[str, Any]:
+        def model_dump(self) -> dict[str, JsonValue]:
             return {"text": "hi"}
 
     class _Bare:

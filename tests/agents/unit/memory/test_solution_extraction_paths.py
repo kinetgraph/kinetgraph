@@ -13,8 +13,7 @@ bump, the three ``_build_candidate`` refusals, and the tag heuristics.
 
 from __future__ import annotations
 
-from types import SimpleNamespace
-from typing import Any
+from datetime import UTC, datetime
 from uuid import uuid4
 
 import pytest
@@ -25,22 +24,23 @@ from kntgraph.agents.memory.solutions._extractor_helpers import (
     _entities_to_tags,
     _looks_like_cnpj,
 )
+from kntgraph.core._typing import JsonValue
 from kntgraph.core.event import Event
 from kntgraph.core.event.correlation import CorrelationContext
 from kntgraph.core.world import AgentView, World
 from kntgraph.core.world.components import ToolCallCompletion, ToolCallRequest
+from kntgraph.knowledge.extraction.base import Entity
 from kntgraph.knowledge.extraction.heuristic import HeuristicEntityExtractor
+from kntgraph.testing.world_builder import AgentViewBuilder, WorldBuilder
 
-NOW = __import__("datetime").datetime(
-    2026, 12, 26, 12, 0, tzinfo=__import__("datetime").UTC
-)
+NOW = datetime(2026, 12, 26, 12, 0, tzinfo=UTC)
 
 
 def _request(
     request_event_id: str,
     *,
     tool_name: str = "emit",
-    params: dict[str, Any] | None = None,
+    params: dict[str, JsonValue] | None = None,
     agent_id: str = "agent-1",
 ) -> ToolCallRequest:
     """A tool request in the ``tool_requests`` slot."""
@@ -58,7 +58,7 @@ def _completion(
     request_event_id: str,
     *,
     status: str = "completed",
-    result: dict[str, Any] | None = None,
+    result: dict[str, JsonValue] | None = None,
     error: str | None = None,
 ) -> ToolCallCompletion:
     """A tool completion in the ``tool_completions`` slot."""
@@ -77,31 +77,27 @@ def _view(
     completions: tuple[ToolCallCompletion, ...] = (),
 ) -> AgentView:
     """An agent view carrying the two tool slots."""
-    return AgentView(
-        agent_id=agent_id,
-        components={
-            "tool_requests": {r.request_event_id: r for r in requests},
-            "tool_completions": {c.request_event_id: c for c in completions},
-        },
-        last_event_id=str(uuid4()),
-    )
+    builder = AgentViewBuilder(agent_id).with_last_event_id(str(uuid4()))
+    for request in requests:
+        builder = builder.with_tool_request(request)
+    for completion in completions:
+        builder = builder.with_tool_completion(completion.request_event_id, completion)
+    return builder.build()
 
 
 def _world(*views: AgentView) -> World:
-    """A world holding ``views`` keyed by agent id."""
-    empty = World.empty()
-    return World(
-        tick=empty.tick,
-        storage=empty.storage,
-        views={view.agent_id: view for view in views},
-    )
+    """A world holding ``views``, with the storage kept in sync."""
+    builder = WorldBuilder()
+    for view in views:
+        builder = builder.with_agent(view)
+    return builder.build()
 
 
 def _event(
     event_type: str,
     *,
     agent_id: str = "agent-1",
-    data: dict[str, Any] | None = None,
+    data: dict[str, JsonValue] | None = None,
 ) -> Event:
     """A domain event with a stable shape for the extractor."""
     return Event.create(
@@ -254,16 +250,16 @@ def test_build_candidate_refuses_a_pair_that_is_not_request_then_result() -> Non
 def test_entities_become_the_default_tags() -> None:
     """An id shaped like a CNPJ, an org, a 2-letter location, a date, a money."""
     entities = [
-        SimpleNamespace(type="id", name="12.345.678/0001-95"),
-        SimpleNamespace(type="org", name="ACME"),
-        SimpleNamespace(type="location", name="sp"),
-        SimpleNamespace(type="date", name="2024-05-12"),
-        SimpleNamespace(type="money", name="1500.00"),
+        Entity(name="12.345.678/0001-95", type="id"),
+        Entity(name="acme", type="org"),
+        Entity(name="sp", type="location"),
+        Entity(name="2024-05-12", type="date"),
+        Entity(name="1500.00", type="money"),
     ]
 
-    assert _entities_to_tags(entities) == {  # type: ignore[arg-type]
+    assert _entities_to_tags(entities) == {
         "cnpj": "12.345.678/0001-95",
-        "supplier": "ACME",
+        "supplier": "acme",
         "uf": "SP",
         "date": "2024-05-12",
         "amount": "1500.00",
