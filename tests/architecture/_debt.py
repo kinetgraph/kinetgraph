@@ -103,6 +103,11 @@ DEBT_KINDS: dict[str, str] = {
     "bare-object": "bare 'object' annotation (banned in framework code)",
     "broken-doc-link": "relative Markdown link whose target does not exist",
     "duplicate-adr-number": "two ADRs share the same number",
+    "stub-body": (
+        "a Protocol method or an @abstractmethod whose body is '...', "
+        "'pass' or a docstring only, instead of 'raise NotImplementedError' "
+        "(ADR-094)"
+    ),
 }
 
 
@@ -275,6 +280,128 @@ def _collect_type_annotations(path: Path, tree: ast.Module) -> list[Debt]:
     return debts
 
 
+#: Base names that declare a structural protocol.
+_PROTOCOL_BASES: frozenset[str] = frozenset(
+    {"Protocol", "typing.Protocol", "collections.abc.Protocol", "abc.Protocol"}
+)
+
+#: Decorators that mark a declaration rather than an implementation.
+_STUB_EXEMPT_DECORATORS: frozenset[str] = frozenset({"overload", "typing.overload"})
+
+#: Decorators that mark a method as abstract (its body is a stub).
+_ABSTRACT_DECORATORS: frozenset[str] = frozenset(
+    {"abstractmethod", "abc.abstractmethod"}
+)
+
+
+def _decorator_name(node: ast.expr) -> str:
+    """The dotted name of a decorator, as written in the source."""
+    return ast.unparse(node)
+
+
+def _base_name(node: ast.expr) -> str:
+    """The dotted head of a base class expression (``X`` in ``X[int]``)."""
+    return ast.unparse(node).split("[")[0]
+
+
+def _stub_body(func: ast.FunctionDef | ast.AsyncFunctionDef) -> str | None:
+    """The stub shape of ``func``'s body, or ``None`` when it has a body.
+
+    A leading docstring does not count as a body: the shape is what
+    remains after it.
+    """
+    body = list(func.body)
+    if (
+        body
+        and isinstance(body[0], ast.Expr)
+        and isinstance(body[0].value, ast.Constant)
+        and isinstance(body[0].value.value, str)
+    ):
+        body = body[1:]
+    if not body:
+        return "docstring-only"
+    if len(body) == 1:
+        statement = body[0]
+        if (
+            isinstance(statement, ast.Expr)
+            and isinstance(statement.value, ast.Constant)
+            and statement.value.value is Ellipsis
+        ):
+            return "ellipsis"
+        if isinstance(statement, ast.Pass):
+            return "pass"
+    return None
+
+
+def _protocol_classes(tree: ast.Module) -> frozenset[str]:
+    """The names of every class in ``tree`` that is a protocol.
+
+    A class is a protocol when one of its bases is ``Protocol`` itself
+    or another protocol declared in the same module (transitively).
+    """
+    classes = [node for node in ast.walk(tree) if isinstance(node, ast.ClassDef)]
+    direct = {
+        node.name
+        for node in classes
+        if any(_base_name(base) in _PROTOCOL_BASES for base in node.bases)
+    }
+    protocol_names = set(direct)
+    while True:
+        grown = {
+            node.name
+            for node in classes
+            if node.name not in protocol_names
+            and any(
+                _base_name(base).split(".")[-1] in protocol_names for base in node.bases
+            )
+        }
+        if not grown:
+            return frozenset(protocol_names)
+        protocol_names |= grown
+
+
+def _collect_stub_bodies(path: Path, tree: ast.Module) -> list[Debt]:
+    """Detect stub bodies where an implementation is required (ADR-094).
+
+    Exclusions (calibration results):
+
+    - Only methods of a ``Protocol`` class and methods decorated with
+      ``@abstractmethod`` are stubs. A plain class method with an empty
+      body is an implementation choice (``AsyncInProcFactory.__init__``
+      is a documented no-op), and a class used structurally without
+      inheriting ``Protocol`` (``HTTPExceptionLike``) is out of scope.
+    - ``@overload`` declarations are exempt: they must not have a body.
+    """
+    relative_path = path.relative_to(PROJECT_ROOT).as_posix()
+    protocol_names = _protocol_classes(tree)
+    debts: list[Debt] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        for item in node.body:
+            if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            decorators = {_decorator_name(d) for d in item.decorator_list}
+            if decorators & _STUB_EXEMPT_DECORATORS:
+                continue
+            is_stub_site = node.name in protocol_names or bool(
+                decorators & _ABSTRACT_DECORATORS
+            )
+            if not is_stub_site:
+                continue
+            if _stub_body(item) is None:
+                continue
+            debts.append(
+                Debt(
+                    path=relative_path,
+                    kind="stub-body",
+                    detail=f"{node.name}.{item.name}",
+                    line=item.lineno,
+                )
+            )
+    return debts
+
+
 def collect_code_debts() -> list[Debt]:
     """Scan ``src/kntgraph`` and return every unit of code debt."""
     debts: list[Debt] = []
@@ -289,6 +416,7 @@ def collect_code_debts() -> list[Debt]:
         debts.extend(_collect_broad_except(path, tree, source))
         debts.extend(_collect_print_calls(path, tree))
         debts.extend(_collect_type_annotations(path, tree))
+        debts.extend(_collect_stub_bodies(path, tree))
     return debts
 
 

@@ -501,22 +501,16 @@
       "line": 0
     },
     {
+      "path": "src/kntgraph/agents/memory/solution_lookup.py",
+      "kind": "stub-body",
+      "detail": "SolutionStoreLike.find_match",
+      "line": 110
+    },
+    {
       "path": "src/kntgraph/agents/memory/solution_review_publisher.py",
       "kind": "dict-str-any",
       "detail": "dict[str, Any]",
-      "line": 86
-    },
-    {
-      "path": "src/kntgraph/agents/memory/solutions/_promoter.py",
-      "kind": "bare-object",
-      "detail": "object",
-      "line": 49
-    },
-    {
-      "path": "src/kntgraph/agents/memory/solutions/_promoter.py",
-      "kind": "broad-except",
-      "detail": "Exception",
-      "line": 274
+      "line": 87
     },
     {
       "path": "src/kntgraph/api/intent_router/helpers.py",
@@ -543,10 +537,64 @@
       "line": 94
     },
     {
+      "path": "src/kntgraph/cli/_derive.py",
+      "kind": "stub-body",
+      "detail": "_ModuleArtifact.module",
+      "line": 50
+    },
+    {
       "path": "src/kntgraph/concordos/_loader.py",
       "kind": "bare-object",
       "detail": "object",
       "line": 226
+    },
+    {
+      "path": "src/kntgraph/concordos/base.py",
+      "kind": "stub-body",
+      "detail": "Specification.is_satisfied_by",
+      "line": 98
+    },
+    {
+      "path": "src/kntgraph/core/_typing.py",
+      "kind": "stub-body",
+      "detail": "Dependable.__call__",
+      "line": 156
+    },
+    {
+      "path": "src/kntgraph/core/_typing.py",
+      "kind": "stub-body",
+      "detail": "HeaderParam.__call__",
+      "line": 171
+    },
+    {
+      "path": "src/kntgraph/core/_typing.py",
+      "kind": "stub-body",
+      "detail": "RouteDecorator.__call__",
+      "line": 190
+    },
+    {
+      "path": "src/kntgraph/core/_typing.py",
+      "kind": "stub-body",
+      "detail": "RouterApp.add_middleware",
+      "line": 148
+    },
+    {
+      "path": "src/kntgraph/core/_typing.py",
+      "kind": "stub-body",
+      "detail": "RouterApp.get",
+      "line": 144
+    },
+    {
+      "path": "src/kntgraph/core/_typing.py",
+      "kind": "stub-body",
+      "detail": "RouterApp.post",
+      "line": 146
+    },
+    {
+      "path": "src/kntgraph/core/system.py",
+      "kind": "stub-body",
+      "detail": "WorldSystem.__call__",
+      "line": 126
     },
     {
       "path": "src/kntgraph/core/world/projection_memory.py",
@@ -561,16 +609,586 @@
       "line": 299
     },
     {
+      "path": "src/kntgraph/infra/graph/_lite_pool.py",
+      "kind": "stub-body",
+      "detail": "_FalkorDBGraphLike.query",
+      "line": 95
+    },
+    {
       "path": "src/kntgraph/infra/graph/_pool.py",
       "kind": "broad-except",
       "detail": "Exception",
       "line": 148
     },
     {
+      "path": "src/kntgraph/infra/graph/_protocol.py",
+      "kind": "stub-body",
+      "detail": "GraphAdapter.query",
+      "line": 129
+    },
+    {
+      "path": "src/kntgraph/infra/http/_client.py",
+      "kind": "stub-body",
+      "detail": "HttpClientLike.get",
+      "line": 74
+    },
+    {
+      "path": "src/kntgraph/infra/http/_client.py",
+      "kind": "stub-body",
+      "detail": "HttpResponseLike.json",
+      "line": 58
+    },
+    {
+      "path": "src/kntgraph/infra/http/_client.py",
+      "kind": "stub-body",
+      "detail": "HttpResponseLike.raise_for_status",
+      "line": 56
+    },
+    {
+      "path": "src/kntgraph/infra/http/_client.py",
+      "kind": "stub-body",
+      "detail": "HttpResponseLike.status_code",
+      "line": 54
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_auth/_adapter.py",
+      "kind": "stub-body",
+      "detail": "APIKeyStorage.delete",
+      "line": 69
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_auth/_adapter.py",
+      "kind": "stub-body",
+      "detail": "APIKeyStorage.lookup",
+      "line": 57
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_auth/_adapter.py",
+      "kind": "stub-body",
+      "detail": "APIKeyStorage.store",
+      "line": 65
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_checkpoint/_adapter.py",
+      "kind": "stub-body",
+      "detail": "CheckpointStorage.clear",
+      "line": 85
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_checkpoint/_adapter.py",
+      "kind": "stub-body",
+      "detail": "CheckpointStorage.clear_all",
+      "line": 89
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_checkpoint/_adapter.py",
+      "kind": "stub-body",
+      "detail": "CheckpointStorage.load",
+      "line": 58
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_checkpoint/_adapter.py",
+      "kind": "stub-body",
+      "detail": "CheckpointStorage.load_all",
+      "line": 75
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_checkpoint/_adapter.py",
+      "kind": "stub-body",
+      "detail": "CheckpointStorage.save",
+      "line": 69
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.aclose",
+      "line": 200
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.delete",
+      "line": 78
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.expire",
+      "line": 79
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.get",
+      "line": 69
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.hdel",
+      "line": 93
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.hget",
+      "line": 91
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.hgetall",
+      "line": 92
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.hincrby",
+      "line": 97
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.hlen",
+      "line": 98
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.hscan_iter",
+      "line": 99
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.hset",
+      "line": 84
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.hsetnx",
+      "line": 94
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.pipeline",
+      "line": 197
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.scan_iter",
+      "line": 190
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.set",
+      "line": 70
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.sismember",
+      "line": 96
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.smembers",
+      "line": 95
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.unlink",
+      "line": 80
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.xack",
+      "line": 169
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.xadd",
+      "line": 109
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.xautoclaim",
+      "line": 179
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.xdel",
+      "line": 139
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.xgroup_create",
+      "line": 154
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.xinfo_stream",
+      "line": 138
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.xpending_range",
+      "line": 170
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.xrange",
+      "line": 124
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.xread",
+      "line": 146
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.xreadgroup",
+      "line": 161
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_client.py",
+      "kind": "stub-body",
+      "detail": "RedisLike.xrevrange",
+      "line": 131
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_dlq/_adapter.py",
+      "kind": "stub-body",
+      "detail": "DLQStorage.append",
+      "line": 32
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_dlq/_adapter.py",
+      "kind": "stub-body",
+      "detail": "DLQStorage.bump_reason_counter",
+      "line": 96
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_dlq/_adapter.py",
+      "kind": "stub-body",
+      "detail": "DLQStorage.drop_entry",
+      "line": 117
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_dlq/_adapter.py",
+      "kind": "stub-body",
+      "detail": "DLQStorage.find_by_event_id",
+      "line": 84
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_dlq/_adapter.py",
+      "kind": "stub-body",
+      "detail": "DLQStorage.get_stats",
+      "line": 105
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_dlq/_adapter.py",
+      "kind": "stub-body",
+      "detail": "DLQStorage.list_all",
+      "line": 68
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_dlq/_adapter.py",
+      "kind": "stub-body",
+      "detail": "DLQStorage.list_by_reason",
+      "line": 62
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_dlq/_adapter.py",
+      "kind": "stub-body",
+      "detail": "DLQStorage.list_for_agent",
+      "line": 56
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_dlq/_adapter.py",
+      "kind": "stub-body",
+      "detail": "DLQStorage.purge",
+      "line": 113
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_dlq/_adapter.py",
+      "kind": "stub-body",
+      "detail": "DLQStorage.read",
+      "line": 46
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_dlq/_adapter.py",
+      "kind": "stub-body",
+      "detail": "DLQStorage.read_index",
+      "line": 74
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_event_log/_adapter.py",
+      "kind": "stub-body",
+      "detail": "EventLogStorage.append",
+      "line": 73
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_event_log/_adapter.py",
+      "kind": "stub-body",
+      "detail": "EventLogStorage.close_transport",
+      "line": 122
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_event_log/_adapter.py",
+      "kind": "stub-body",
+      "detail": "EventLogStorage.delete",
+      "line": 111
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_event_log/_adapter.py",
+      "kind": "stub-body",
+      "detail": "EventLogStorage.latest_stream_id",
+      "line": 92
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_event_log/_adapter.py",
+      "kind": "stub-body",
+      "detail": "EventLogStorage.list_agents",
+      "line": 109
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_event_log/_adapter.py",
+      "kind": "stub-body",
+      "detail": "EventLogStorage.read",
+      "line": 77
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_event_log/_adapter.py",
+      "kind": "stub-body",
+      "detail": "EventLogStorage.read_latest",
+      "line": 90
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_event_log/_adapter.py",
+      "kind": "stub-body",
+      "detail": "EventLogStorage.read_with_cursor",
+      "line": 86
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_event_log/_adapter.py",
+      "kind": "stub-body",
+      "detail": "EventLogStorage.stream_len",
+      "line": 107
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_event_log/_adapter.py",
+      "kind": "stub-body",
+      "detail": "EventLogStorage.subscribe",
+      "line": 113
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_memory/_adapter.py",
+      "kind": "stub-body",
+      "detail": "ShortMemoryStorage.delete_fold_cursor",
+      "line": 199
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_memory/_adapter.py",
+      "kind": "stub-body",
+      "detail": "ShortMemoryStorage.delete_record",
+      "line": 142
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_memory/_adapter.py",
+      "kind": "stub-body",
+      "detail": "ShortMemoryStorage.get_record",
+      "line": 107
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_memory/_adapter.py",
+      "kind": "stub-body",
+      "detail": "ShortMemoryStorage.iter_keys",
+      "line": 146
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_memory/_adapter.py",
+      "kind": "stub-body",
+      "detail": "ShortMemoryStorage.put_record",
+      "line": 126
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_memory/_adapter.py",
+      "kind": "stub-body",
+      "detail": "ShortMemoryStorage.read_fold_cursor",
+      "line": 152
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_memory/_adapter.py",
+      "kind": "stub-body",
+      "detail": "ShortMemoryStorage.write_fold_cursor",
+      "line": 176
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_pipeline.py",
+      "kind": "stub-body",
+      "detail": "PipelineLike.delete",
+      "line": 59
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_pipeline.py",
+      "kind": "stub-body",
+      "detail": "PipelineLike.execute",
+      "line": 73
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_pipeline.py",
+      "kind": "stub-body",
+      "detail": "PipelineLike.expire",
+      "line": 71
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_pipeline.py",
+      "kind": "stub-body",
+      "detail": "PipelineLike.hset",
+      "line": 63
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_pipeline.py",
+      "kind": "stub-body",
+      "detail": "PipelineLike.set",
+      "line": 50
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_pipeline.py",
+      "kind": "stub-body",
+      "detail": "PipelineLike.unlink",
+      "line": 61
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_pipeline.py",
+      "kind": "stub-body",
+      "detail": "PipelineLike.xadd",
+      "line": 43
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_world_checkpoint/_adapter.py",
+      "kind": "stub-body",
+      "detail": "WorldCheckpointStorage.discard",
+      "line": 76
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_world_checkpoint/_adapter.py",
+      "kind": "stub-body",
+      "detail": "WorldCheckpointStorage.load",
+      "line": 41
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_world_checkpoint/_adapter.py",
+      "kind": "stub-body",
+      "detail": "WorldCheckpointStorage.load_cursor",
+      "line": 50
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_world_checkpoint/_adapter.py",
+      "kind": "stub-body",
+      "detail": "WorldCheckpointStorage.pending_count",
+      "line": 115
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_world_checkpoint/_adapter.py",
+      "kind": "stub-body",
+      "detail": "WorldCheckpointStorage.queue_length",
+      "line": 107
+    },
+    {
+      "path": "src/kntgraph/infra/redis/_world_checkpoint/_adapter.py",
+      "kind": "stub-body",
+      "detail": "WorldCheckpointStorage.save",
+      "line": 60
+    },
+    {
       "path": "src/kntgraph/knowledge/embedding/_ollama.py",
       "kind": "bare-object",
       "detail": "object",
       "line": 284
+    },
+    {
+      "path": "src/kntgraph/knowledge/embedding/_protocol.py",
+      "kind": "stub-body",
+      "detail": "EmbeddingProvider.close",
+      "line": 146
+    },
+    {
+      "path": "src/kntgraph/knowledge/embedding/_protocol.py",
+      "kind": "stub-body",
+      "detail": "EmbeddingProvider.embed",
+      "line": 138
+    },
+    {
+      "path": "src/kntgraph/knowledge/embedding/_protocol.py",
+      "kind": "stub-body",
+      "detail": "EmbeddingProvider.embed_batch",
+      "line": 142
+    },
+    {
+      "path": "src/kntgraph/knowledge/embedding/_protocol.py",
+      "kind": "stub-body",
+      "detail": "OllamaClient.embeddings",
+      "line": 111
+    },
+    {
+      "path": "src/kntgraph/knowledge/extraction/_gliner_backend.py",
+      "kind": "stub-body",
+      "detail": "FieldFinderModel.extract_entities",
+      "line": 155
+    },
+    {
+      "path": "src/kntgraph/knowledge/extraction/_gliner_backend.py",
+      "kind": "stub-body",
+      "detail": "IntentModel.batch_extract",
+      "line": 128
+    },
+    {
+      "path": "src/kntgraph/knowledge/extraction/argument/_finder.py",
+      "kind": "stub-body",
+      "detail": "FieldFinder.find",
+      "line": 55
+    },
+    {
+      "path": "src/kntgraph/knowledge/extraction/base.py",
+      "kind": "stub-body",
+      "detail": "ArgumentExtractor.extract",
+      "line": 389
+    },
+    {
+      "path": "src/kntgraph/knowledge/extraction/base.py",
+      "kind": "stub-body",
+      "detail": "EntityExtractor.extract",
+      "line": 166
+    },
+    {
+      "path": "src/kntgraph/knowledge/extraction/base.py",
+      "kind": "stub-body",
+      "detail": "EntityExtractorWithMentions.extract_with_mentions",
+      "line": 187
+    },
+    {
+      "path": "src/kntgraph/knowledge/extraction/base.py",
+      "kind": "stub-body",
+      "detail": "IntentClassifier.classify",
+      "line": 270
     },
     {
       "path": "src/kntgraph/knowledge/extraction/gliner_intent.py",
@@ -609,16 +1227,148 @@
       "line": 217
     },
     {
+      "path": "src/kntgraph/resilience/rate_limit.py",
+      "kind": "stub-body",
+      "detail": "RateLimiterProtocol.allow",
+      "line": 119
+    },
+    {
+      "path": "src/kntgraph/resilience/rate_limit.py",
+      "kind": "stub-body",
+      "detail": "RateLimiterProtocol.reset",
+      "line": 120
+    },
+    {
+      "path": "src/kntgraph/resilience/rate_limit.py",
+      "kind": "stub-body",
+      "detail": "RateLimiterProtocol.rpm",
+      "line": 122
+    },
+    {
+      "path": "src/kntgraph/runner/_dlq_protocol.py",
+      "kind": "stub-body",
+      "detail": "DLQAdapter.append",
+      "line": 268
+    },
+    {
+      "path": "src/kntgraph/runner/_dlq_protocol.py",
+      "kind": "stub-body",
+      "detail": "DLQAdapter.get_event",
+      "line": 276
+    },
+    {
+      "path": "src/kntgraph/runner/_dlq_protocol.py",
+      "kind": "stub-body",
+      "detail": "DLQAdapter.list_all",
+      "line": 298
+    },
+    {
+      "path": "src/kntgraph/runner/_dlq_protocol.py",
+      "kind": "stub-body",
+      "detail": "DLQAdapter.list_by_reason",
+      "line": 284
+    },
+    {
+      "path": "src/kntgraph/runner/_dlq_protocol.py",
+      "kind": "stub-body",
+      "detail": "DLQAdapter.list_for_agent",
+      "line": 290
+    },
+    {
+      "path": "src/kntgraph/runner/_metrics.py",
+      "kind": "stub-body",
+      "detail": "MetricsSink.incr_compensation_started",
+      "line": 126
+    },
+    {
+      "path": "src/kntgraph/runner/_metrics.py",
+      "kind": "stub-body",
+      "detail": "MetricsSink.record_dead_lettered",
+      "line": 117
+    },
+    {
+      "path": "src/kntgraph/runner/_metrics.py",
+      "kind": "stub-body",
+      "detail": "MetricsSink.record_in_flight",
+      "line": 92
+    },
+    {
+      "path": "src/kntgraph/runner/_metrics.py",
+      "kind": "stub-body",
+      "detail": "MetricsSink.record_stale",
+      "line": 100
+    },
+    {
+      "path": "src/kntgraph/runner/_metrics.py",
+      "kind": "stub-body",
+      "detail": "MetricsSink.record_stuck_in_queue",
+      "line": 109
+    },
+    {
       "path": "src/kntgraph/runner/reactive.py",
       "kind": "broad-except",
       "detail": "Exception",
       "line": 759
     },
     {
+      "path": "src/kntgraph/runner/reactive_extensions.py",
+      "kind": "stub-body",
+      "detail": "WorldProjection.__call__",
+      "line": 78
+    },
+    {
+      "path": "src/kntgraph/security/__init__.py",
+      "kind": "stub-body",
+      "detail": "KeyRegistry.current_epoch",
+      "line": 174
+    },
+    {
+      "path": "src/kntgraph/security/__init__.py",
+      "kind": "stub-body",
+      "detail": "KeyRegistry.is_revoked",
+      "line": 163
+    },
+    {
+      "path": "src/kntgraph/security/__init__.py",
+      "kind": "stub-body",
+      "detail": "KeyRegistry.metadata",
+      "line": 183
+    },
+    {
+      "path": "src/kntgraph/security/__init__.py",
+      "kind": "stub-body",
+      "detail": "KeyRegistry.private_key",
+      "line": 126
+    },
+    {
+      "path": "src/kntgraph/security/__init__.py",
+      "kind": "stub-body",
+      "detail": "KeyRegistry.public_key",
+      "line": 113
+    },
+    {
+      "path": "src/kntgraph/security/__init__.py",
+      "kind": "stub-body",
+      "detail": "KeyRegistry.register",
+      "line": 136
+    },
+    {
+      "path": "src/kntgraph/security/__init__.py",
+      "kind": "stub-body",
+      "detail": "KeyRegistry.revoke",
+      "line": 149
+    },
+    {
       "path": "src/kntgraph/security/keys/_registry.py",
       "kind": "bare-object",
       "detail": "object",
       "line": 97
+    },
+    {
+      "path": "src/kntgraph/security/principal.py",
+      "kind": "stub-body",
+      "detail": "Policy.allows",
+      "line": 358
     },
     {
       "path": "src/kntgraph/tools/_worker_invocation.py",
@@ -637,6 +1387,12 @@
       "kind": "bare-object",
       "detail": "object",
       "line": 138
+    },
+    {
+      "path": "src/kntgraph/tools/llm_transport.py",
+      "kind": "stub-body",
+      "detail": "LLMTransport.__call__",
+      "line": 199
     },
     {
       "path": "src/kntgraph/tools/manager.py",
@@ -667,6 +1423,18 @@
       "kind": "broad-except",
       "detail": "Exception",
       "line": 697
+    },
+    {
+      "path": "src/kntgraph/tools/protocol.py",
+      "kind": "stub-body",
+      "detail": "Callable.__call__",
+      "line": 145
+    },
+    {
+      "path": "src/kntgraph/tools/protocol.py",
+      "kind": "stub-body",
+      "detail": "Tool.invoke",
+      "line": 254
     },
     {
       "path": "src/kntgraph/tools/schema.py",

@@ -120,11 +120,12 @@ regime.
 | `tests/architecture/test_task_docs.py` | Every Definition-of-Done item carries an executable `check:`; every check names a target that exists; the `Feature doc` link resolves; `Status: DONE` requires every item to be ticked. | fail-fast |
 | `tests/architecture/test_docs_consistency.py` | Every relative link on the normative surface resolves; every ADR file name is well-formed; `AGENTS.md` and the skills directory agree. | fail-fast |
 | `tests/architecture/test_agent_awareness.py` | No framework module names the agent model's types, and the dispatcher tier never reads `RoleComponent` (ADR-088 §3.6). | fail-fast |
-| `tests/architecture/test_debt_inventory.py` | The inventoried debt does not grow: no file introduces debt the baseline does not record. | conditional |
+| `tests/architecture/test_debt_inventory.py` | The inventoried debt does not grow: no file introduces debt the baseline does not record; the kinds are declared in `DEBT_KINDS`. | conditional |
 | `tests/architecture/test_harness_parity.py` | Every check is registered in this skill, and every registered check exists. | fail-fast |
 | `tests/architecture/test_check_sanity.py` | Every architecture check (and the design gate) is proven non-vacuous against synthetic violations in `tmp_path`. | fail-fast |
 
-The rules the *debt inventory* covers are listed in
+The kinds the *debt inventory* covers are declared in `DEBT_KINDS`
+(`tests/architecture/_debt.py`); the policy that drains them is
 [`.agents/rules/fix_on_touch.md`](../../../.agents/rules/fix_on_touch.md);
 turning recurring defect classes into executable checks is governed by
 [`.agents/rules/defect_to_check.md`](../../../.agents/rules/defect_to_check.md).
@@ -134,6 +135,23 @@ after an intentional cleanup with:
 ```bash
 uv run python scripts/debt.py --update-baseline
 ```
+
+### 4.1 The stub-body rule (ADR-094)
+
+A method that declares a contract without implementing it — a
+`Protocol` method, an `@abstractmethod` — **raises
+`NotImplementedError`**. An `...`, `pass` or docstring-only body
+returns `None` silently, and is inventoried as `stub-body`
+(`tests/architecture/_debt.py::_collect_stub_bodies`).
+
+The regime is **conditional**: the known sites are recorded in
+`.debt-baseline.json`, and the inventory fails only on a site the
+baseline does not record. Out of scope, by calibration:
+`@overload` declarations (they must not have a body), plain-class
+methods with an intentionally empty body, and classes used structurally
+without inheriting `Protocol`.
+
+The rule: [ADR-094](../../../ADRs/ADR-094-Protocol-Stubs-Raise-NotImplementedError.md).
 
 ---
 
