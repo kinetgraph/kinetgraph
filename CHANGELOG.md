@@ -38,6 +38,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   between a step and its tool completion. A forward request names its
   step under `step_name`, a compensation under `compensating_step`, so
   two steps sharing a tool cannot read each other's completion.
+- **A `Protocol` method or an `@abstractmethod` raises
+  `NotImplementedError`** (ADR-094). A stub body of `...`, `pass` or a
+  docstring only is callable and returns `None`, so a mis-wired call is
+  silent; a docstring-only body also reads as an *implemented* body to
+  pyright, which then demands a return on every path. The rule is
+  enforced in the conditional regime: the known sites are inventoried as
+  `stub-body` in `.debt-baseline.json`, and the architecture step fails
+  only on a site the baseline does not record.
+- **`pii_blocked` in the promoter's `PromoteStats`**, and
+  `SolutionExtractor.candidate_from_extracted`, which rebuilds the
+  `(Problem, Action, Outcome)` triple from the flat
+  `solution.candidate_extracted` event.
 
 ### Changed
 - **`AgentBundle` is now `AgentRuntime`.** The derived runtime of an
@@ -51,7 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **The SSE generator is a module-level `sse_event_stream`.** The
   poll-and-yield loop moved out of the endpoint closure, with its
   cursor, filters, heartbeat interval and block window as parameters.
-  The test-only `_sse_test_close_after_first_batch` hook is gone.
+  The test-only `_sse_test_close_after_first_batch` hook is gone. It
+  now lives in its own module, `intent_router/_sse.py`, together with
+  the batch read, the event filters and the frame encoder.
 - **An FSM `on_entry` tool request passes through Gate 2.** The FSM
   entry path now shares `concordos._gate2.emit_tool_or_gate2_denied`
   with the saga: a tool outside `RoleComponent.allowed_tools` yields
@@ -68,6 +82,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A saga's forward tool request carries `step_name`** in its params,
   next to the `saga_id` it already carried. Tools receive it like any
   other param; the join reads it.
+- **`SolutionPromoterSystem` is the only promoter** (ADR-095). It
+  rebuilds the candidate from the event, redacts it (fail-closed) and
+  writes it through `async upsert(candidate)` — the shape the real
+  `SolutionProjector` implements. The system is now `async`, its
+  `graph_pool` parameter is `projector`, and the redactor is required:
+  the promoter never writes unredacted data.
 
 ### Removed
 - **`AgentBundle`, `AgentDefinition.bundle()` and
@@ -76,6 +96,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`reconnect_redis_after_runtime_error`** — deprecated in ADR-082 §3.3
   with removal target v0.19.0; `reconnect_redis_after_transport_error`
   is the only name.
+- **`SolutionPromoter`, `SolutionPromotionBus` and the adapter's
+  `PromoteStats`** — the bus-driven adapter is replaced by
+  `SolutionPromoterSystem`. No re-export and no deprecation cycle: the
+  classes were never constructed outside tests, and ADR-095 records the
+  exception to the deprecation policy.
 
 ### Fixed
 - **An idle SSE stream no longer spins the event loop.** The
@@ -97,6 +122,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A new saga instance starts from a clean history.**
   `saga.<name>.started` resets the step states, results and compensate
   stack, so a finished instance's steps no longer leak into the next.
+- **The promoter wrote raw PII, and the documented path was broken.**
+  `SolutionPromoterSystem` had no redaction gate, and the example handed
+  it a `SolutionProjector` through a payload shape the projector does not
+  implement (`upsert_solution(dict)`), so the first candidate raised
+  `AttributeError` outside the fail-soft tuple. Both are gone with the
+  unified promoter.
+- **`pii_blocked` was unreachable and the `Redactor` alias lied.** The
+  gate's `redact_candidate` never returned `None`, and the alias typed
+  the redactor as a sync callable while every call site awaited it. The
+  promoter now owns the fail-closed policy, and the alias describes an
+  awaitable and is importable at runtime.
+- **The non-blocking concurrency test was flaky.** It asserted wall-clock
+  budgets against tools that slept 3.0s and 0.05s, so under load it
+  reported a blocked agent that never existed. The tools are gated and
+  the dispatcher is driven tick by tick: the invariant is interleaving,
+  not elapsed time.
+- **The complexity gate was red on the SSE extraction.**
+  `sse_event_stream` reached CC 16 and dragged `routes.py` below its
+  maintainability baseline; the module split puts every block under the
+  ceiling.
 
 ## [0.20.4] — 2026-12-24
 
