@@ -54,7 +54,9 @@ class APIKeyVerifier(Protocol):
     request and tool boundaries.
     """
 
-    async def verify(self, api_key: str) -> Result[Principal, AuthError]: ...
+    async def verify(
+        self, api_key: str
+    ) -> Result[Principal, AuthError]: ...  # pragma: no branch
 
 
 class RedisAPIKeyVerifier:

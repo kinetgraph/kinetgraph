@@ -612,3 +612,58 @@ class TestIntentEventContract:
         event = log.events[0]
         assert event.event_type == "tool.summarizer.requested"
         assert event.data["type"] == "role.invoke"
+
+
+# ---------------------------------------------------------------------------
+# Failure paths
+# ---------------------------------------------------------------------------
+
+
+class TestFailurePaths:
+    """The two refusals the gateway owes the client when the log misbehaves."""
+
+    def test_append_failure_returns_503(self):
+        """An EventLog append failure is a 503, not a 202 with a lost event."""
+        from kntgraph.core.result import Err
+
+        class _FailingLog(FakeEventLog):
+            async def append(self, event):  # type: ignore[override]
+                self.events.append(event)
+                return Err(RuntimeError("stream unavailable"))
+
+        log = _FailingLog()
+        client = _build_app(log=log)
+        r = client.post(
+            "/agents/agent-1/intents",
+            headers={"X-API-Key": "key-for-a1"},
+            json={"type": "tool.invoke", "tool": "fake.echo", "args": {}},
+        )
+        assert r.status_code == 503
+
+    def test_status_ignores_a_terminal_event_of_another_request(self):
+        """A ``.completed`` event for another request leaves the status pending.
+
+        The window must be non-zero: with ``timeout_s=0`` the long-poll
+        helper returns before it reads, so the predicate never runs.
+        """
+        from kntgraph.core.event import CorrelationContext, Event
+
+        log = FakeEventLog()
+        log.events.append(
+            Event.domain_from(
+                agent_id="agent-1",
+                type="tool.fake.echo.completed",
+                data={"result": "ok"},
+                correlation=CorrelationContext.new(),
+                event_id="evt-other",  # type: ignore[arg-type]
+                causation_id="another-request",  # type: ignore[arg-type]
+            )
+        )
+        client = _build_app(log=log)
+        r = client.get(
+            "/agents/agent-1/events/some-pending-id/status",
+            params={"timeout_s": 0.05},
+            headers={"X-API-Key": "key-for-a1"},
+        )
+        assert r.status_code == 200
+        assert r.json()["status"] == "pending"

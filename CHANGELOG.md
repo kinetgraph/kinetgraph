@@ -48,6 +48,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `verify_runtime_derivation`, and the module `agents/_bundle.py` is
   `agents/_runtime.py`. The rename is a hard one: the old names are
   gone (kntgraph-deprecation-policy §2.1).
+- **The SSE generator is a module-level `sse_event_stream`.** The
+  poll-and-yield loop moved out of the endpoint closure, with its
+  cursor, filters, heartbeat interval and block window as parameters.
+  The test-only `_sse_test_close_after_first_batch` hook is gone.
 - **An FSM `on_entry` tool request passes through Gate 2.** The FSM
   entry path now shares `concordos._gate2.emit_tool_or_gate2_denied`
   with the saga: a tool outside `RoleComponent.allowed_tools` yields
@@ -74,6 +78,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   is the only name.
 
 ### Fixed
+- **An idle SSE stream no longer spins the event loop.** The
+  poll-and-yield loop slept only after a read failure; an empty batch
+  went straight back to the read, so a log whose read returns
+  immediately (the `read` fallback, an in-memory log) never suspended
+  and the connection could not be cancelled. It now sleeps between
+  empty batches.
 - **Two steps sharing a tool no longer read each other's completion.**
   The forward path joined on the tool name alone and returned the first
   request's completion, so step `b` recorded step `a`'s result. Both

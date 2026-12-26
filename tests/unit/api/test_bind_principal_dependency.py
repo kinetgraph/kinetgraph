@@ -201,3 +201,47 @@ class TestBindPrincipalDependencyInFastAPI:
         client = TestClient(self._build_app(_ErrVerifier("forbidden", "bad")))
         r = client.get("/whoami", headers={"X-API-Key": "anything"})
         assert r.status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Malformed Results (the dependency's defensive branches)
+# ---------------------------------------------------------------------------
+
+
+class _MalformedVerifier:
+    """Returns a ``Result`` the contract forbids: the error or the value is missing."""
+
+    def __init__(self, result: object) -> None:
+        self._result = result
+
+    async def verify(self, api_key: str):
+        return self._result
+
+
+class TestMalformedResult:
+    """A verifier that breaks the ``Result`` contract must not crash the route.
+
+    The dependency cannot trust a foreign ``Result`` implementation, so
+    an ``Err`` without an error value and an ``Ok`` without a principal
+    both become a 500 with a generic detail.
+    """
+
+    @pytest.mark.asyncio
+    async def test_err_without_a_value_is_a_500(self):
+        auth = bind_principal_dependency(_MalformedVerifier(Err(None)))
+
+        with pytest.raises(HTTPException) as exc:
+            await auth(x_api_key="k")
+
+        assert exc.value.status_code == 500
+        assert exc.value.detail == "Authentication failed"
+
+    @pytest.mark.asyncio
+    async def test_ok_without_a_principal_is_a_500(self):
+        auth = bind_principal_dependency(_MalformedVerifier(Ok(None)))
+
+        with pytest.raises(HTTPException) as exc:
+            await auth(x_api_key="k")
+
+        assert exc.value.status_code == 500
+        assert exc.value.detail == "Authentication succeeded but no principal"
