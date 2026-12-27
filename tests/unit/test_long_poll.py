@@ -16,11 +16,11 @@ specific consumer.
 
 from __future__ import annotations
 
-import time
 import uuid
 
 import pytest
 
+from kntgraph.core import long_poll
 from kntgraph.core.event import CorrelationContext, Event
 from kntgraph.core.long_poll import (
     DEFAULT_POLL_INTERVAL_S,
@@ -90,24 +90,39 @@ class TestAwaitTerminalEvent:
         )
         assert r is target
 
-    async def test_returns_none_on_timeout(self):
+    async def test_returns_none_on_timeout(self, monkeypatch):
+        """The loop polls once per interval until the deadline, then gives up.
+
+        The loop's clock is driven by the test: each ``read()`` costs one
+        poll interval, so the number of reads is a property of
+        ``timeout_s / poll_interval_s`` and not of the machine's load. An
+        earlier version asserted ``0.2 <= elapsed < 0.5``, which fails under
+        load without the loop misbehaving.
+        """
+        timeout_s = 0.2
+        poll_interval_s = 0.05
+        clock = {"now": 0.0}
+        reads = 0
+
         async def read():
+            nonlocal reads
+            reads += 1
+            clock["now"] += poll_interval_s
             return []  # never finds a match
 
-        started = time.monotonic()
+        monkeypatch.setattr(long_poll, "monotonic", lambda: clock["now"])
+
         r = await await_terminal_event(
             read=read,
             predicate=lambda e: True,
-            timeout_s=0.2,
-            poll_interval_s=0.05,
+            timeout_s=timeout_s,
+            poll_interval_s=poll_interval_s,
         )
-        elapsed = time.monotonic() - started
+
         assert r is None
-        # The loop polls until the deadline; the
-        # total elapsed time is bounded by the
-        # timeout (not the poll interval).
-        assert elapsed >= 0.2
-        assert elapsed < 0.5, f"loop overshot deadline: {elapsed}s"
+        # One read per interval until the deadline: at least one before it,
+        # none after it.
+        assert reads == int(timeout_s / poll_interval_s)
 
     async def test_first_match_wins(self):
         first = _event("first", causation_id="c")
