@@ -27,6 +27,7 @@ from __future__ import annotations
 import asyncio
 import os
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -124,6 +125,10 @@ class FastFailureTool:
 
 @tool_worker(name="fsm_spec_slow_10s", max_concurrency=10, retries=0)
 class Slow10sTool:
+    """Returns only when the test releases its gate."""
+
+    gate: asyncio.Event = asyncio.Event()
+
     async def invoke(
         self,
         *,
@@ -131,7 +136,7 @@ class Slow10sTool:
         state: str = "",
         **kwargs: Any,
     ) -> Result[dict, ToolError]:
-        await asyncio.sleep(10.0)
+        await type(self).gate.wait()
         return Ok({"status": "slow_done"})
 
 
@@ -220,6 +225,10 @@ class FSMSpecInterleavedComponent(DomainComponent):
 
 @tool_worker(name="fsm_spec_slow_3s", max_concurrency=10, retries=0)
 class SpecSlow3sTool:
+    """Returns only when the test releases its gate."""
+
+    gate: asyncio.Event = asyncio.Event()
+
     async def invoke(
         self,
         *,
@@ -227,12 +236,16 @@ class SpecSlow3sTool:
         state: str = "",
         **kwargs: Any,
     ) -> Result[dict, ToolError]:
-        await asyncio.sleep(3.0)
+        await type(self).gate.wait()
         return Ok({"status": "slow_3s_done"})
 
 
 @tool_worker(name="fsm_spec_fast_005s", max_concurrency=10, retries=0)
 class SpecFast005sTool:
+    """Returns only when the test releases its gate."""
+
+    gate: asyncio.Event = asyncio.Event()
+
     async def invoke(
         self,
         *,
@@ -240,7 +253,7 @@ class SpecFast005sTool:
         state: str = "",
         **kwargs: Any,
     ) -> Result[dict, ToolError]:
-        await asyncio.sleep(0.05)
+        await type(self).gate.wait()
         return Ok({"status": "fast_005s_done"})
 
 
@@ -367,6 +380,61 @@ five_orders_spec_fsm_config = FSMConfig(
 )
 
 
+# ---------------------------------------------------------------------------
+# Deterministic driving
+# ---------------------------------------------------------------------------
+
+
+async def _tick_until(
+    dispatcher: ReactiveDispatcher,
+    log: EventLog,
+    agent_id: str,
+    condition: Callable[[list[Event]], bool],
+    *,
+    timeout_s: float = 10.0,
+) -> list[Event]:
+    """Tick the dispatcher until ``condition`` holds over the agent's events.
+
+    The timeout is a deadlock guard, not a timing assertion: the invariants
+    these tests pin are about order and resolution, never about speed.
+    """
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        await dispatcher.dispatch_once()
+        events = await log.read(agent_id)
+        if condition(events):
+            return events
+        # Let the worker manager's consume loops make progress.
+        await asyncio.sleep(0.005)
+    raise AssertionError(f"the condition never held within {timeout_s}s for {agent_id}")
+
+
+def _transitions_to(events: list[Event], state: str) -> list[Event]:
+    """The ``fsm.transitioned`` events that land on ``state``."""
+    return [
+        event
+        for event in events
+        if event.event_type == "fsm.transitioned" and event.data.get("to") == state
+    ]
+
+
+def _request_id(events: list[Event], request_type: str) -> str:
+    """The event id of the single ``request_type`` event in the log."""
+    matches = [event for event in events if event.event_type == request_type]
+    assert len(matches) == 1, f"expected one {request_type}, got {len(matches)}"
+    return str(matches[0].event_id)
+
+
+def _resolutions(events: list[Event], request_id: str) -> list[Event]:
+    """The events that resolve ``request_id`` (``completed`` / ``failed``)."""
+    return [
+        event
+        for event in events
+        if event.event_type.endswith((".completed", ".failed"))
+        and str(event.causation_id) == request_id
+    ]
+
+
 # ===========================================================================
 # TEST CASES
 # ===========================================================================
@@ -432,33 +500,42 @@ async def test_fsm_spec_parallel_multi_tool_fast_fail() -> None:
     dispatcher.track_agent(agent_id)
     correlation_middleware.clear()
 
-    start_time = time.monotonic()
-    await dispatcher.start()
+    # The slow tool stays gated while the fast-fail decision is taken.
+    Slow10sTool.gate = asyncio.Event()
+
     await worker_manager.start()
+    try:
+        events = await _tick_until(
+            dispatcher,
+            event_log,
+            agent_id,
+            lambda evs: bool(_transitions_to(evs, "rejected")),
+        )
 
-    rejected_event = None
-    rejected_elapsed: float | None = None
+        slow_request = _request_id(events, "tool.fsm_spec_slow_10s.requested")
+        assert _resolutions(events, slow_request) == [], (
+            "The slow tool resolved before the guard rejected -- the decision "
+            "waited for it."
+        )
+        for request_type in (
+            "tool.fsm_spec_fast_success.requested",
+            "tool.fsm_spec_fast_failure.requested",
+        ):
+            request_id = _request_id(events, request_type)
+            assert len(_resolutions(events, request_id)) == 1, request_type
 
-    for _ in range(40):
-        events = await event_log.read(agent_id)
-        for e in events:
-            if e.event_type == "fsm.transitioned" and e.data.get("to") == "rejected":
-                rejected_event = e
-                rejected_elapsed = time.monotonic() - start_time
-                break
-        if rejected_event is not None:
-            break
-        await asyncio.sleep(0.05)
-
-    await dispatcher.stop()
-    await worker_manager.stop()
-
-    assert rejected_event is not None, (
-        "Specification-guarded FSM did not transition to 'rejected'."
-    )
-    assert rejected_elapsed is not None and rejected_elapsed < 0.5, (
-        f"Fast-fail transition took {rejected_elapsed}s, expected < 0.5s."
-    )
+        # Every request received ends resolved: release the slow tool.
+        Slow10sTool.gate.set()
+        events = await _tick_until(
+            dispatcher,
+            event_log,
+            agent_id,
+            lambda evs: bool(_resolutions(evs, slow_request)),
+        )
+        assert len(_resolutions(events, slow_request)) == 1
+    finally:
+        Slow10sTool.gate.set()
+        await worker_manager.stop()
 
 
 async def test_fsm_spec_non_blocking_interleaved_tools() -> None:
@@ -520,34 +597,43 @@ async def test_fsm_spec_non_blocking_interleaved_tools() -> None:
     dispatcher.track_agent(agent_id)
     correlation_middleware.clear()
 
-    start_time = time.monotonic()
-    await dispatcher.start()
+    SpecSlow3sTool.gate = asyncio.Event()
+    SpecFast005sTool.gate = asyncio.Event()
+    # The fast tool is free to return; the slow one stays gated.
+    SpecFast005sTool.gate.set()
+
     await worker_manager.start()
+    try:
+        events = await _tick_until(
+            dispatcher,
+            event_log,
+            agent_id,
+            lambda evs: bool(_transitions_to(evs, "partially_completed")),
+        )
 
-    partial_at: float | None = None
-    full_at: float | None = None
+        slow_request = _request_id(events, "tool.fsm_spec_slow_3s.requested")
+        fast_request = _request_id(events, "tool.fsm_spec_fast_005s.requested")
 
-    for _ in range(70):
-        events = await event_log.read(agent_id)
-        elapsed = round(time.monotonic() - start_time, 2)
-        for e in events:
-            if e.event_type == "fsm.transitioned":
-                to_state = e.data.get("to")
-                if to_state == "partially_completed" and partial_at is None:
-                    partial_at = elapsed
-                elif to_state == "fully_completed" and full_at is None:
-                    full_at = elapsed
-        if full_at is not None:
-            break
-        await asyncio.sleep(0.05)
+        assert len(_resolutions(events, fast_request)) == 1
+        assert _resolutions(events, slow_request) == [], (
+            "The slow tool resolved before the FSM reached "
+            "'partially_completed' -- the agent blocked on it."
+        )
+        assert not _transitions_to(events, "fully_completed")
 
-    await dispatcher.stop()
-    await worker_manager.stop()
-
-    assert partial_at is not None, "FSM did NOT transition to 'partially_completed'."
-    assert partial_at < 0.5, f"Fast transition took {partial_at}s, expected < 0.5s."
-    assert full_at is not None, "FSM did NOT transition to 'fully_completed'."
-    assert full_at >= 2.8, f"Full completion happened too early ({full_at}s)."
+        SpecSlow3sTool.gate.set()
+        events = await _tick_until(
+            dispatcher,
+            event_log,
+            agent_id,
+            lambda evs: bool(_transitions_to(evs, "fully_completed")),
+        )
+        assert len(_resolutions(events, slow_request)) == 1
+        assert len(_resolutions(events, fast_request)) == 1
+    finally:
+        SpecSlow3sTool.gate.set()
+        SpecFast005sTool.gate.set()
+        await worker_manager.stop()
 
 
 @pytest.mark.skipif(

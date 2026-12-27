@@ -8,18 +8,18 @@ FSM Concurrency and Parallel execution integration tests (ADR-069 §3).
 Tests two key FSM concurrency scenarios against a live/fake Redis event log:
 
 1. test_fsm_parallel_multi_tool_fast_fail:
-   An FSM entry transition to 'processing' dispatches 3 parallel tool requests:
-     - tool 1: fast_success_tool (completes in ~0s with Ok)
-     - tool 2: fast_failure_tool (fails in ~0s with Err)
-     - tool 3: slow_10s_tool     (takes 10s in background)
-   The FSM receives 'tool.fast_failure_tool.failed' and transitions to 'rejected'
-   state at t ~ 0.1s without blocking on the 10-second tool.
+   An FSM entry transition to 'processing' dispatches 3 parallel tool requests
+   (one succeeds, one fails, one stays gated). The FSM reaches 'rejected' while
+   the gated tool is still in flight, and every request received ends with
+   exactly one ``completed`` / ``failed`` resolution.
 
 2. test_fsm_non_blocking_interleaved_tools:
-   An FSM in state 'executing' receives 2 tool requests (slow and fast tools).
-   The FSM transitions on 'tool.fast_005s_tool.completed' to 'partially_completed'
-   at t < 0.5s while the 3-second tool is still running in background, proving the
-   FSM agent never freezes waiting for slow tools.
+   An FSM in state 'executing' receives 2 tool requests. The fast one resolves
+   and the FSM reaches 'partially_completed' while the slow one is still gated;
+   releasing the slow tool then completes the FSM. The invariant is
+   interleaving and terminal resolution -- never elapsed time: the tools are
+   gated, the dispatcher is driven tick by tick, and the only clock left is a
+   deadlock guard.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ from __future__ import annotations
 import asyncio
 import os
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -93,6 +94,10 @@ class FastFailureTool:
 
 @tool_worker(name="fsm_slow_10s_tool", max_concurrency=10, retries=0)
 class Slow10sTool:
+    """Returns only when the test releases its gate."""
+
+    gate: asyncio.Event = asyncio.Event()
+
     """A tool that intentionally exceeds the FSM's
     fast-fail window (1.0s) so the FSM can prove it
     transitioned to ``rejected`` WITHOUT waiting for this
@@ -111,7 +116,7 @@ class Slow10sTool:
         state: str = "",
         **kwargs: Any,
     ) -> Result[dict, ToolError]:
-        await asyncio.sleep(1.0)
+        await type(self).gate.wait()
         return Ok({"status": "slow_done"})
 
 
@@ -193,6 +198,10 @@ class FSMInterleavedComponent(DomainComponent):
 
 @tool_worker(name="fsm_slow_3s_tool", max_concurrency=10, retries=0)
 class FSMSlow3sTool:
+    """Returns only when the test releases its gate."""
+
+    gate: asyncio.Event = asyncio.Event()
+
     async def invoke(
         self,
         *,
@@ -200,12 +209,16 @@ class FSMSlow3sTool:
         state: str = "",
         **kwargs: Any,
     ) -> Result[dict, ToolError]:
-        await asyncio.sleep(3.0)
+        await type(self).gate.wait()
         return Ok({"status": "slow_3s_done"})
 
 
 @tool_worker(name="fsm_fast_005s_tool", max_concurrency=10, retries=0)
 class FSMFast005sTool:
+    """Returns only when the test releases its gate."""
+
+    gate: asyncio.Event = asyncio.Event()
+
     async def invoke(
         self,
         *,
@@ -213,7 +226,7 @@ class FSMFast005sTool:
         state: str = "",
         **kwargs: Any,
     ) -> Result[dict, ToolError]:
-        await asyncio.sleep(0.05)
+        await type(self).gate.wait()
         return Ok({"status": "fast_005s_done"})
 
 
@@ -275,6 +288,61 @@ interleaved_fsm_config = FSMConfig(
     },
     terminal=frozenset({"fully_completed"}),
 )
+
+
+# ---------------------------------------------------------------------------
+# Deterministic driving
+# ---------------------------------------------------------------------------
+
+
+async def _tick_until(
+    dispatcher: ReactiveDispatcher,
+    log: EventLog,
+    agent_id: str,
+    condition: Callable[[list[Event]], bool],
+    *,
+    timeout_s: float = 10.0,
+) -> list[Event]:
+    """Tick the dispatcher until ``condition`` holds over the agent's events.
+
+    The timeout is a deadlock guard, not a timing assertion: the invariants
+    these tests pin are about order and resolution, never about speed.
+    """
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        await dispatcher.dispatch_once()
+        events = await log.read(agent_id)
+        if condition(events):
+            return events
+        # Let the worker manager's consume loops make progress.
+        await asyncio.sleep(0.005)
+    raise AssertionError(f"the condition never held within {timeout_s}s for {agent_id}")
+
+
+def _transitions_to(events: list[Event], state: str) -> list[Event]:
+    """The ``fsm.transitioned`` events that land on ``state``."""
+    return [
+        event
+        for event in events
+        if event.event_type == "fsm.transitioned" and event.data.get("to") == state
+    ]
+
+
+def _request_id(events: list[Event], request_type: str) -> str:
+    """The event id of the single ``request_type`` event in the log."""
+    matches = [event for event in events if event.event_type == request_type]
+    assert len(matches) == 1, f"expected one {request_type}, got {len(matches)}"
+    return str(matches[0].event_id)
+
+
+def _resolutions(events: list[Event], request_id: str) -> list[Event]:
+    """The events that resolve ``request_id`` (``completed`` / ``failed``)."""
+    return [
+        event
+        for event in events
+        if event.event_type.endswith((".completed", ".failed"))
+        and str(event.causation_id) == request_id
+    ]
 
 
 # ===========================================================================
@@ -344,35 +412,50 @@ async def test_fsm_parallel_multi_tool_fast_fail() -> None:
     dispatcher.track_agent(agent_id)
     correlation_middleware.clear()
 
-    start_time = time.monotonic()
-    await dispatcher.start()
+    # The slow tool stays gated while the fast-fail decision is taken.
+    Slow10sTool.gate = asyncio.Event()
+
     await worker_manager.start()
+    try:
+        events = await _tick_until(
+            dispatcher,
+            event_log,
+            agent_id,
+            lambda evs: bool(_transitions_to(evs, "rejected")),
+        )
 
-    rejected_event = None
-    rejected_elapsed: float | None = None
+        # The FSM decided without waiting for the slow tool: its request has
+        # no resolution yet.
+        slow_request = _request_id(events, "tool.fsm_slow_10s_tool.requested")
+        assert _resolutions(events, slow_request) == [], (
+            "The slow tool resolved before the FSM rejected -- the fast-fail "
+            "decision waited for it."
+        )
 
-    for _ in range(40):  # Poll up to 2.0s
-        events = await event_log.read(agent_id)
-        for e in events:
-            if e.event_type == "fsm.transitioned" and e.data.get("to") == "rejected":
-                rejected_event = e
-                rejected_elapsed = time.monotonic() - start_time
-                break
+        rejected = _transitions_to(events, "rejected")[0]
+        assert rejected.data.get("from") == "processing"
+        assert rejected.data.get("to") == "rejected"
 
-        if rejected_event is not None:
-            break
-        await asyncio.sleep(0.05)
+        # Both fast requests are resolved, exactly once each.
+        for request_type in (
+            "tool.fsm_fast_success_tool.requested",
+            "tool.fsm_fast_failure_tool.requested",
+        ):
+            request_id = _request_id(events, request_type)
+            assert len(_resolutions(events, request_id)) == 1, request_type
 
-    await dispatcher.stop()
-    await worker_manager.stop()
-
-    # 🚨 ASSERTIONS
-    assert rejected_event is not None, "FSM did not emit transition to 'rejected'."
-    assert rejected_elapsed is not None and rejected_elapsed < 0.5, (
-        f"FSM rejection took {rejected_elapsed}s, expected fast-fail < 0.5s."
-    )
-    assert rejected_event.data.get("from") == "processing"
-    assert rejected_event.data.get("to") == "rejected"
+        # Every request received ends resolved: release the slow tool.
+        Slow10sTool.gate.set()
+        events = await _tick_until(
+            dispatcher,
+            event_log,
+            agent_id,
+            lambda evs: bool(_resolutions(evs, slow_request)),
+        )
+        assert len(_resolutions(events, slow_request)) == 1
+    finally:
+        Slow10sTool.gate.set()
+        await worker_manager.stop()
 
     # Audit trail invariant (ADR-037 §1.1): every event the
     # dispatcher wrote on behalf of this flow carries the
@@ -448,69 +531,47 @@ async def test_fsm_non_blocking_interleaved_tools() -> None:
     dispatcher.track_agent(agent_id)
     correlation_middleware.clear()
 
-    start_time = time.monotonic()
-    await dispatcher.start()
+    FSMSlow3sTool.gate = asyncio.Event()
+    FSMFast005sTool.gate = asyncio.Event()
+    # The fast tool is free to return; the slow one stays gated.
+    FSMFast005sTool.gate.set()
+
     await worker_manager.start()
+    try:
+        events = await _tick_until(
+            dispatcher,
+            event_log,
+            agent_id,
+            lambda evs: bool(_transitions_to(evs, "partially_completed")),
+        )
 
-    partially_completed_time: float | None = None
-    fully_completed_time: float | None = None
+        slow_request = _request_id(events, "tool.fsm_slow_3s_tool.requested")
+        fast_request = _request_id(events, "tool.fsm_fast_005s_tool.requested")
 
-    # Step 1: Check fast transition to 'partially_completed' (at t < 0.5s)
-    for _ in range(10):
-        events = await event_log.read(agent_id)
-        for e in events:
-            if (
-                e.event_type == "fsm.transitioned"
-                and e.data.get("to") == "partially_completed"
-                and partially_completed_time is None
-            ):
-                partially_completed_time = time.monotonic() - start_time
+        # Interleaving: the fast request is resolved and the FSM advanced
+        # while the slow one is still in flight.
+        assert len(_resolutions(events, fast_request)) == 1
+        assert _resolutions(events, slow_request) == [], (
+            "The slow tool resolved before the FSM reached "
+            "'partially_completed' -- the agent blocked on it."
+        )
+        assert not _transitions_to(events, "fully_completed")
 
-        if partially_completed_time is not None:
-            break
-        await asyncio.sleep(0.05)
-
-    # 🚨 ASSERTION 1: FSM transitioned to 'partially_completed' at t < 0.5s
-    assert partially_completed_time is not None, (
-        "FSM did NOT transition to 'partially_completed' while slow tool was running!"
-    )
-    assert partially_completed_time < 0.5, (
-        f"FSM transition to 'partially_completed' took {partially_completed_time}s, "
-        f"expected < 0.5s."
-    )
-
-    # Step 2: Now wait for full completion at ~3.0s
-    for _ in range(70):
-        events = await event_log.read(agent_id)
-        for e in events:
-            if (
-                e.event_type == "fsm.transitioned"
-                and e.data.get("to") == "fully_completed"
-                and fully_completed_time is None
-            ):
-                fully_completed_time = time.monotonic() - start_time
-
-        if fully_completed_time is not None:
-            break
-        await asyncio.sleep(0.05)
-
-    await dispatcher.stop()
-    await worker_manager.stop()
-
-    # 🚨 ASSERTION 2: FSM transitioned to 'fully_completed' at t ~ 3.0s
-    assert fully_completed_time is not None, (
-        "FSM did NOT transition to 'fully_completed'."
-    )
-    assert fully_completed_time >= 2.8, (
-        f"FSM fully_completed happened too early ({fully_completed_time}s)."
-    )
-
-    # Delta assertion: Fast transition happened ~2.7s before full completion!
-    delta = round(fully_completed_time - partially_completed_time, 2)
-    assert delta > 2.0, (
-        f"Fast transition was only {delta}s before slow tool completion, "
-        f"expected > 2.0s."
-    )
+        # Now the slow tool finishes: the FSM completes and every request has
+        # exactly one resolution.
+        FSMSlow3sTool.gate.set()
+        events = await _tick_until(
+            dispatcher,
+            event_log,
+            agent_id,
+            lambda evs: bool(_transitions_to(evs, "fully_completed")),
+        )
+        assert len(_resolutions(events, slow_request)) == 1
+        assert len(_resolutions(events, fast_request)) == 1
+    finally:
+        FSMSlow3sTool.gate.set()
+        FSMFast005sTool.gate.set()
+        await worker_manager.stop()
 
     # Audit trail invariant (ADR-037 §1.1): every event the
     # dispatcher wrote on behalf of this flow carries the
