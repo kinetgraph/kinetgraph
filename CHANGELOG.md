@@ -51,6 +51,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `(Problem, Action, Outcome)` triple from the flat
   `solution.candidate_extracted` event.
 
+- **Every request ends resolved.** A deterministic liveness suite
+  (`tests/unit/tools/test_request_resolution.py`) pins that a request
+  which reaches a tool stream ends with exactly one
+  `tool.<name>.completed` or `tool.<name>.failed` carrying its
+  `causation_id` -- through a tool result, a raised exception (the
+  retry-budget escalation), an ACL denial, a request without a
+  principal, and a tool that never returns (the TTL backstop's
+  `ttl_expired`). The tools are gated, the dispatcher is driven tick by
+  tick and the sweeper's clock is injected, so no assertion depends on
+  elapsed time.
+
 ### Changed
 - **`AgentBundle` is now `AgentRuntime`.** The derived runtime of an
   `AgentDefinition` no longer carries the word "bundle", which belongs
@@ -142,6 +153,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `sse_event_stream` reached CC 16 and dragged `routes.py` below its
   maintainability baseline; the module split puts every block under the
   ceiling.
+
+- **The FSM scenario tests measured speed instead of resolution.** The
+  fast-fail and interleaved scenarios in `test_fsm_concurrency_scenarios.py`
+  and `test_fsm_specification_scenarios.py` asserted wall-clock budgets
+  (`< 0.5s`, `>= 2.8s`, a 2s delta) against tools that slept up to 10s, so
+  under load they failed without any request being left unresolved -- and
+  they would not have caught a tool that never returned. The tools are now
+  gated, the dispatcher is driven tick by tick, and the assertions are
+  about interleaving and terminal resolution.
 
 ## [0.20.4] — 2026-12-24
 
