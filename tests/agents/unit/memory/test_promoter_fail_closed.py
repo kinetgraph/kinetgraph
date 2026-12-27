@@ -67,6 +67,25 @@ class _RecordingProjector:
         return 4
 
 
+class _SyncRedactor:
+    """A callable that returns a result instead of a coroutine."""
+
+    def __call__(self, payload: object) -> RedactionResult:
+        return RedactionResult(redacted="redacted", counts={}, level=1)
+
+
+class _StringifyingRedactor:
+    """A redactor that answers every payload with a bare string."""
+
+    async def __call__(self, payload: object) -> RedactionResult:
+        redacted = (
+            "ACME <PII:id>"
+            if isinstance(payload, str)
+            else "12.345.678/0001-95 redacted"
+        )
+        return RedactionResult(redacted=redacted, counts={}, level=1)
+
+
 def _candidate_event() -> Event:
     """The flat event the extractor system emits for a candidate."""
     return Event.create(
@@ -110,10 +129,6 @@ async def test_a_sync_callable_shaped_like_the_alias_cannot_be_a_redactor() -> N
     literally matches the old shape fails at the ``await``.
     """
 
-    class _SyncRedactor:
-        def __call__(self, payload: object) -> RedactionResult:
-            return RedactionResult(redacted="redacted", counts={}, level=1)
-
     with pytest.raises(TypeError, match=r"can't be (awaited|used in 'await')"):
         await redact_candidate(_SyncRedactor(), _candidate())  # type: ignore[arg-type]
 
@@ -123,15 +138,6 @@ async def test_a_redactor_that_returns_a_string_for_params_is_coerced_to_a_dict(
     None
 ):
     """A redactor that walked a string returns a string; params stay a dict."""
-
-    class _StringifyingRedactor:
-        async def __call__(self, payload: object) -> RedactionResult:
-            redacted = (
-                "ACME <PII:id>"
-                if isinstance(payload, str)
-                else "12.345.678/0001-95 redacted"
-            )
-            return RedactionResult(redacted=redacted, counts={}, level=1)
 
     redacted = await redact_candidate(_StringifyingRedactor(), _candidate())
 
