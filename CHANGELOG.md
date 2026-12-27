@@ -163,6 +163,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gated, the dispatcher is driven tick by tick, and the assertions are
   about interleaving and terminal resolution.
 
+- **The long-poll and starvation tests measured latency instead of the
+  property they exist for.** `test_returns_none_on_timeout` asserted an
+  elapsed-time window and the WorkerManager probe asserted a 200ms budget
+  for the fast tool; both fail under load without the code misbehaving.
+  The long-poll test now drives the loop's clock and counts the reads
+  (`timeout_s / poll_interval_s`); the probe gates both tools and asserts
+  they are in flight concurrently, keeping its eight iterations to catch an
+  intermittent serialisation. `await_terminal_event` reads the framework's
+  canonical `core.clock.monotonic`, which is what makes the loop's clock
+  patchable per module.
+
 ## [0.20.4] — 2026-12-24
 
 ### Added
