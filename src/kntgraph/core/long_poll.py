@@ -34,8 +34,8 @@ Differences between the call sites:
   - return type (`Result[Event, str]` vs
     `StatusResponse`)
   - poll interval (configurable vs hardcoded 0.1s)
-  - deadline clock (`time.monotonic` vs
-    `asyncio.get_event_loop().time`)
+  - deadline clock (both call sites now read
+    the framework's canonical `core.clock.monotonic`)
 
 The helper exposes the loop as an async generator
 that yields the matching event when found. The
@@ -47,9 +47,9 @@ predicate to use.
 from __future__ import annotations
 
 import asyncio
-import time
 from collections.abc import Awaitable, Callable
 
+from .clock import monotonic
 from .event import Event
 
 # Default poll interval when the caller doesn't
@@ -94,8 +94,8 @@ async def await_terminal_event(
     production); the HTTP gateway used a hardcoded
     100ms before this helper existed.
     """
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
+    deadline = monotonic() + timeout_s
+    while monotonic() < deadline:
         events = await read()
         for e in events:
             if predicate(e):
