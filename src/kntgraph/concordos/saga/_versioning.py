@@ -10,7 +10,7 @@ keep low cyclomatic complexity and a single source of truth.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from ._components import SagaProgressComponent
@@ -29,8 +29,15 @@ __all__ = [
     "concordo_name_for",
     "dispatch_versioned_agent",
     "extract_definition_version",
+    "has_active_trigger",
+    "should_fold_saga",
     "validate_version",
 ]
+
+
+def has_active_trigger(config: SagaConfig) -> bool:
+    """Return ``True`` when ``config`` should install/run ``SagaTriggerSystem``."""
+    return config.trigger_event is not None and not config.drain_only
 
 
 def validate_version(version: str, field_name: str) -> None:
@@ -50,6 +57,37 @@ def extract_definition_version(data: Mapping[str, JsonValue]) -> str | None:
     """Read ``definition_version`` from a ``saga.<name>.started`` payload."""
     raw = data.get("definition_version")
     return raw if isinstance(raw, str) and raw.strip() else None
+
+
+def should_fold_saga(
+    config: SagaConfig,
+    agent_events: Sequence[Event],
+    base: SagaProgressComponent | None,
+) -> bool:
+    """Return ``True`` when ``config`` owns this batch's saga events.
+
+    Prevents:
+      - an unrelated saga projection from overwriting another saga's
+        ``SagaProgressComponent`` when it received no events;
+      - an active ``v2`` projection from overwriting an in-flight ``v1``
+        instance's ``step_order`` during side-by-side draining.
+    """
+    prefix = f"saga.{config.name}."
+    own_events = [e for e in agent_events if e.event_type.startswith(prefix)]
+    if not own_events:
+        return False
+
+    started = [e for e in own_events if e.event_type == f"{prefix}started"]
+    if started:
+        effective_ver = extract_definition_version(started[-1].data)
+    elif base is not None and base.saga_name == config.name:
+        effective_ver = base.definition_version
+    else:
+        effective_ver = None
+
+    if effective_ver is None:
+        return not config.drain_only
+    return effective_ver == config.version
 
 
 def check_saga_version(

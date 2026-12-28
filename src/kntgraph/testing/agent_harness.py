@@ -76,8 +76,10 @@ def _expected_systems(definition: AgentDefinition) -> int:
     One per declared FSM, two per saga (the system and its timeout
     system) plus one for a declared ``trigger_event``, plus the extras.
     """
+    from kntgraph.concordos.saga._versioning import has_active_trigger
+
     per_saga = sum(
-        2 + (1 if _saga_config_of(saga).trigger_event is not None else 0)
+        2 + (1 if has_active_trigger(_saga_config_of(saga)) else 0)
         for saga in definition.sagas
     )
     return (

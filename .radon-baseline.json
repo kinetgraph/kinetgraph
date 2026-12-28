@@ -2607,7 +2607,7 @@
     },
     "src/kntgraph/concordos/saga/_state.py:class:SagaProjection": {
       "complexity": 4,
-      "lineno": 485,
+      "lineno": 495,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_state.py:class:SagaState": {
@@ -2622,12 +2622,12 @@
     },
     "src/kntgraph/concordos/saga/_state.py:function:_build_component": {
       "complexity": 3,
-      "lineno": 431,
+      "lineno": 441,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_state.py:function:_fold_agent": {
       "complexity": 11,
-      "lineno": 367,
+      "lineno": 389,
       "rank": "C"
     },
     "src/kntgraph/concordos/saga/_state.py:function:_init_state": {
@@ -2705,19 +2705,24 @@
       "lineno": 48,
       "rank": "A"
     },
+    "src/kntgraph/concordos/saga/_state.py:function:_state_from_base": {
+      "complexity": 3,
+      "lineno": 367,
+      "rank": "A"
+    },
     "src/kntgraph/concordos/saga/_state.py:function:reconcile_saga_progress": {
       "complexity": 5,
-      "lineno": 458,
+      "lineno": 468,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_state.py:method:__call__": {
       "complexity": 5,
-      "lineno": 499,
+      "lineno": 509,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_state.py:method:__init__": {
       "complexity": 1,
-      "lineno": 496,
+      "lineno": 506,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_system.py:class:SagaSystem": {
@@ -2837,62 +2842,72 @@
     },
     "src/kntgraph/concordos/saga/_trigger.py:class:SagaTriggerSystem": {
       "complexity": 4,
-      "lineno": 66,
+      "lineno": 67,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_trigger.py:function:build_view_trigger": {
       "complexity": 3,
-      "lineno": 47,
+      "lineno": 48,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_trigger.py:method:__call__": {
       "complexity": 7,
-      "lineno": 86,
+      "lineno": 87,
       "rank": "B"
     },
     "src/kntgraph/concordos/saga/_trigger.py:method:__init__": {
       "complexity": 1,
-      "lineno": 83,
+      "lineno": 84,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_trigger.py:method:_instance_in_flight": {
       "complexity": 3,
-      "lineno": 104,
+      "lineno": 105,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_trigger.py:method:_started": {
       "complexity": 3,
-      "lineno": 111,
+      "lineno": 112,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_versioning.py:function:_mismatch_event": {
       "complexity": 1,
-      "lineno": 108,
+      "lineno": 146,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_versioning.py:function:check_saga_version": {
       "complexity": 9,
-      "lineno": 55,
+      "lineno": 93,
       "rank": "B"
     },
     "src/kntgraph/concordos/saga/_versioning.py:function:concordo_name_for": {
       "complexity": 2,
-      "lineno": 42,
+      "lineno": 49,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_versioning.py:function:dispatch_versioned_agent": {
       "complexity": 5,
-      "lineno": 88,
+      "lineno": 126,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_versioning.py:function:extract_definition_version": {
       "complexity": 3,
-      "lineno": 49,
+      "lineno": 56,
       "rank": "A"
+    },
+    "src/kntgraph/concordos/saga/_versioning.py:function:has_active_trigger": {
+      "complexity": 2,
+      "lineno": 38,
+      "rank": "A"
+    },
+    "src/kntgraph/concordos/saga/_versioning.py:function:should_fold_saga": {
+      "complexity": 10,
+      "lineno": 62,
+      "rank": "B"
     },
     "src/kntgraph/concordos/saga/_versioning.py:function:validate_version": {
       "complexity": 3,
-      "lineno": 36,
+      "lineno": 43,
       "rank": "A"
     },
     "src/kntgraph/concordos/schemas.py:class:BundleSchema": {
@@ -8922,7 +8937,7 @@
     },
     "src/kntgraph/testing/agent_harness.py:class:AgentContractVerifier": {
       "complexity": 8,
-      "lineno": 105,
+      "lineno": 107,
       "rank": "B"
     },
     "src/kntgraph/testing/agent_harness.py:class:AgentContractViolation": {
@@ -8932,17 +8947,17 @@
     },
     "src/kntgraph/testing/agent_harness.py:function:_assert_no_non_terminal_cycles": {
       "complexity": 8,
-      "lineno": 325,
+      "lineno": 327,
       "rank": "B"
     },
     "src/kntgraph/testing/agent_harness.py:function:_dfs_non_terminal_cycle": {
       "complexity": 6,
-      "lineno": 344,
+      "lineno": 346,
       "rank": "B"
     },
     "src/kntgraph/testing/agent_harness.py:function:_expected_projections": {
       "complexity": 2,
-      "lineno": 90,
+      "lineno": 92,
       "rank": "A"
     },
     "src/kntgraph/testing/agent_harness.py:function:_expected_systems": {
@@ -8957,7 +8972,7 @@
     },
     "src/kntgraph/testing/agent_harness.py:function:_mermaid_id": {
       "complexity": 4,
-      "lineno": 292,
+      "lineno": 294,
       "rank": "A"
     },
     "src/kntgraph/testing/agent_harness.py:function:_saga_config_of": {
@@ -8967,32 +8982,32 @@
     },
     "src/kntgraph/testing/agent_harness.py:function:_verify_fleet_topology": {
       "complexity": 10,
-      "lineno": 297,
+      "lineno": 299,
       "rank": "B"
     },
     "src/kntgraph/testing/agent_harness.py:method:render_fleet_mermaid": {
       "complexity": 8,
-      "lineno": 268,
+      "lineno": 270,
       "rank": "B"
     },
     "src/kntgraph/testing/agent_harness.py:method:verify_definition": {
       "complexity": 7,
-      "lineno": 109,
+      "lineno": 111,
       "rank": "B"
     },
     "src/kntgraph/testing/agent_harness.py:method:verify_fleet": {
       "complexity": 3,
-      "lineno": 245,
+      "lineno": 247,
       "rank": "A"
     },
     "src/kntgraph/testing/agent_harness.py:method:verify_role_roundtrip": {
       "complexity": 10,
-      "lineno": 180,
+      "lineno": 182,
       "rank": "B"
     },
     "src/kntgraph/testing/agent_harness.py:method:verify_runtime_derivation": {
       "complexity": 7,
-      "lineno": 144,
+      "lineno": 146,
       "rank": "B"
     },
     "src/kntgraph/testing/clock.py:function:fixed_now": {
@@ -10246,7 +10261,7 @@
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/__init__.py": {
-      "mi": 81.71146843755587,
+      "mi": 100.0,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_compensation.py": {
@@ -10278,7 +10293,7 @@
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_state.py": {
-      "mi": 54.78096243633411,
+      "mi": 53.80576128380826,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_system.py": {
@@ -10290,11 +10305,11 @@
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_trigger.py": {
-      "mi": 70.94328772646523,
+      "mi": 70.74664438576514,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_versioning.py": {
-      "mi": 64.63435874087055,
+      "mi": 59.859310043422326,
       "rank": "A"
     },
     "src/kntgraph/concordos/schemas.py": {
@@ -11114,7 +11129,7 @@
       "rank": "A"
     },
     "src/kntgraph/testing/agent_harness.py": {
-      "mi": 42.19471362284026,
+      "mi": 42.21347690329964,
       "rank": "A"
     },
     "src/kntgraph/testing/clock.py": {

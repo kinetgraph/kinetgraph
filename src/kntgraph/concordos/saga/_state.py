@@ -40,7 +40,7 @@ from kntgraph.core.world.world import World
 
 from ._components import SagaProgressComponent
 from ._config import SagaConfig
-from ._versioning import extract_definition_version
+from ._versioning import extract_definition_version, should_fold_saga
 
 __all__ = ["SagaProjection", "reconcile_saga_progress"]
 
@@ -364,6 +364,28 @@ _HANDLERS: dict[str, Callable[[Event, SagaState, SagaConfig], SagaState]] = {
 }
 
 
+def _state_from_base(
+    config: SagaConfig, base: SagaProgressComponent | None
+) -> SagaState:
+    """Initialise ``SagaState`` from ``base`` only when it belongs to ``config``."""
+    state = _init_state(config)
+    if base is None or base.saga_name != config.name:
+        return state
+    return SagaState(
+        saga_id=base.saga_id,
+        saga_name=state.saga_name,
+        current_step=base.current_step,
+        direction=base.direction,
+        step_states=dict(base.step_states),
+        step_results=dict(base.step_results),
+        compensate_stack=list(base.compensate_stack),
+        started_at=base.started_at,
+        awaiting_approval_at=dict(base.awaiting_approval_at),
+        initial_params=dict(base.initial_params),
+        definition_version=base.definition_version,
+    )
+
+
 def _fold_agent(
     config: SagaConfig,
     agent_events: Sequence[Event],
@@ -375,21 +397,9 @@ def _fold_agent(
     agent AND the base view has no saga component (the caller
     keeps the base view unchanged — no allocation).
     """
-    state = _init_state(config)
-    if base is not None:
-        state = SagaState(
-            saga_id=base.saga_id,
-            saga_name=state.saga_name,
-            current_step=base.current_step,
-            direction=base.direction,
-            step_states=dict(base.step_states),
-            step_results=dict(base.step_results),
-            compensate_stack=list(base.compensate_stack),
-            started_at=base.started_at,
-            awaiting_approval_at=dict(base.awaiting_approval_at),
-            initial_params=dict(base.initial_params),
-            definition_version=base.definition_version,
-        )
+    if not should_fold_saga(config, agent_events, base):
+        return None
+    state = _state_from_base(config, base)
 
     prefix = f"saga.{config.name}."
     saw_event = False
