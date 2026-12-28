@@ -14,7 +14,6 @@ contract.
 from __future__ import annotations
 
 import asyncio
-import time
 import uuid
 
 import pytest
@@ -196,33 +195,96 @@ class TestAppendResilienceWiring:
         # Redis was NEVER called.
         assert len(storage.append_calls) == 0
 
-    async def test_retry_respects_max_total_seconds(self):
-        """Even with many attempts allowed, the budget
-        caps the worker time.
+    async def test_retry_respects_max_total_seconds(self, monkeypatch):
+        """The budget caps the worker time, not the attempt count.
+
+        The clock and the backoff sleep are driven by the test: each
+        attempt consumes its timeout, and the sleep is recorded instead of
+        performed. With ten attempts allowed and a 0.125s budget, the loop
+        retries exactly once and asks for exactly the remaining budget --
+        never for the 5-10s the jittered backoff would ask for.
+
+        The earlier version asserted ``elapsed < 3.0`` against a storage
+        that really slept, which fails under load without the budget
+        being violated.
         """
+        # Binary-exact steps, so the deadline arithmetic cannot round the
+        # loop into an extra attempt.
+        attempt_cost = 0.0625
+        budget = 0.125
+        clock = {"now": 0.0}
+        slept: list[float] = []
 
-        async def always_hangs(**kwargs):
-            await asyncio.sleep(0.5)
-            return Result.err(PersistenceError("never reached"))
+        monkeypatch.setattr(
+            "kntgraph.resilience.timeout.time.monotonic", lambda: clock["now"]
+        )
 
-        storage = _FakeStorage(append_fn=always_hangs)
+        async def _record_sleep(delay: float) -> None:
+            slept.append(delay)
+
+        monkeypatch.setattr("kntgraph.resilience.timeout.asyncio.sleep", _record_sleep)
+
+        async def times_out(**kwargs):
+            clock["now"] += attempt_cost  # the attempt consumed its timeout
+            raise TimeoutError("redis_timeout")
+
+        storage = _FakeStorage(append_fn=times_out)
         log = _make_log(
             storage,
-            append_timeout_seconds=0.05,
+            append_timeout_seconds=attempt_cost,
             append_retry_attempts=10,
             append_retry_base_delay=10.0,
             append_retry_max_delay=60.0,
-            append_retry_max_total_seconds=0.1,
+            append_retry_max_total_seconds=budget,
         )
-        event = _make_event()
 
-        started = time.perf_counter()
-        r = await log.append(event)
-        elapsed = time.perf_counter() - started
+        r = await log.append(_make_event())
 
         assert r.is_err()
-        # Must NOT have spent 10+ seconds in retries.
-        assert elapsed < 3.0, f"retry loop exceeded budget: {elapsed}s"
+        # One retry, then the budget is spent -- with ten attempts allowed.
+        assert len(storage.append_calls) == 2
+        # The backoff never crosses the budget: it asked for the remaining
+        # time, not for the 5-10s the jittered delay would be.
+        assert len(slept) == 1
+        assert slept[0] <= budget
+        assert slept[0] == pytest.approx(attempt_cost)
+
+    async def test_no_backoff_sleep_once_the_budget_is_spent(self, monkeypatch):
+        """An attempt that overspends the budget gets no backoff at all."""
+        clock = {"now": 0.0}
+        slept: list[float] = []
+
+        monkeypatch.setattr(
+            "kntgraph.resilience.timeout.time.monotonic", lambda: clock["now"]
+        )
+
+        async def _record_sleep(delay: float) -> None:
+            slept.append(delay)
+
+        monkeypatch.setattr("kntgraph.resilience.timeout.asyncio.sleep", _record_sleep)
+
+        async def slow_failure(**kwargs):
+            # One attempt already overspent the 0.125s budget.
+            clock["now"] += 0.5
+            raise TimeoutError("redis_timeout")
+
+        storage = _FakeStorage(append_fn=slow_failure)
+        log = _make_log(
+            storage,
+            append_timeout_seconds=0.0625,
+            append_retry_attempts=10,
+            append_retry_base_delay=10.0,
+            append_retry_max_delay=60.0,
+            append_retry_max_total_seconds=0.125,
+        )
+
+        r = await log.append(_make_event())
+
+        assert r.is_err()
+        # The budget was spent by the first attempt: no sleep, and the loop
+        # breaks before a second attempt.
+        assert slept == []
+        assert len(storage.append_calls) == 1
 
     async def test_idempotency_conflict_not_retried(self):
         """Idempotency conflicts are NOT retried — they
