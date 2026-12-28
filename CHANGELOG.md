@@ -174,6 +174,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   canonical `core.clock.monotonic`, which is what makes the loop's clock
   patchable per module.
 
+- **The retry-budget test measured the clock instead of the budget.**
+  `test_retry_respects_max_total_seconds` asserted `elapsed < 3.0` against
+  a storage that really slept, which fails under load without the budget
+  being violated. The loop's clock and backoff sleep are now driven by the
+  test, which pins the contract directly: one retry inside the budget, a
+  backoff capped to the remaining time, and no backoff at all once the
+  budget is spent -- a new test covers that last branch.
+
 ## [0.20.4] — 2026-12-24
 
 ### Added
