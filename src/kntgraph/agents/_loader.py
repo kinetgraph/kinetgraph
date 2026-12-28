@@ -170,6 +170,7 @@ def _build_saga(
         version=schema.version,
         drain_only=schema.drain_only,
         draining_versions=frozenset(schema.draining_versions),
+        trigger_event=schema.trigger_event,
     )
 
 

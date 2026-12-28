@@ -39,10 +39,15 @@ class RoleSpec:
 class AgentDefinition:
     name: str
     persona: RoleSpec
-    role_event_type: str
-    fsm: BusinessFSMConcordo | None = None
-    sagas: tuple[WorkflowSagaConcordo, ...] = ()
+    role_event_type: str = "role.assigned"
+    fsm: BusinessFSMConcordo | FSMConfig | None = None
+    sagas: tuple[WorkflowSagaConcordo | SagaConfig, ...] = ()
     domain_types: tuple[type[DomainComponent], ...] = ()
+    extra_systems: tuple[WorldSystem, ...] = ()
+    extra_projections: tuple[WorldProjection, ...] = ()
+    role_projection_cls: type[RoleProjection] = RoleProjection
+    interface: AgentInterface = AgentInterface()
+    version: str = "1.0"
 ```
 
 The definition holds **no runtime handles** — no dispatcher, no
@@ -305,7 +310,13 @@ subclasses the projection rather than forking it.
 
 ---
 
-## 5. The checklist
+## 5. External interface, versioning, YAML loading, and contract verification
+
+- **External interface (`ADR-090`):** declare `AgentInterface(inbound_intents=..., inbound_events=..., outbound_events=..., terminal_events=...)` on `AgentDefinition`. `AgentContractVerifier.verify_definition` verifies local alignment with FSM transitions, FSM `on_entry`, and `SagaConfig.trigger_event`; `AgentContractVerifier.verify_fleet` verifies inter-agent choreography and exports Mermaid diagrams via `render_fleet_mermaid`.
+- **Definition versioning (`ADR-092`):** set `version` on `AgentDefinition`, `FSMConfig`, and `SagaConfig`. `SagaTriggerSystem` pins `definition_version` at start; retired versions can drain side-by-side (`drain_only=True` + `draining_versions`).
+- **YAML/JSON loading (`ADR-093`):** separate agent definitions (YAML/JSON) from typed capability implementations using `AgentCapabilityRegistry` + `load_agent_yaml` / `load_agent_json` / `load_agent_dict`.
+
+## 6. The checklist
 
 When modelling an agent in this style:
 
@@ -349,3 +360,6 @@ When modelling an agent in this style:
 | The memory tiers | [`memory_model.md`](./memory_model.md) |
 | The two cycles, in full | [ADR-069](../ADRs/ADR-069-Agent-Concordo-Foundation.md) |
 | The declaration | [ADR-088](../ADRs/ADR-088-Declarative-Agent-Definition-over-Concordos.md) |
+| External interface & fleet topology | [ADR-090](../ADRs/ADR-090-Agent-External-Interface-and-Fleet-Topology.md) |
+| Definition versioning | [ADR-092](../ADRs/ADR-092-Declarative-Definition-Versioning-and-In-Flight-Replay.md) |
+| Declarative YAML/JSON loader | [ADR-093](../ADRs/ADR-093-Declarative-Agent-Loader-Definition-Implementation-Split.md) |

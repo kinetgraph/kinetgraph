@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Declarative `trigger_event` in agent YAML/JSON loader (`ADR-093`).**
+  `SagaConfigSchema` and `load_agent_dict` now accept `trigger_event`,
+  so YAML/JSON agent definitions can wire `SagaTriggerSystem` directly.
+- **Local `AgentInterface` consistency check (`ADR-090 §2.2`).**
+  `AgentContractVerifier.verify_definition` cross-checks FSM transitions,
+  non-tool FSM `on_entry` events, and Saga `trigger_event`s against a
+  populated `AgentInterface` (opt-in when `interface` is empty).
 - **A saga declares the event that starts it (`SagaConfig.trigger_event`).**
   The field the bundle format already carried (ADR-073 §4.5) reaches
   the Python config, and the bundle loader no longer drops it. A
@@ -114,6 +121,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exception to the deprecation policy.
 
 ### Fixed
+- **Drain-only sagas no longer trigger new executions (`ADR-092`).**
+  `WorkflowSagaConcordo` no longer attaches `SagaTriggerSystem` when
+  `drain_only=True` (and `SagaTriggerSystem` guards against `drain_only`
+  directly), preventing retired versions from starting new saga instances
+  alongside the active version.
+- **Saga projection isolation across versions and multi-saga agents.**
+  `SagaProjection` now folds only batches that contain events for its own
+  `saga.<name>.*` and matching `definition_version`, preventing a `v2`
+  projection from overwriting a draining `v1` instance's `step_order` and
+  preventing a second saga on the same `AgentDefinition` from hijacking an
+  active saga's `SagaProgressComponent`.
 - **An idle SSE stream no longer spins the event loop.** The
   poll-and-yield loop slept only after a read failure; an empty batch
   went straight back to the read, so a log whose read returns

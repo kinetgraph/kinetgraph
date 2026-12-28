@@ -26,6 +26,7 @@ from kntgraph.core.event.id_helpers import generate_deterministic_event_id
 from ..base import ViewTrigger
 from ._components import SagaProgressComponent
 from ._config import SagaConfig
+from ._versioning import has_active_trigger
 
 if TYPE_CHECKING:
     from kntgraph.core._typing import JsonValue
@@ -84,9 +85,9 @@ class SagaTriggerSystem:
         self._config = config
 
     def __call__(self, world: World) -> list[Event]:
-        trigger_event = self._config.trigger_event
-        if trigger_event is None:
+        if not has_active_trigger(self._config):
             return []
+        trigger_event = self._config.trigger_event
         out: list[Event] = []
         for view in world.views.values():
             if view.domain_phase != trigger_event:

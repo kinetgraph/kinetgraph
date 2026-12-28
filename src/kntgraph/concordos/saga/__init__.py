@@ -32,7 +32,7 @@ from ._state import SagaProjection
 from ._system import SagaSystem
 from ._timeout_system import SagaTimeoutSystem
 from ._trigger import SagaTriggerSystem
-from ._versioning import concordo_name_for
+from ._versioning import concordo_name_for, has_active_trigger
 
 if TYPE_CHECKING:
     from kntgraph.core.system import WorldSystem
@@ -98,7 +98,7 @@ class WorkflowSagaConcordo:
             SagaSystem(self.config),
             SagaTimeoutSystem({self.config.name: self.config}),
         ]
-        if self.config.trigger_event is not None:
+        if has_active_trigger(self.config):
             systems.append(SagaTriggerSystem(self.config))
         object.__setattr__(self, "systems", tuple(systems))
         # ``SagaProjection`` auto-hydrates

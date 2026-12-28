@@ -85,6 +85,7 @@ class SagaConfigSchema(_StrictModel):
     version: str = "1.0"
     drain_only: bool = False
     draining_versions: list[str] = Field(default_factory=list)
+    trigger_event: str | None = None
 
 
 class AgentDefinitionSchema(_StrictModel):

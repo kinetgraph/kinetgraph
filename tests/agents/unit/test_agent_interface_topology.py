@@ -4,12 +4,20 @@
 
 from __future__ import annotations
 
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, dataclass
 
 import pytest
 
 from kntgraph.agents import AgentDefinition, AgentInterface, RoleSpec
+from kntgraph.concordos.fsm import FSMConfig, FSMTransition
+from kntgraph.concordos.saga import SagaConfig, SagaStepConfig
+from kntgraph.core.world import DomainComponent
 from kntgraph.testing import AgentContractVerifier, AgentContractViolation
+
+
+@dataclass(frozen=True, slots=True)
+class _OrderState(DomainComponent):
+    status: str = "draft"
 
 
 def _agent(
@@ -199,3 +207,90 @@ def test_render_fleet_mermaid_produces_valid_flowchart() -> None:
     assert "invoice.issued" in diagram
     assert "antifraud" in diagram
     assert "billing" in diagram
+
+
+# ---------------------------------------------------------------------------
+# Local consistency: AgentInterface x FSM / Saga trigger_event (ADR-090 §2.2)
+# ---------------------------------------------------------------------------
+
+
+def _local_fsm(*, on_entry: dict[str, str] | None = None) -> FSMConfig:
+    return FSMConfig(
+        component_type=_OrderState,
+        state_field="status",
+        transitions={
+            "draft": {"order.submitted": FSMTransition(to="approved")},
+            "approved": {"order.cancelled": FSMTransition(to="cancelled")},
+        },
+        on_entry=on_entry or {},
+        terminal=frozenset({"cancelled"}),
+    )
+
+
+def _local_saga(*, trigger_event: str | None = None) -> SagaConfig:
+    return SagaConfig(
+        name="Fulfilment",
+        trigger_event=trigger_event,
+        steps=(SagaStepConfig(name="reserve", tool_name="reserve_inventory"),),
+    )
+
+
+def test_verify_definition_accepts_coherent_local_interface() -> None:
+    """FSM transitions, internal on_entry -> trigger_event, and outbound align."""
+    definition = AgentDefinition(
+        name="checkout",
+        persona=RoleSpec(persona="checkout", allowed_tools=("reserve_inventory",)),
+        fsm=_local_fsm(on_entry={"approved": "order.approval_confirmed"}),
+        sagas=(_local_saga(trigger_event="order.approval_confirmed"),),
+        domain_types=(_OrderState,),
+        interface=AgentInterface(
+            inbound_intents=("order.submitted",),
+            inbound_events=("order.cancelled",),
+            outbound_events=("order.approval_confirmed",),
+        ),
+    )
+
+    AgentContractVerifier.verify_definition(definition, initial_state="draft")
+
+
+def test_verify_definition_rejects_undeclared_fsm_transition_event() -> None:
+    """When interface is populated, undeclared FSM transition events fail."""
+    definition = AgentDefinition(
+        name="checkout",
+        persona=RoleSpec(persona="checkout"),
+        fsm=_local_fsm(),
+        domain_types=(_OrderState,),
+        interface=AgentInterface(inbound_intents=("order.submitted",)),
+    )
+
+    with pytest.raises(AgentContractViolation, match="order.cancelled"):
+        AgentContractVerifier.verify_definition(definition, initial_state="draft")
+
+
+def test_verify_definition_rejects_undeclared_saga_trigger_event() -> None:
+    """When interface is populated, an undeclared saga trigger_event fails."""
+    definition = AgentDefinition(
+        name="checkout",
+        persona=RoleSpec(persona="checkout", allowed_tools=("reserve_inventory",)),
+        sagas=(_local_saga(trigger_event="credit.approved"),),
+        interface=AgentInterface(inbound_intents=("order.submitted",)),
+    )
+
+    with pytest.raises(AgentContractViolation, match="credit.approved"):
+        AgentContractVerifier.verify_definition(definition)
+
+
+def test_verify_definition_rejects_undeclared_fsm_on_entry_outbound_event() -> None:
+    """Non-tool FSM on_entry events not consumed locally must be in outbound_events."""
+    definition = AgentDefinition(
+        name="checkout",
+        persona=RoleSpec(persona="checkout"),
+        fsm=_local_fsm(on_entry={"approved": "order.approval_confirmed"}),
+        domain_types=(_OrderState,),
+        interface=AgentInterface(
+            inbound_intents=("order.submitted", "order.cancelled"),
+        ),
+    )
+
+    with pytest.raises(AgentContractViolation, match="order.approval_confirmed"):
+        AgentContractVerifier.verify_definition(definition, initial_state="draft")
