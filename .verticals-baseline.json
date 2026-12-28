@@ -4,17 +4,17 @@
   "metric": "branch_coverage_percent",
   "scope": "verticals",
   "overall": {
-    "covered_branches": 3568,
-    "num_branches": 4148
+    "covered_branches": 3547,
+    "num_branches": 4124
   },
   "target_paths": {
     "src/kntgraph/agents/": {
-      "covered_branches": 505,
-      "num_branches": 510
+      "covered_branches": 486,
+      "num_branches": 488
     },
     "src/kntgraph/api/": {
-      "covered_branches": 80,
-      "num_branches": 80
+      "covered_branches": 78,
+      "num_branches": 78
     },
     "src/kntgraph/cli/": {
       "covered_branches": 215,
