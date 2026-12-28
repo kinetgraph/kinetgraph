@@ -313,3 +313,13 @@ class TestCypherConstant:
         assert "Problem" in PROBLEM_VECTOR_INDEX_CYPHER
         assert "embedding" in PROBLEM_VECTOR_INDEX_CYPHER
         assert "$dimension" in PROBLEM_VECTOR_INDEX_CYPHER
+
+
+def test_a_non_positive_query_timeout_is_refused() -> None:
+    """A per-query timeout must bound the worker time, so it must be positive."""
+    with pytest.raises(ValueError, match="query_timeout_seconds must be > 0"):
+        SolutionProjector(
+            client=MockClient(),
+            embedding=FakeEmbeddingProvider(),
+            query_timeout_seconds=0,
+        )

@@ -42,6 +42,7 @@ from datetime import datetime
 from uuid import UUID
 
 from .._typing import JsonValue
+from .component import restore_with_defaults
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,6 +156,10 @@ class ToolCallRequest:
     expires_at: datetime
     correlation_id: UUID | None = None
 
+    # A checkpoint written before a field was added restores with the
+    # field's default instead of leaving the slot unset (ADR-005).
+    __setstate__ = restore_with_defaults
+
 
 @dataclass(frozen=True, slots=True)
 class ToolCallCompletion:
@@ -202,6 +207,10 @@ class ToolCallCompletion:
     # originating request (both should be equal in
     # a well-behaved flow).
     correlation_id: UUID | None = None
+
+    # A checkpoint written before a field was added restores with the
+    # field's default instead of leaving the slot unset (ADR-005).
+    __setstate__ = restore_with_defaults
 
 
 __all__ = [

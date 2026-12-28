@@ -24,7 +24,7 @@ dataclass and the framework derives the installable runtime from it.
   - ``RoleSpec``       -- persona and capability policy.
   - ``AgentDefinition`` -- the agent: persona, role event type, FSM,
     sagas, domain types, and optional extensibility hooks.
-  - ``AgentBundle``    -- the derived runtime (systems + projections).
+  - ``AgentRuntime``   -- the derived runtime (systems + projections).
   - ``RoleProjection`` -- materialises ``RoleComponent`` from the
     role event stream.
 
@@ -43,18 +43,18 @@ dataclass and the framework derives the installable runtime from it.
 See ADR-088 and ``docs/declarative_agent_modelling.md``.
 """
 
-from kntgraph.agents._bundle import AgentBundle
 from kntgraph.agents._definition import AgentDefinition, AgentInterface, RoleSpec
 from kntgraph.agents._loader import load_agent_dict, load_agent_json, load_agent_yaml
 from kntgraph.agents._projection import RoleProjection
 from kntgraph.agents._registry import AgentCapabilityRegistry, AgentLoaderError
+from kntgraph.agents._runtime import AgentRuntime
 
 __all__ = [
-    "AgentBundle",
     "AgentCapabilityRegistry",
     "AgentDefinition",
     "AgentInterface",
     "AgentLoaderError",
+    "AgentRuntime",
     "RoleProjection",
     "RoleSpec",
     "load_agent_dict",

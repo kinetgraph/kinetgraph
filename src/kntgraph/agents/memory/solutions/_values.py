@@ -6,8 +6,8 @@
 Value objects for the Solution tier.
 
 Contains the frozen dataclasses that flow through the
-SolutionExtractor → SolutionPromotionBus → SolutionPromoter
-pipeline:
+SolutionExtractor → ``solution.candidate_extracted`` →
+SolutionPromoterSystem pipeline:
 
 * :class:`Problem` — the ``(:Problem)`` node (fingerprint +
   tags + text used for embedding).
@@ -18,8 +18,6 @@ pipeline:
 * :class:`SolutionCandidate` — the triple
   ``(Problem, Action, Outcome)`` plus the source agent
   and a starting confidence.
-* :class:`PromoteStats` — outcome of a
-  ``SolutionPromoter.pump_once`` call.
 
 The ``ToolDescriptor`` lives in
 :mod:`kntgraph.agents.tools.descriptors` and is imported
@@ -159,34 +157,3 @@ class SolutionCandidate:
             raise ValueError("SolutionCandidate.source_agent_id must be non-empty")
         if self.confidence < 0:
             raise ValueError(f"confidence must be >= 0, got {self.confidence}")
-
-
-@dataclass(frozen=True, slots=True)
-class PromoteStats:
-    """
-    Outcome of a `SolutionPromoter.pump_once` call.
-
-    `upserts` counts candidates that landed in FalkorDB.
-    `pii_blocked` counts candidates whose PII redaction
-    failed (the promoter is fail-closed; these are
-    emitted to the EventLog + DLQ by the caller). `failed`
-    counts candidates whose I/O (projector) failed.
-    `skipped` is reserved for Fase 4 (manual approval
-    queue, when a candidate is queued for review rather
-    than auto-promoted). Today it is always 0.
-    """
-
-    upserts: int = 0
-    pii_blocked: int = 0
-    skipped: int = 0
-    failed: int = 0
-    by_tool: dict[str, int] = field(default_factory=dict)
-
-    def as_dict(self) -> dict[str, int | dict[str, int]]:
-        return {
-            "upserts": self.upserts,
-            "pii_blocked": self.pii_blocked,
-            "skipped": self.skipped,
-            "failed": self.failed,
-            "by_tool": dict(self.by_tool),
-        }

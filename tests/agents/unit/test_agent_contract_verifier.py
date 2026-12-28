@@ -124,8 +124,8 @@ def test_verify_definition_delegates_fsm_graph_validation() -> None:
         AgentContractVerifier.verify_definition(definition, initial_state="draft")
 
 
-def test_verify_bundle_derivation_passes_with_extras() -> None:
-    """Bundle derivation check accounts for FSM, sagas, role, and extras."""
+def test_verify_runtime_derivation_passes_with_extras() -> None:
+    """Runtime derivation check accounts for FSM, sagas, role, and extras."""
 
     def _extra_system(world: World) -> list[Event]:
         return []
@@ -145,7 +145,7 @@ def test_verify_bundle_derivation_passes_with_extras() -> None:
         extra_projections=(_extra_projection,),
     )
 
-    AgentContractVerifier.verify_bundle_derivation(definition)
+    AgentContractVerifier.verify_runtime_derivation(definition)
 
 
 def test_verify_role_roundtrip_passes_for_valid_agent() -> None:

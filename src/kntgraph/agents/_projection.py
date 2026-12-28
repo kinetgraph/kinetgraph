@@ -126,8 +126,6 @@ class RoleProjection:
             components = dict(view.components)
             components[RoleComponent] = self._component_from(event)
             projected = replace(view, components=components)
-            if projected is view:
-                continue
             new_views[event.agent_id] = projected
             changed = True
 

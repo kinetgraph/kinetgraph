@@ -135,6 +135,7 @@ def test_step1_dispatch_uses_canonical_params_envelope() -> None:
     params = coerce_tool_params(requested)
     assert params == {
         "saga_id": "saga-001",
+        "step_name": "reserve",
         "order_id": "ord-42",
         "amount": 150,
     }
@@ -185,6 +186,7 @@ def test_step2_advance_enriches_from_step_results_and_started_payload() -> None:
     params = coerce_tool_params(requested)
     assert params == {
         "saga_id": "saga-001",
+        "step_name": "charge",
         "reservation_id": "res-777",
         "order_id": "ord-42",
     }
@@ -362,11 +364,13 @@ async def test_e2e_saga_delivers_params_to_forward_and_compensation_tools() -> N
 
     assert _CAPTURED_CALLS.get("reserve") == {
         "saga_id": "saga-e2e-1",
+        "step_name": "reserve",
         "order_id": "ord-99",
         "amount": 250,
     }
     assert _CAPTURED_CALLS.get("charge") == {
         "saga_id": "saga-e2e-1",
+        "step_name": "charge",
         "reservation_id": "res-e2e-99",
         "order_id": "ord-99",
     }
@@ -530,6 +534,7 @@ def test_saga_enriches_from_domain_component_and_skips_non_json_fields() -> None
     params = coerce_tool_params(req)
     assert params == {
         "saga_id": "saga-dom-1",
+        "step_name": "emit",
         "customer_tier": "vip",
         "order_id": "from-trigger",
     }

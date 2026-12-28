@@ -55,7 +55,8 @@ class Capability(Protocol[R]):
         *,
         idempotency_key: str,
         **kwargs: P.kwargs,
-    ) -> Result[R, ToolError]: ...
+    ) -> Result[R, ToolError]:
+        raise NotImplementedError  # pragma: no branch
 
 
 __all__ = ["Capability"]

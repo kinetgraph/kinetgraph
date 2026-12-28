@@ -15,38 +15,23 @@ from the EventLog by:
      :class:`SolutionCandidate` (Problem + Action +
      Outcome triple).
 
-  2. :class:`SolutionPromotionBus` (FIFO) carries the
-     candidates from the extractor to the promoter.
+  2. ``SolutionExtractorSystem`` emits one
+     ``solution.candidate_extracted`` event per candidate.
 
-  3. :class:`SolutionPromoter` (adapter, side-effecting)
-     takes each candidate, passes the tool data through
-     ``PiiRedactionTool`` (Fase 3), and ``MERGE``s the
-     Problem / Action / Outcome / Tool nodes and edges
+  3. :class:`SolutionPromoterSystem`
+     (``kntgraph.agents.memory.solution_promoter``) rebuilds the
+     candidate from that event, passes the tool data through the PII
+     redactor (fail-closed) and hands it to the projector, which
+     ``MERGE``s the Problem / Action / Outcome / Tool nodes and edges
      in FalkorDB.
-
-In Fase 2 the promoter is a **skeleton** — it logs the
-shape of what it would persist and counts by ``tool_name``.
-The real Cypher ``MERGE`` and the PII gate land in Fase 3.
-The skeleton exists so that:
-
-  - The pure extractor is exercised end-to-end without
-    FalkorDB.
-  - The Consolidator wiring (Fase 2.5) can be tested
-    against a no-op promoter.
-  - The interface (``upsert_solution(candidate) -> int``)
-    is stable from Fase 2 to Fase 3.
 
 Idempotency
 -----------
 
-``SolutionPromoter.upsert_solution`` is called with the
-same ``(request_event_id, params_fingerprint)`` pair on
-replay (the EventLog is idempotent on event_id; replaying
-the extractor produces the same ``SolutionCandidate``).
-Fase 3 implements the ``MERGE`` so that repeated calls
-collapse to the same graph state. The skeleton counts
-"would-have-upserted" and reports it back to the caller
-for assertion in tests.
+A candidate is identified by its ``(request_event_id,
+params_fingerprint)`` pair, so replaying the extractor produces the
+same ``SolutionCandidate`` and the projector's ``MERGE`` collapses to
+the same graph state.
 
 Confidence bump
 ---------------
@@ -101,7 +86,6 @@ that raised ``ValueError`` is gone).
 
 from __future__ import annotations
 
-from kntgraph.agents.memory.solutions._bus import SolutionPromotionBus
 from kntgraph.agents.memory.solutions._extractor import SolutionExtractor
 from kntgraph.agents.memory.solutions._fingerprints import (
     fingerprint_params,
@@ -109,12 +93,15 @@ from kntgraph.agents.memory.solutions._fingerprints import (
     params_from_requested,
     result_signature,
 )
-from kntgraph.agents.memory.solutions._promoter import SolutionPromoter
+from kntgraph.agents.memory.solutions._promoter_helpers import (
+    RedactionResultLike,
+    Redactor,
+    redact_candidate,
+)
 from kntgraph.agents.memory.solutions._values import (
     Action,
     Outcome,
     Problem,
-    PromoteStats,
     SolutionCandidate,
 )
 from kntgraph.tools.descriptors import ToolDescriptor
@@ -123,17 +110,17 @@ __all__ = [
     "Action",
     "Outcome",
     "Problem",
-    "PromoteStats",
+    "RedactionResultLike",
+    "Redactor",
     "SolutionCandidate",
     # Components
     "SolutionExtractor",
-    "SolutionPromoter",
-    "SolutionPromotionBus",
     # Value objects
     "ToolDescriptor",
     "fingerprint_params",
     # Pure helpers
     "fingerprint_problem",
     "params_from_requested",
+    "redact_candidate",
     "result_signature",
-]  # PromoteStats re-exported below
+]

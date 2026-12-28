@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from ._components import FSMAuditComponent
-from ._config import FSMConfig, FSMTransition
+from ._config import FSMConfig, FSMTransition, tool_name_from_entry_event
 from ._state import FSMProjection
 from ._system import FSMSystem
 
@@ -42,6 +42,7 @@ __all__ = [
     "FSMProjection",
     "FSMSystem",
     "FSMTransition",
+    "tool_name_from_entry_event",
 ]
 
 

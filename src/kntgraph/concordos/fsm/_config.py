@@ -23,7 +23,32 @@ from kntgraph.core.world.component import DomainComponent
 if TYPE_CHECKING:
     from kntgraph.concordos.base import Specification
 
-__all__ = ["FSMConfig", "FSMTransition"]
+__all__ = ["FSMConfig", "FSMTransition", "tool_name_from_entry_event"]
+
+#: The wire form of an ``on_entry`` target that requests a tool
+#: (ADR-036): ``tool.<name>.requested``.
+_TOOL_REQUEST_PREFIX = "tool."
+_TOOL_REQUEST_SUFFIX = ".requested"
+
+
+def tool_name_from_entry_event(entry_type: str) -> str | None:
+    """The tool an ``on_entry`` target requests, or ``None`` for a domain event.
+
+    An FSM ``on_entry`` target is either a domain event type or a
+    ``tool.<name>.requested`` request, which the FSM delegates to the
+    canonical ADR-036 builder (ADR-071 §3.4). This is the single
+    place that tells the two forms apart, so the FSM system and the
+    agent definition's tool derivation cannot disagree.
+
+    ``tool..requested`` and ``tool.requested`` name no tool and
+    yield ``None``, like any domain event.
+    """
+    if not entry_type.startswith(_TOOL_REQUEST_PREFIX):
+        return None
+    if not entry_type.endswith(_TOOL_REQUEST_SUFFIX):
+        return None
+    name = entry_type[len(_TOOL_REQUEST_PREFIX) : -len(_TOOL_REQUEST_SUFFIX)]
+    return name or None
 
 
 @dataclass(frozen=True, slots=True)

@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import warnings
 from collections.abc import Mapping
 from typing import Any, cast
 
@@ -352,18 +351,6 @@ async def escalate_on_retry_budget_exceeded(
     )
     await event_log.append(failed_evt)
     return True
-
-
-async def reconnect_redis_after_runtime_error(redis: RedisLike) -> None:
-    """Deprecated. Removal target: v0.19.0 (ADR-082 §3.3)."""
-    warnings.warn(
-        "`reconnect_redis_after_runtime_error` is deprecated; "
-        "use `reconnect_redis_after_transport_error` instead. "
-        "Removal target: v0.19.0.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    await reconnect_redis_after_transport_error(redis)
 
 
 def next_saturation_backoff(

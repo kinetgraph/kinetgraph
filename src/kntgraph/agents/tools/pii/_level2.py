@@ -62,13 +62,6 @@ def set_at_path(root: PiiPayload, path: Path, value: PiiPayload) -> None:
     (caller passes paths it collected; mismatch is a
     bug).
     """
-    if not path:
-        # Caller passed the root itself; we cannot
-        # replace `root` in place. The redaction
-        # contract expects the root to be a dict or
-        # list — never a bare string — so this branch
-        # is unreachable in practice.
-        return
     node = root
     for key in path[:-1]:
         node = node[key]  # type: ignore[index]

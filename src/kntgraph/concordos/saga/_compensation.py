@@ -28,8 +28,9 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from .._context import build_step_context
+from .._gate2 import emit_tool_or_gate2_denied
 from ..base import ViewTrigger
-from ._gate2 import emit_tool_or_gate2_denied
+from ._join import completion_for_step
 
 if TYPE_CHECKING:
     from kntgraph.concordos.saga._components import SagaProgressComponent
@@ -39,7 +40,12 @@ if TYPE_CHECKING:
     from kntgraph.core.world.world import World
 
 
-__all__ = ["begin_compensation", "is_compensation_failure", "step_result_payload"]
+__all__ = [
+    "begin_compensation",
+    "compensated_step",
+    "is_compensation_failure",
+    "step_result_payload",
+]
 
 
 # Reuse the canonical ``_SagaSystemLike`` Protocol from
@@ -140,7 +146,6 @@ def begin_compensation(
         )
         out.append(
             emit_tool_or_gate2_denied(
-                saga,
                 view,
                 step_cfg.compensate_tool,
                 {
@@ -149,6 +154,7 @@ def begin_compensation(
                     **step_result_payload(progress, step_name),
                 },
                 trigger,
+                source="saga_gate2",
             )
         )
     return out
@@ -159,18 +165,54 @@ def is_compensation_failure(
     trigger: ViewTrigger,
     progress: SagaProgressComponent,
 ) -> bool:
-    """True when the trigger is a ``tool.<name>.failed`` event
-    for a compensation tool of a step on the compensate_stack
-    (i.e. a compensation attempt that itself failed)."""
-    if not trigger.event_type.endswith(".failed"):
+    """True when the trigger is a ``tool.<name>.failed`` or
+    ``tool.<name>.timed_out`` event for a compensation tool of a step
+    on the compensate_stack (i.e. a compensation attempt that itself
+    failed; ADR-045 treats a timeout as a failure)."""
+    if not trigger.event_type.endswith((".failed", ".timed_out")):
         return False
     for step_name in progress.compensate_stack:
         step_cfg = saga._step_map.get(step_name)
         if step_cfg is None or step_cfg.compensate_tool is None:
             continue
-        if trigger.event_type == f"tool.{step_cfg.compensate_tool}.failed":
+        if trigger.event_type in (
+            f"tool.{step_cfg.compensate_tool}.failed",
+            f"tool.{step_cfg.compensate_tool}.timed_out",
+        ):
             return True
     return False
+
+
+def compensated_step(
+    saga: _SagaSystemLike,
+    view: AgentView,
+    progress: SagaProgressComponent,
+    trigger: ViewTrigger,
+) -> str | None:
+    """The step whose compensation tool ``trigger`` reports as completed.
+
+    The join reads the completion of the step's own request
+    (``compensating_step``), so two steps sharing a compensation tool
+    cannot be confused. ``None`` when no pending compensation has
+    completed.
+    """
+    for step_name in reversed(progress.compensate_stack):
+        step_cfg = saga._step_map.get(step_name)
+        if step_cfg is None or step_cfg.compensate_tool is None:
+            continue
+        if trigger.event_type != f"tool.{step_cfg.compensate_tool}.completed":
+            continue
+        if (
+            completion_for_step(
+                view,
+                tool_name=step_cfg.compensate_tool,
+                step_param="compensating_step",
+                step_name=step_name,
+            )
+            is not None
+        ):
+            return step_name
+    return None
 
 
 def step_result_payload(

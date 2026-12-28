@@ -46,10 +46,8 @@ pattern inlined 3x before the helper was extracted
 
 from __future__ import annotations
 
-import asyncio
-import json
 import warnings
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 import structlog
@@ -63,7 +61,6 @@ from ...core._typing import (
     RouterApp,
 )
 from ...core.event import Event
-from ...core.event.codec import event_to_dict
 from ...core.long_poll import DEFAULT_POLL_INTERVAL_S, await_terminal_event
 from ...security import Principal
 from ...stream.event_log import EventLog
@@ -78,24 +75,13 @@ from ..schemas import (
 from ..schemas import (
     ToolDescriptor as ToolDescriptorSchema,
 )
+from ._sse import sse_event_stream
 from .helpers import (
     _deterministic_event_id,
     _sanitize_idempotency_key,
 )
 
 logger = structlog.get_logger()
-
-
-# Test-only hook: when set, the SSE generator
-# closes after the first batch of events has been
-# yielded. Production never sets this; the
-# generator keeps polling indefinitely until the
-# client disconnects (``CancelledError`` propagates
-# and FastAPI cleans up the response). The hook
-# exists so unit tests can drive the generator
-# end-to-end without blocking on the long-lived
-# poll loop.
-_sse_test_close_after_first_batch: bool = False
 
 
 # The shape of the closure produced by
@@ -325,8 +311,14 @@ def register_post_intent(
             data={
                 "request_id": event_id,
                 "tool": target,
-                "args": body.args,
+                # ``params`` is the canonical ADR-036 key; ``args`` is the
+                # legacy v0.14 shape ``coerce_tool_params`` still tolerates.
+                "params": body.args,
                 "source": "http.intent_router",
+                # The event type loses the ``tool.invoke`` /
+                # ``role.invoke`` distinction (both become
+                # ``tool.<target>.requested``), so the payload keeps it.
+                "type": body.type,
             },
             correlation=correlation,
             # Pin the Event's ``event_id`` to the
@@ -337,6 +329,10 @@ def register_post_intent(
             # trail would break on the first emit
             # without this pin).
             event_id=UUID(event_id),
+            # Gate 1 evaluates the tool's ACL against this principal
+            # (``evaluate_acl``); without it every ACL-protected tool
+            # denies an externally routed request.
+            producer_principal_id=principal.agent_id,
         )
         append_result = await log.append(event)  # type: ignore[union-attr]
         if append_result.is_err():
@@ -472,93 +468,17 @@ def register_sse_events(
         """
         check_agent_binding(principal, agent_id)
 
-        # SSE filters are validated once at the entry
-        # point; the inner generator is a pure
-        # poll-and-yield loop and trusts the inputs.
-        causation_filter: str | None = causation_id
-        class_filter: str | None = event_class
-
-        async def _stream() -> AsyncIterator[bytes]:
-            cursor = from_
-            # Tracks the last time we emitted a
-            # heartbeat so idle connections stay alive.
-            last_heartbeat = asyncio.get_event_loop().time()
-            heartbeat_interval_s = 15.0
-            block_ms = 15_000
-            while True:
-                events: list[Event] = []
-                try:
-                    if hasattr(log, "subscribe"):
-                        cursors = (
-                            {agent_id: cursor} if cursor and cursor != "0" else None
-                        )
-                        _new_cursors, events = await log.subscribe(
-                            [agent_id],
-                            cursors=cursors,
-                            block_ms=block_ms,
-                        )
-                    else:
-                        start = "-" if cursor == "0" else f"({cursor}"
-                        events = await log.read(  # type: ignore[union-attr]
-                            agent_id,
-                            start=start,
-                            end="+",
-                        )
-                except asyncio.CancelledError:
-                    raise
-                except (
-                    ConnectionError,
-                    OSError,
-                    TimeoutError,
-                    ValueError,
-                    TypeError,
-                    KeyError,
-                    AttributeError,
-                ) as e:
-                    logger.warning(
-                        "intent_router.sse_read_failed",
-                        agent_id=agent_id,
-                        error=str(e),
-                    )
-                    await asyncio.sleep(DEFAULT_POLL_INTERVAL_S)
-                    continue
-                if not events:
-                    # Test hook: when the
-                    # ``_sse_test_close_after_first_batch``
-                    # global is set, the generator
-                    # closes after the first batch
-                    # of events has been yielded.
-                    if _sse_test_close_after_first_batch:
-                        return
-                    now = asyncio.get_event_loop().time()
-                    if now - last_heartbeat >= heartbeat_interval_s:
-                        yield b":heartbeat\n\n"
-                        last_heartbeat = now
-                    continue
-                for ev in events:
-                    if (
-                        causation_filter is not None
-                        and str(ev.causation_id or "") != causation_filter
-                    ):
-                        continue
-                    if class_filter is not None and ev.event_class != class_filter:
-                        continue
-                    payload = event_to_dict(ev)
-                    frame = (
-                        f"event: {ev.event_type}\n"
-                        f"id: {ev.event_id}\n"
-                        f"data: {json.dumps(payload, default=str)}\n\n"
-                    ).encode()
-                    yield frame
-                    cursor = str(ev.event_id)
-                    last_heartbeat = asyncio.get_event_loop().time()
-                # Test hook: close after the first
-                # batch of events has been yielded.
-                if _sse_test_close_after_first_batch:
-                    return
-
+        # The filters are validated once at the entry point;
+        # the generator is a pure poll-and-yield loop and
+        # trusts its inputs.
         return StreamingResponse(
-            _stream(),
+            sse_event_stream(
+                log,  # type: ignore[arg-type]
+                agent_id,
+                cursor=from_,
+                causation_filter=causation_id,
+                class_filter=event_class,
+            ),
             media_type="text/event-stream",
             headers={
                 "Cache-Control": "no-cache",

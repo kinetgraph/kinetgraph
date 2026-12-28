@@ -320,6 +320,30 @@ code.
 
 ---
 
+### 3.6 Stub bodies — `raise NotImplementedError` (ADR-094)
+
+A method that declares a contract without implementing it — a
+`Protocol` method, an `@abstractmethod` — raises:
+
+```python
+class Sink(Protocol):
+    def write(self, data: str) -> int:
+        raise NotImplementedError
+```
+
+An `...`, `pass` or docstring-only body is **not** a stub spelling: it
+is callable and returns `None`, so a mis-wired call is silent. A
+docstring-only body is worse — pyright reads it as an *implemented*
+body and demands a return on every path.
+
+The rule is enforced in the **conditional** regime: the known sites are
+inventoried as `stub-body` in `.debt-baseline.json`, and the
+architecture step fails only on a site the baseline does not record.
+`@overload` declarations, plain-class no-op methods and classes used
+structurally without inheriting `Protocol` are out of scope.
+
+---
+
 ## 4. The `memory/` confusion
 
 The `memory` name appears in **two** places with
@@ -527,6 +551,7 @@ record**. When in doubt, read the ADR.
 | [ADR-078](../../../ADRs/ADR-078-Decommision-ProcessPoolExecutor.md) | Decommission the internal `ProcessPoolExecutor`; per-tool execution strategy is mandatory from v0.18 | §9 |
 | [ADR-079](../../../ADRs/ADR-079-Frozen-Dataclass-In-Place-Of-TypedDict.md) | Frozen dataclass in place of `TypedDict`; drop `MappingProxyType`; `ToolResult` primitive; refined dict-construction rules | §3.2, §3.3, §5.4, §5.5, §5.6 |
 | [ADR-080](../../../ADRs/ADR-080-Drop-Type-Any-In-ECS-Bag.md) | Drop `type[Any]` in the ECS bag key; `value: Any` stays as the documented exception | §3.5, §5.3 |
+| [ADR-094](../../../ADRs/ADR-094-Protocol-Stubs-Raise-NotImplementedError.md) | A `Protocol` / `@abstractmethod` stub raises `NotImplementedError`; `...`, `pass` and docstring-only bodies are inventoried as `stub-body` (conditional regime) | §3.6 |
 
 ---
 

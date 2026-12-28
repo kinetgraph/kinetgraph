@@ -42,7 +42,7 @@ this example demonstrates.
 
   1. **One declaration per agent** — the persona, the tool
      allow-list, the FSM and the Saga declared together.
-  2. **The derived runtime** — ``AgentBundle`` carries the
+  2. **The derived runtime** — ``AgentRuntime`` carries the
      live systems and projections; the declaration keeps no
      copy of them.
   3. **Type-indexed domain access** — a Specification reads
@@ -301,7 +301,7 @@ def main() -> None:
     print("Declarative agent modelling — one definition, two execution cycles")
     print("=" * 72)
 
-    bundle = ORDER_AGENT.bundle()
+    runtime = ORDER_AGENT.runtime()
 
     # ------------------------------------------------------------------
     # 1. The declaration derives the runtime.
@@ -311,16 +311,16 @@ def main() -> None:
     print(f"  persona:     {ORDER_AGENT.persona.persona}")
     print(f"  tools:       {ORDER_AGENT.persona.allowed_tools}")
     print(f"  domain:      {[t.__name__ for t in ORDER_AGENT.domain_types]}")
-    print(f"  systems:     {[type(s).__name__ for s in bundle.systems]}")
-    print(f"  projections: {[type(p).__name__ for p in bundle.projections]}")
+    print(f"  systems:     {[type(s).__name__ for s in runtime.systems]}")
+    print(f"  projections: {[type(p).__name__ for p in runtime.projections]}")
     # The FSM contributes one system; the saga contributes the
     # orchestrator and its timeout watchdog.
-    assert [type(s).__name__ for s in bundle.systems] == [
+    assert [type(s).__name__ for s in runtime.systems] == [
         "FSMSystem",
         "SagaSystem",
         "SagaTimeoutSystem",
     ]
-    assert [type(p).__name__ for p in bundle.projections] == [
+    assert [type(p).__name__ for p in runtime.projections] == [
         "FSMProjection",
         "SagaProjection",
         "RoleProjection",
@@ -330,7 +330,7 @@ def main() -> None:
     # 2. The reactive cycle: the FSM guards the transition.
     # ------------------------------------------------------------------
     _banner("2. Reactive cycle — the guard reads the domain component")
-    fsm_system = next(s for s in bundle.systems if type(s).__name__ == "FSMSystem")
+    fsm_system = next(s for s in runtime.systems if type(s).__name__ == "FSMSystem")
     view = _view("order-1", status="validating", amount=250.0, trigger="order.approved")
     world = WorldBuilder().with_agent(view).build()
     out = run_system(fsm_system, world, correlation=CorrelationContext.new())
@@ -369,7 +369,7 @@ def main() -> None:
     # 5. The deliberative cycle: the saga skips a step for a free order.
     # ------------------------------------------------------------------
     _banner("5. Deliberative cycle — the saga skips the charge step")
-    saga_system = next(s for s in bundle.systems if type(s).__name__ == "SagaSystem")
+    saga_system = next(s for s in runtime.systems if type(s).__name__ == "SagaSystem")
     view = _view(
         "order-4",
         status="approved",

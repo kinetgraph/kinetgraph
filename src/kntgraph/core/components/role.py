@@ -62,7 +62,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from kntgraph.core.world.component import DomainComponent
+from kntgraph.core.world.component import DomainComponent, restore_with_defaults
 
 
 @dataclass(frozen=True, slots=True)
@@ -92,6 +92,10 @@ class RoleComponent(DomainComponent):
     persona: str
     instructions: str
     allowed_tools: list[str] = field(default_factory=list)
+
+    # A checkpoint written before a field was added restores with the
+    # field's default instead of leaving the slot unset (ADR-005).
+    __setstate__ = restore_with_defaults
 
 
 def has_tool_access(role: RoleComponent | None, tool_name: str) -> bool:

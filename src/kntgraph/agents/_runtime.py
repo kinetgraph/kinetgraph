@@ -1,14 +1,14 @@
 # SPDX-FileCopyrightText: 2026 kinetgraph
 # SPDX-License-Identifier: Apache-2.0
-"""agents._bundle -- the installable runtime derived from a definition (ADR-088).
+"""agents._runtime -- the installable runtime derived from a definition (ADR-088).
 
 The only place where a definition's parts become live objects. The
-bundle repeats no field of the definition, so the two cannot disagree.
+runtime repeats no field of the definition, so the two cannot disagree.
 
 Satisfies the ``Concordo`` Protocol (ADR-069 §3.2), so the catalog
 path works::
 
-    catalog = ConcordoCatalog(*(d.bundle() for d in definitions))
+    catalog = ConcordoCatalog(*(d.runtime() for d in definitions))
     catalog.install_all(dispatcher)
 
 The dependency direction is one-way: ``AgentDefinition`` is referred
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True, slots=True)
-class AgentBundle:
+class AgentRuntime:
     """The installable artifact derived from an ``AgentDefinition``.
 
     Ephemeral: built at install time and discarded. Exists so the
@@ -51,23 +51,23 @@ class AgentBundle:
     projections: tuple[WorldProjection, ...]
 
 
-def derive_bundle(
+def derive_runtime(
     definition: AgentDefinition,
     *,
     agent_id: str | None = None,
     match_persona: bool = False,
-) -> AgentBundle:
+) -> AgentRuntime:
     """Derive the installable runtime from a declaration.
 
     Args:
-        definition: The agent to derive.
+        definition: The agent to derive the runtime from.
         agent_id: Optional agent identifier scoping the derived
             ``RoleProjection`` to a single agent instance.
         match_persona: When ``True``, scope the derived
             ``RoleProjection`` to events matching ``persona.persona``.
 
     Returns:
-        The bundle of systems and projections to register.
+        The runtime's systems and projections, ready to register.
     """
     systems: list[WorldSystem] = []
     projections: list[WorldProjection] = []
@@ -95,11 +95,11 @@ def derive_bundle(
     )
     systems.extend(definition.extra_systems)
     projections.extend(definition.extra_projections)
-    return AgentBundle(
+    return AgentRuntime(
         name=f"agent:{definition.name}",
         systems=tuple(systems),
         projections=tuple(projections),
     )
 
 
-__all__ = ["AgentBundle", "derive_bundle"]
+__all__ = ["AgentRuntime", "derive_runtime"]

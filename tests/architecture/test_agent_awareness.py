@@ -54,6 +54,7 @@ FORBIDDEN_NAMES = frozenset(
         "AgentDefinition",
         "AgentBundle",
         "AgentInterface",
+        "AgentRuntime",
         "RoleSpec",
         "RoleProjection",
     }

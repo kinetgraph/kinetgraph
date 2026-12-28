@@ -155,6 +155,29 @@ def test_debt_inventory_catches_new_bare_object_in_framework(
         test_debt_inventory.test_debt_inventory_does_not_regress()
 
 
+def test_debt_inventory_catches_a_new_ellipsis_stub(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """test_debt_inventory fails when a Protocol method keeps an ``...`` body."""
+    core_file = tmp_path / "core" / "stub.py"
+    core_file.parent.mkdir(parents=True)
+    core_file.write_text(
+        "from typing import Protocol\n\n\n"
+        "class Sink(Protocol):\n"
+        "    def write(self, data: str) -> int: ...\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(_debt, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(_debt, "SRC_ROOT", tmp_path)
+    monkeypatch.setattr(_debt, "DOCS_ROOT", tmp_path / "docs")
+    monkeypatch.setattr(_debt, "ADRS_ROOT", tmp_path / "ADRs")
+    monkeypatch.setattr(test_debt_inventory, "load_baseline", lambda: Counter())
+    with pytest.raises(AssertionError, match="stub-body"):
+        test_debt_inventory.test_debt_inventory_does_not_regress()
+
+
 def test_design_gate_catches_framework_importing_vertical(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

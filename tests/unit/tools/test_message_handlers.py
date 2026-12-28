@@ -2,13 +2,13 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 """
-Tests for ``tools._message_handlers.reconnect_redis_after_*_error``.
+Tests for ``tools._message_handlers.reconnect_redis_after_transport_error``.
 
 The helper exists to break a tight reconnect loop on the
 consume path: disconnect the pool's sockets so the next
 ``xreadgroup`` reconnects to a fresh connection. ADR-082 §3.1
-ratifies it; ADR-082 §3.3 deprecates the old ``runtime_error``
-name in favour of ``transport_error``.
+ratifies it; ADR-082 §3.3 renamed it from ``runtime_error`` and
+the old name was removed at its v0.19.0 target.
 
 ADR-084 §3.3 narrowed the implementation: the client's
 ``aclose()`` releases the connection object back to the pool
@@ -19,8 +19,7 @@ sibling consumers.
 
 The tests pin:
 
-  - the deprecation warning fires and the old name still
-    works (one minor of overlap before the v0.19 ``git rm``);
+  - the deprecated ``runtime_error`` name is gone;
   - the canonical helper accepts a ``RedisLike`` and
     returns silently when the object lacks ``connection_pool``;
   - the canonical helper calls ``pool.disconnect`` and does
@@ -31,30 +30,15 @@ from __future__ import annotations
 
 import pytest
 
-from kntgraph.tools._message_handlers import (
-    reconnect_redis_after_runtime_error,
-    reconnect_redis_after_transport_error,
-)
+from kntgraph.tools import _message_handlers
+from kntgraph.tools._message_handlers import reconnect_redis_after_transport_error
 
 pytestmark = pytest.mark.asyncio
 
 
-async def test_reconnect_redis_after_runtime_error_warns() -> None:
-    """The old name forwards to the new helper and emits
-    ``DeprecationWarning`` with the v0.19 removal target in
-    the message (ADR-082 §3.3).
-    """
-
-    class _FakeRedis:
-        async def aclose(self) -> None:
-            pass
-
-        @property
-        def connection_pool(self) -> None:
-            return None
-
-    with pytest.warns(DeprecationWarning, match="v0.19"):
-        await reconnect_redis_after_runtime_error(_FakeRedis())  # type: ignore[arg-type]
+async def test_the_deprecated_runtime_error_name_is_gone() -> None:
+    """``reconnect_redis_after_runtime_error`` was removed at its v0.19.0 target."""
+    assert not hasattr(_message_handlers, "reconnect_redis_after_runtime_error")
 
 
 async def test_reconnect_redis_after_transport_error_signature() -> None:

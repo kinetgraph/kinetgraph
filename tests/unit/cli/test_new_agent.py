@@ -236,7 +236,7 @@ def test_generated_declaration_imports_and_derives_the_runtime(tmp_path: Path):
             assert definition.name == "checkout"
             assert definition.persona.allowed_tools == ("process_payment",)
 
-            bundle = definition.bundle()
+            bundle = definition.runtime()
             assert bundle.name == "agent:checkout"
             assert [type(s).__name__ for s in bundle.systems] == ["FSMSystem"]
             assert [type(p).__name__ for p in bundle.projections] == [

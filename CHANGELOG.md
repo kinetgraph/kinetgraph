@@ -15,6 +15,173 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **A saga declares the event that starts it (`SagaConfig.trigger_event`).**
+  The field the bundle format already carried (ADR-073 §4.5) reaches
+  the Python config, and the bundle loader no longer drops it. A
+  declared trigger adds `SagaTriggerSystem` to
+  `WorkflowSagaConcordo`: it turns the trigger into
+  `saga.<name>.started` with an id derived from the trigger event, so a
+  re-fold cannot start a second instance (ADR-069 §7.1), and it pins
+  `definition_version` at the start (ADR-092 §2.2). A trigger arriving
+  while an instance is in flight starts nothing.
+- **Compensation completion events.**
+  `saga.<name>.<step>.compensated` — the marker the fold projection
+  already read — is now emitted when a compensation tool completes, and
+  `saga.<name>.compensated` when the stack empties. The projection folds
+  the latter into the `compensated` direction.
+- **`tool_name_from_entry_event`** in `kntgraph.concordos.fsm`: the
+  single place that tells an `on_entry` domain event from a
+  `tool.<name>.requested` target, shared by the FSM system and the agent
+  definition's tool derivation.
+- **`completion_for_step`** in `kntgraph.concordos.saga`: the one join
+  between a step and its tool completion. A forward request names its
+  step under `step_name`, a compensation under `compensating_step`, so
+  two steps sharing a tool cannot read each other's completion.
+- **A `Protocol` method or an `@abstractmethod` raises
+  `NotImplementedError`** (ADR-094). A stub body of `...`, `pass` or a
+  docstring only is callable and returns `None`, so a mis-wired call is
+  silent; a docstring-only body also reads as an *implemented* body to
+  pyright, which then demands a return on every path. The rule is
+  enforced in the conditional regime: the known sites are inventoried as
+  `stub-body` in `.debt-baseline.json`, and the architecture step fails
+  only on a site the baseline does not record.
+- **`pii_blocked` in the promoter's `PromoteStats`**, and
+  `SolutionExtractor.candidate_from_extracted`, which rebuilds the
+  `(Problem, Action, Outcome)` triple from the flat
+  `solution.candidate_extracted` event.
+
+- **Every request ends resolved.** A deterministic liveness suite
+  (`tests/unit/tools/test_request_resolution.py`) pins that a request
+  which reaches a tool stream ends with exactly one
+  `tool.<name>.completed` or `tool.<name>.failed` carrying its
+  `causation_id` -- through a tool result, a raised exception (the
+  retry-budget escalation), an ACL denial, a request without a
+  principal, and a tool that never returns (the TTL backstop's
+  `ttl_expired`). The tools are gated, the dispatcher is driven tick by
+  tick and the sweeper's clock is injected, so no assertion depends on
+  elapsed time.
+
+### Changed
+- **`AgentBundle` is now `AgentRuntime`.** The derived runtime of an
+  `AgentDefinition` no longer carries the word "bundle", which belongs
+  to the Concordo file format (ADR-073). `AgentDefinition.bundle()` is
+  `runtime()`, `derive_bundle` is `derive_runtime`,
+  `AgentContractVerifier.verify_bundle_derivation` is
+  `verify_runtime_derivation`, and the module `agents/_bundle.py` is
+  `agents/_runtime.py`. The rename is a hard one: the old names are
+  gone (kntgraph-deprecation-policy §2.1).
+- **The SSE generator is a module-level `sse_event_stream`.** The
+  poll-and-yield loop moved out of the endpoint closure, with its
+  cursor, filters, heartbeat interval and block window as parameters.
+  The test-only `_sse_test_close_after_first_batch` hook is gone. It
+  now lives in its own module, `intent_router/_sse.py`, together with
+  the batch read, the event filters and the frame encoder.
+- **An FSM `on_entry` tool request passes through Gate 2.** The FSM
+  entry path now shares `concordos._gate2.emit_tool_or_gate2_denied`
+  with the saga: a tool outside `RoleComponent.allowed_tools` yields
+  `tool.<name>.failed` with `error="permission_denied"` instead of a
+  request.
+- **`referenced_tools()` covers FSM `on_entry` tool targets**, so
+  `missing_allowed_tools()` — and `AgentContractVerifier.verify_definition`
+  — see every tool the agent's components can request.
+- **The HTTP gateway emits the canonical request payload.** An accepted
+  intent now carries `params` (ADR-036) instead of the legacy `args`,
+  the authenticated `producer_principal_id` (without which Gate 1
+  denies every ACL-protected tool), and the `type` discriminator that
+  the event type alone loses.
+- **A saga's forward tool request carries `step_name`** in its params,
+  next to the `saga_id` it already carried. Tools receive it like any
+  other param; the join reads it.
+- **`SolutionPromoterSystem` is the only promoter** (ADR-095). It
+  rebuilds the candidate from the event, redacts it (fail-closed) and
+  writes it through `async upsert(candidate)` — the shape the real
+  `SolutionProjector` implements. The system is now `async`, its
+  `graph_pool` parameter is `projector`, and the redactor is required:
+  the promoter never writes unredacted data.
+
+### Removed
+- **`AgentBundle`, `AgentDefinition.bundle()` and
+  `AgentContractVerifier.verify_bundle_derivation`** — replaced by
+  `AgentRuntime`, `runtime()` and `verify_runtime_derivation`.
+- **`reconnect_redis_after_runtime_error`** — deprecated in ADR-082 §3.3
+  with removal target v0.19.0; `reconnect_redis_after_transport_error`
+  is the only name.
+- **`SolutionPromoter`, `SolutionPromotionBus` and the adapter's
+  `PromoteStats`** — the bus-driven adapter is replaced by
+  `SolutionPromoterSystem`. No re-export and no deprecation cycle: the
+  classes were never constructed outside tests, and ADR-095 records the
+  exception to the deprecation policy.
+
+### Fixed
+- **An idle SSE stream no longer spins the event loop.** The
+  poll-and-yield loop slept only after a read failure; an empty batch
+  went straight back to the read, so a log whose read returns
+  immediately (the `read` fallback, an in-memory log) never suspended
+  and the connection could not be cancelled. It now sleeps between
+  empty batches.
+- **Two steps sharing a tool no longer read each other's completion.**
+  The forward path joined on the tool name alone and returned the first
+  request's completion, so step `b` recorded step `a`'s result. Both
+  paths now read the completion of the step's own request.
+- **A compensation tool's completion is no longer read as a forward
+  step's.** While a saga is compensating, a `tool.*` event is the
+  rollback's own outcome: a completion records the compensation, a
+  failure or timeout routes to `compensation_failed` and the DLQ. A
+  tool event arriving after the saga reached a terminal direction
+  advances nothing.
+- **A new saga instance starts from a clean history.**
+  `saga.<name>.started` resets the step states, results and compensate
+  stack, so a finished instance's steps no longer leak into the next.
+- **The promoter wrote raw PII, and the documented path was broken.**
+  `SolutionPromoterSystem` had no redaction gate, and the example handed
+  it a `SolutionProjector` through a payload shape the projector does not
+  implement (`upsert_solution(dict)`), so the first candidate raised
+  `AttributeError` outside the fail-soft tuple. Both are gone with the
+  unified promoter.
+- **`pii_blocked` was unreachable and the `Redactor` alias lied.** The
+  gate's `redact_candidate` never returned `None`, and the alias typed
+  the redactor as a sync callable while every call site awaited it. The
+  promoter now owns the fail-closed policy, and the alias describes an
+  awaitable and is importable at runtime.
+- **The non-blocking concurrency test was flaky.** It asserted wall-clock
+  budgets against tools that slept 3.0s and 0.05s, so under load it
+  reported a blocked agent that never existed. The tools are gated and
+  the dispatcher is driven tick by tick: the invariant is interleaving,
+  not elapsed time.
+- **The complexity gate was red on the SSE extraction.**
+  `sse_event_stream` reached CC 16 and dragged `routes.py` below its
+  maintainability baseline; the module split puts every block under the
+  ceiling.
+
+- **The FSM scenario tests measured speed instead of resolution.** The
+  fast-fail and interleaved scenarios in `test_fsm_concurrency_scenarios.py`
+  and `test_fsm_specification_scenarios.py` asserted wall-clock budgets
+  (`< 0.5s`, `>= 2.8s`, a 2s delta) against tools that slept up to 10s, so
+  under load they failed without any request being left unresolved -- and
+  they would not have caught a tool that never returned. The tools are now
+  gated, the dispatcher is driven tick by tick, and the assertions are
+  about interleaving and terminal resolution.
+
+- **The long-poll and starvation tests measured latency instead of the
+  property they exist for.** `test_returns_none_on_timeout` asserted an
+  elapsed-time window and the WorkerManager probe asserted a 200ms budget
+  for the fast tool; both fail under load without the code misbehaving.
+  The long-poll test now drives the loop's clock and counts the reads
+  (`timeout_s / poll_interval_s`); the probe gates both tools and asserts
+  they are in flight concurrently, keeping its eight iterations to catch an
+  intermittent serialisation. `await_terminal_event` reads the framework's
+  canonical `core.clock.monotonic`, which is what makes the loop's clock
+  patchable per module.
+
+- **The retry-budget test measured the clock instead of the budget.**
+  `test_retry_respects_max_total_seconds` asserted `elapsed < 3.0` against
+  a storage that really slept, which fails under load without the budget
+  being violated. The loop's clock and backoff sleep are now driven by the
+  test, which pins the contract directly: one retry inside the budget, a
+  backoff capped to the remaining time, and no backoff at all once the
+  budget is spent -- a new test covers that last branch.
+
 ## [0.20.4] — 2026-12-24
 
 ### Added
