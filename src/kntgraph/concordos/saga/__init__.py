@@ -35,6 +35,7 @@ from ._trigger import SagaTriggerSystem
 from ._versioning import concordo_name_for, has_active_trigger
 
 if TYPE_CHECKING:
+    from kntgraph.core.clock import Clock
     from kntgraph.core.system import WorldSystem
     from kntgraph.runner.reactive_extensions import WorldProjection
 
@@ -79,6 +80,7 @@ class WorkflowSagaConcordo:
     """
 
     config: SagaConfig
+    now: Clock | None = None
     name: str = field(init=False)
     systems: tuple[WorldSystem, ...] = field(init=False)
     projections: tuple[WorldProjection, ...] = field(init=False)
@@ -95,8 +97,8 @@ class WorkflowSagaConcordo:
         # ``trigger_event`` adds the ``SagaTriggerSystem`` that
         # turns the trigger into ``saga.<name>.started``.
         systems: list[WorldSystem] = [
-            SagaSystem(self.config),
-            SagaTimeoutSystem({self.config.name: self.config}),
+            SagaSystem(self.config, now=self.now),
+            SagaTimeoutSystem({self.config.name: self.config}, now=self.now),
         ]
         if has_active_trigger(self.config):
             systems.append(SagaTriggerSystem(self.config))

@@ -11,7 +11,8 @@ opt-in and passes without requiring explicit event declarations.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Collection, Sequence
+from typing import TYPE_CHECKING, Protocol
 
 from kntgraph.concordos.fsm import FSMConfig
 from kntgraph.concordos.saga import SagaConfig
@@ -19,8 +20,36 @@ from kntgraph.concordos.saga import SagaConfig
 if TYPE_CHECKING:
     from kntgraph.agents import AgentDefinition
     from kntgraph.testing.agent_harness import AgentContractViolation
+    from kntgraph.tools.descriptors import ToolDescriptor
 
-__all__ = ["verify_local_interface"]
+__all__ = ["ToolProvider", "verify_local_interface", "verify_registered_tools"]
+
+
+class ToolProvider(Protocol):
+    """Minimal structural surface of ``WorkerManager`` for tool verification."""
+
+    def list_descriptors(self) -> list[ToolDescriptor]:
+        raise NotImplementedError
+
+
+def verify_registered_tools(
+    definitions: Sequence[AgentDefinition],
+    registered: Collection[str] | ToolProvider,
+    violation_cls: type[AgentContractViolation],
+) -> None:
+    """Assert every tool in ``RoleSpec.allowed_tools`` is registered."""
+    if isinstance(registered, Collection) and not isinstance(registered, str):
+        available = frozenset(registered)
+    else:
+        available = frozenset(d.name for d in registered.list_descriptors())
+
+    for definition in definitions:
+        missing = sorted(set(definition.persona.allowed_tools) - available)
+        if missing:
+            raise violation_cls(
+                f"Agent {definition.name!r} allows unregistered tools: "
+                f"{', '.join(missing)}."
+            )
 
 
 def _interface_is_populated(definition: AgentDefinition) -> bool:
