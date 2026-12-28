@@ -185,7 +185,10 @@ async def test_the_causation_filter_drops_other_flows() -> None:
 
     assert b"id: a-0" in first
     assert b"id: a-1" in second
-    assert b"b-0" not in first + second
+    # The SSE ``id:`` line, not a bare substring: the frame carries the whole
+    # event payload, and a random id in it (a correlation span, a UUID) can
+    # contain "b-0" at a dash boundary -- which made this assertion flake.
+    assert b"id: b-0" not in first + second
 
 
 @pytest.mark.asyncio
@@ -205,7 +208,8 @@ async def test_the_event_class_filter_drops_other_classes() -> None:
 
     assert b"id: d-0" in first
     assert b"id: d-1" in second
-    assert b"l-0" not in first + second
+    # Same precision as above: the ``id:`` line, not a bare substring.
+    assert b"id: l-0" not in first + second
 
 
 @pytest.mark.asyncio
