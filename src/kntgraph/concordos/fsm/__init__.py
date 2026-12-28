@@ -32,6 +32,7 @@ from ._state import FSMProjection
 from ._system import FSMSystem
 
 if TYPE_CHECKING:
+    from kntgraph.core.clock import Clock
     from kntgraph.core.system import WorldSystem
     from kntgraph.runner.reactive_extensions import WorldProjection
 
@@ -70,6 +71,7 @@ class BusinessFSMConcordo:
     """
 
     config: FSMConfig
+    now: Clock | None = None
     name: str = field(init=False)
     systems: tuple[WorldSystem, ...] = field(init=False)
     projections: tuple[WorldProjection, ...] = field(init=False)
@@ -86,5 +88,5 @@ class BusinessFSMConcordo:
         # item 1, option b). The projection runs after the
         # base fold so the component's state advances on the
         # agent's view; the FSMSystem reads it by class.
-        object.__setattr__(self, "systems", (FSMSystem(self.config),))
+        object.__setattr__(self, "systems", (FSMSystem(self.config, now=self.now),))
         object.__setattr__(self, "projections", (FSMProjection(self.config),))

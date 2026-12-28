@@ -26,6 +26,7 @@ from kntgraph.concordos.saga import SagaConfig, WorkflowSagaConcordo
 
 if TYPE_CHECKING:
     from kntgraph.agents._definition import AgentDefinition
+    from kntgraph.core.clock import Clock
     from kntgraph.core.system import WorldSystem
     from kntgraph.runner.reactive_extensions import WorldProjection
 
@@ -56,6 +57,7 @@ def derive_runtime(
     *,
     agent_id: str | None = None,
     match_persona: bool = False,
+    now: Clock | None = None,
 ) -> AgentRuntime:
     """Derive the installable runtime from a declaration.
 
@@ -65,6 +67,8 @@ def derive_runtime(
             ``RoleProjection`` to a single agent instance.
         match_persona: When ``True``, scope the derived
             ``RoleProjection`` to events matching ``persona.persona``.
+        now: Optional clock callable injected into derived FSM and
+            Saga systems for deterministic testing.
 
     Returns:
         The runtime's systems and projections, ready to register.
@@ -73,7 +77,7 @@ def derive_runtime(
     projections: list[WorldProjection] = []
     if definition.fsm is not None:
         fsm_concordo = (
-            BusinessFSMConcordo(config=definition.fsm)
+            BusinessFSMConcordo(config=definition.fsm, now=now)
             if isinstance(definition.fsm, FSMConfig)
             else definition.fsm
         )
@@ -81,7 +85,9 @@ def derive_runtime(
         projections.extend(fsm_concordo.projections)
     for saga in definition.sagas:
         saga_concordo = (
-            WorkflowSagaConcordo(config=saga) if isinstance(saga, SagaConfig) else saga
+            WorkflowSagaConcordo(config=saga, now=now)
+            if isinstance(saga, SagaConfig)
+            else saga
         )
         systems.extend(saga_concordo.systems)
         projections.extend(saga_concordo.projections)
