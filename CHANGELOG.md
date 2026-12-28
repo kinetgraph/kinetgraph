@@ -16,6 +16,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- **Deterministic clock injection (`now: Clock | None = None`) in agent
+  runtime derivation.** `AgentDefinition.runtime`, `derive_runtime`,
+  `BusinessFSMConcordo`, and `WorkflowSagaConcordo` now accept an
+  optional `now` clock so tests and deterministic hosts can pin
+  timestamps across derived FSM and Saga systems.
+- **Boot-time tool verification (`AgentContractVerifier.verify_registered_tools`).**
+  Verifies that every tool referenced in `RoleSpec.allowed_tools` is
+  registered on the host, accepting either a `Collection[str]` or a
+  `WorkerManager` (via `list_descriptors()`).
+- **CLI agent validation (`knt agent validate`, `ADR-093`).**
+  Loads JSON/YAML agent definitions (single file or fleet directory),
+  runs `AgentContractVerifier` (definition, runtime derivation, role
+  round-trip, and fleet choreography topology), supports `--registry
+  module:attr` and `--initial-state`, and emits a Mermaid flowchart
+  with `--mermaid`.
+- **Declarative `agent.py.jinja` template updated (`ADR-090`, `ADR-092`).**
+  `knt new agent` now scaffolds `version="1.0"` and
+  `interface=AgentInterface()` on the generated `AgentDefinition`.
 - **Declarative `trigger_event` in agent YAML/JSON loader (`ADR-093`).**
   `SagaConfigSchema` and `load_agent_dict` now accept `trigger_event`,
   so YAML/JSON agent definitions can wire `SagaTriggerSystem` directly.

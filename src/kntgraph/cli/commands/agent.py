@@ -51,13 +51,9 @@ def _resolve_registry_candidate(
     try:
         module = importlib.import_module(module_name)
     except ImportError as exc:
-        raise _fail(
-            f"cannot import registry module '{module_name}': {exc}"
-        ) from exc
+        raise _fail(f"cannot import registry module '{module_name}': {exc}") from exc
     if not hasattr(module, attr_name):
-        raise _fail(
-            f"registry attribute '{attr_name}' not found in '{module_name}'."
-        )
+        raise _fail(f"registry attribute '{attr_name}' not found in '{module_name}'.")
     candidate = getattr(module, attr_name)
     if isinstance(candidate, AgentCapabilityRegistry):
         return candidate
@@ -76,9 +72,7 @@ def _resolve_registry(registry_spec: str | None) -> AgentCapabilityRegistry:
     if registry_spec is None:
         return AgentCapabilityRegistry.default()
     if ":" not in registry_spec:
-        raise _fail(
-            f"invalid --registry '{registry_spec}'. Expected 'module:attr'."
-        )
+        raise _fail(f"invalid --registry '{registry_spec}'. Expected 'module:attr'.")
     module_name, attr_name = registry_spec.split(":", 1)
     return _resolve_registry_candidate(registry_spec, module_name, attr_name)
 
@@ -94,9 +88,7 @@ def _collect_agent_files(target: Path) -> list[Path]:
             if path.is_file() and path.suffix.lower() in _SUPPORTED_SUFFIXES
         )
         if not files:
-            raise _fail(
-                f"no .json, .yaml, or .yml agent files found in '{target}'."
-            )
+            raise _fail(f"no .json, .yaml, or .yml agent files found in '{target}'.")
         return files
     if target.suffix.lower() not in _SUPPORTED_SUFFIXES:
         raise _fail(

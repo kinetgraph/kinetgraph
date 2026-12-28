@@ -103,8 +103,8 @@ def test_verify_registered_tools_with_collection_and_worker_manager() -> None:
         async def invoke(self, *, idempotency_key: str) -> dict[str, str]:
             return {"status": "ok"}
 
-    redis = fakeredis.aioredis.FakeRedis()
-    event_log = EventLog(RedisEventLogAdapter(client=cast(RedisLike, redis)))
+    redis = cast(RedisLike, fakeredis.aioredis.FakeRedis())
+    event_log = EventLog(RedisEventLogAdapter(client=redis))
     manager = WorkerManager(redis=redis, event_log=event_log)
     manager.register(
         _ReserveTool, acl=default_acl(), executor_factory=AsyncInProcFactory()
@@ -119,7 +119,7 @@ def test_verify_registered_tools_with_collection_and_worker_manager() -> None:
 
 
 def test_loader_schemas_stay_in_sync_with_fsm_and_saga_configs() -> None:
-    """Every FSMConfig, SagaConfig, and SagaStepConfig field exists in loader schemas."""
+    """Every FSMConfig, SagaConfig, and SagaStepConfig field is in loader schemas."""
     fsm_aliases = {"component_type": "component"}
     fsm_expected = {fsm_aliases.get(f.name, f.name) for f in fields(FSMConfig)}
     assert fsm_expected <= set(FSMConfigSchema.model_fields)
