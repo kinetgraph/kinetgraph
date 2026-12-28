@@ -136,6 +136,10 @@ class AgentContractVerifier:
         for saga in definition.sagas:
             SagaContractVerifier.verify_step_configs(_saga_config_of(saga))
 
+        from ._agent_interface_check import verify_local_interface
+
+        verify_local_interface(definition, AgentContractViolation)
+
     @staticmethod
     def verify_runtime_derivation(definition: AgentDefinition) -> None:
         """Assert ``definition.runtime()`` derives the expected runtime surface."""

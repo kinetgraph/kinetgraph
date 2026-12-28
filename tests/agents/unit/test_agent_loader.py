@@ -90,8 +90,8 @@ def _full_agent_dict() -> dict[str, JsonValue]:
         },
         "role_event_type": "role.assigned",
         "interface": {
-            "inbound_intents": ["order.submitted"],
-            "inbound_events": ["credit.approved"],
+            "inbound_intents": ["order.submitted", "order.cancelled"],
+            "inbound_events": ["credit.approved", "order.approved"],
             "outbound_events": ["order.approval_confirmed", "order.fulfilled"],
             "terminal_events": ["order.fulfilled"],
         },
@@ -169,8 +169,8 @@ def test_load_agent_dict_builds_verified_definition_with_wired_specs() -> None:
     assert definition.name == "order-fulfilment"
     assert definition.version == "1.2"
     assert definition.interface == AgentInterface(
-        inbound_intents=("order.submitted",),
-        inbound_events=("credit.approved",),
+        inbound_intents=("order.submitted", "order.cancelled"),
+        inbound_events=("credit.approved", "order.approved"),
         outbound_events=("order.approval_confirmed", "order.fulfilled"),
         terminal_events=("order.fulfilled",),
     )
@@ -276,6 +276,21 @@ def test_load_agent_missing_file_raises_file_not_found(tmp_path: Path) -> None:
         load_agent_json(tmp_path / "missing.json", registry=_registry())
     with pytest.raises(FileNotFoundError):
         load_agent_yaml(tmp_path / "missing.yaml", registry=_registry())
+
+
+def test_load_agent_dict_preserves_saga_trigger_event() -> None:
+    """SagaConfigSchema accepts trigger_event and wires SagaTriggerSystem."""
+    payload = _full_agent_dict()
+    sagas = payload["sagas"]
+    assert isinstance(sagas, list)
+    first_saga = sagas[0]
+    assert isinstance(first_saga, dict)
+    first_saga["trigger_event"] = "order.approval_confirmed"
+
+    definition = load_agent_dict(payload, registry=_registry())
+    assert isinstance(definition.sagas[0], SagaConfig)
+    assert definition.sagas[0].trigger_event == "order.approval_confirmed"
+    AgentContractVerifier.verify_runtime_derivation(definition)
 
 
 @pytest.mark.parametrize(
