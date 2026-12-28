@@ -49,10 +49,15 @@ def test_knt_new_agent(tmp_path: Path):
         # the role event, the two execution cycles and the
         # domain types.
         content = expected_file.read_text()
-        assert "from kntgraph.agents import AgentDefinition, RoleSpec" in content
+        assert (
+            "from kntgraph.agents import AgentDefinition, AgentInterface, RoleSpec"
+            in content
+        )
         assert "CHECKOUT_AGENT = AgentDefinition(" in content
         assert 'name="checkout"' in content
+        assert 'version="1.0"' in content
         assert 'persona="checkout"' in content
+        assert "interface=AgentInterface()" in content
         assert 'role_event_type="role.assigned"' in content
         # The historical wiring helpers are gone: the runtime
         # is derived from the declaration, not hand-wired.

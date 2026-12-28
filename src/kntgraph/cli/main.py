@@ -17,7 +17,7 @@ from __future__ import annotations
 import typer
 
 from kntgraph.cli._version import version_option
-from kntgraph.cli.commands import concordo, init, keys, new, upgrade
+from kntgraph.cli.commands import agent, concordo, init, keys, new, upgrade
 
 app = typer.Typer(
     name="knt",
@@ -40,6 +40,7 @@ app.add_typer(new.app, name="new")
 app.add_typer(keys.app, name="keys")
 app.add_typer(upgrade.app, name="upgrade")
 app.add_typer(concordo.app, name="concordo")
+app.add_typer(agent.app, name="agent")
 
 
 if __name__ == "__main__":

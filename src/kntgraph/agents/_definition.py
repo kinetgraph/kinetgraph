@@ -30,6 +30,7 @@ from kntgraph.core.components.role import RoleComponent
 from kntgraph.core.world.component import DomainComponent
 
 if TYPE_CHECKING:
+    from kntgraph.core.clock import Clock
     from kntgraph.core.system import WorldSystem
     from kntgraph.runner.reactive import ReactiveDispatcher
     from kntgraph.runner.reactive_extensions import WorldProjection
@@ -280,6 +281,7 @@ class AgentDefinition:
         *,
         agent_id: str | None = None,
         match_persona: bool = False,
+        now: Clock | None = None,
     ) -> AgentRuntime:
         """Derive the installable runtime.
 
@@ -291,11 +293,14 @@ class AgentDefinition:
                 ``RoleProjection`` to one agent instance.
             match_persona: When ``True``, scope the derived
                 ``RoleProjection`` to events matching ``persona.persona``.
+            now: Optional clock callable injected into derived FSM and
+                Saga systems for deterministic testing.
         """
         return derive_runtime(
             self,
             agent_id=agent_id,
             match_persona=match_persona,
+            now=now,
         )
 
     def install(

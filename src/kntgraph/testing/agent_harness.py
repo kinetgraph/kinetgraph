@@ -23,7 +23,7 @@ Verifies the architectural invariants of a declarative agent
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -41,6 +41,7 @@ from kntgraph.testing.world_builder import AgentViewBuilder, WorldBuilder
 
 if TYPE_CHECKING:
     from kntgraph.agents import AgentDefinition
+    from kntgraph.testing._agent_interface_check import ToolProvider
 
 __all__ = [
     "AgentContractVerifier",
@@ -265,6 +266,16 @@ class AgentContractVerifier:
             seen.add(definition.name)
 
         _verify_fleet_topology(definitions)
+
+    @staticmethod
+    def verify_registered_tools(
+        definitions: Sequence[AgentDefinition],
+        registered: Collection[str] | ToolProvider,
+    ) -> None:
+        """Assert every tool in ``allowed_tools`` is registered on the host."""
+        from ._agent_interface_check import verify_registered_tools as _verify
+
+        _verify(definitions, registered, AgentContractViolation)
 
     @staticmethod
     def render_fleet_mermaid(definitions: Sequence[AgentDefinition]) -> str:
