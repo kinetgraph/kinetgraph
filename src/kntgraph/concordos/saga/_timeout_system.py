@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from kntgraph.core.cadence import derive_interval_s
 from kntgraph.core.clock import injectable_clock
 from kntgraph.core.event.correlation import correlation_middleware
 from kntgraph.core.event.id_helpers import generate_deterministic_event_id
@@ -66,6 +67,24 @@ class SagaTimeoutSystem:
     ) -> None:
         self._configs = configs
         self._now = injectable_clock(now)
+
+    @property
+    def interval_s(self) -> float:
+        """How often the dispatcher has to invoke this system (ADR-096 §2.4).
+
+        Derived from the smallest deadline the system enforces -- the
+        saga-level timeout and every human step's approval timeout -- so
+        the cadence follows the declared times instead of a constant.
+        """
+        deadlines_s: list[float] = []
+        for config in self._configs.values():
+            deadlines_s.append(config.saga_timeout_ms / 1000)
+            deadlines_s.extend(
+                step.approval_timeout_ms / 1000
+                for step in config.steps
+                if step.approval_timeout_ms is not None
+            )
+        return derive_interval_s(deadlines_s)
 
     def __call__(self, world: World) -> list[Event]:
         now = self._now()

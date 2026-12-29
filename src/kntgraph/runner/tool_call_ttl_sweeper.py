@@ -108,11 +108,12 @@ from uuid import UUID
 
 import structlog
 
+from kntgraph.core.cadence import CADENCE_CEILING_S, derive_interval_s
 from kntgraph.core.clock import utcnow
 from kntgraph.core.event import CorrelationContext, Event
 from kntgraph.core.event.id_helpers import generate_deterministic_event_id
 from kntgraph.core.world import World
-from kntgraph.core.world.components import ToolCallRequest
+from kntgraph.core.world.components import ToolCallRequest, ToolCallTTL
 from kntgraph.core.world.view import AgentView
 
 logger = structlog.get_logger()
@@ -180,6 +181,7 @@ class ToolCallTTLSweeperSystem:
         now: datetime | None = None,
         error_message: str = _TTL_EXPIRED_ERROR,
         dlq: DeadLetterQueue | None = None,
+        ttl: ToolCallTTL | None = None,
     ) -> None:
         """
         ``now``: optional wall-clock injection. Defaults
@@ -201,10 +203,25 @@ class ToolCallTTLSweeperSystem:
         self._now = now
         self._error_message = error_message
         self._dlq = dlq
+        self._ttl = ttl
         # ``request_event_id`` -> True (one set
         # membership per failure emitted). The set
         # is in-memory; it is reset on process restart.
         self._emitted_failures: set[str] = set()
+
+    @property
+    def interval_s(self) -> float:
+        """How often the dispatcher has to invoke this system (ADR-096 §2.4).
+
+        Derived from the TTLs the sweeper enforces. A sweeper built
+        without a ``ttl`` (the host did not hand one over) keeps the
+        conservative ceiling, so it stays time-driven.
+        """
+        if self._ttl is None:
+            return CADENCE_CEILING_S
+        return derive_interval_s(
+            [self._ttl.default_ttl_seconds, *self._ttl.per_tool_ttls.values()]
+        )
 
     def __call__(
         self,
