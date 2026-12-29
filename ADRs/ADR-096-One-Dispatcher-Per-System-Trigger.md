@@ -111,7 +111,7 @@ Measured against the current implementation, with **N** tracked agents:
 - **The derived cadence is never lower than the fallback interval.** The policy clamps at `CADENCE_CEILING_S = 5 s` and `KNT_FALLBACK_POLL_INTERVAL` defaults to `5 s`, so the common case (a 300 s saga timeout, a 300 s TTL) sweeps exactly as often as today. A tight deadline sweeps *more* often: a 4 s approval timeout derives a 1 s cadence, five times the current rate.
 - **What does drop is the work per sweep.** Today an idle tick runs *every* system for *every* agent whenever the TTL sweeper is installed (an LLM-calling role system included). After this change an idle tick runs only the due systems plus any system reporting pending work. The round-trips stay; the CPU and the side effects per sweep fall.
 
-The O(N) cost of a sweep is pre-existing and out of scope here. The follow-up that addresses it: after each sweep a system reports the earliest deadline it found per agent (or "nothing pending"), the dispatcher caches `next_check_at` per agent, and the next sweep loads only the agents whose deadline has passed -- O(agents with a pending deadline) instead of O(N). `load_cursor` (the cheap ~20-byte probe, ADR-068 §3.5 P5b) does not help this path, which needs the World.
+The O(N) cost is addressed in this delivery. The dispatcher probes the cheap cursor first (ADR-068 §3.5 P5b) and keeps an agent out of the sweep entirely when it has no new events, no system reports pending work, and the deadline its last sweep recorded is still in the future. Each sweep records `_next_check_at[agent]` from what the systems report: `SagaTimeoutSystem` and `ToolCallTTLSweeperSystem` expose `seconds_until_next_deadline(world, agent_id)` and the dispatcher keeps the earliest. An idle fleet therefore costs N cursor probes instead of N checkpoint loads; an agent that was never swept is swept once, and a store without a cursor key falls back to the full load.
 
 ---
 
@@ -141,6 +141,7 @@ One PR, framework-only:
 3. `_should_run_systems_on_idle_tick` and the `_pending_results` duck-typing are removed.
 4. Deterministic cadence tests (patched monotonic per module) — no wall-clock assertions.
 5. `Runner` documentation only.
+6. The agent skip (§5): the cursor probe before the World load, `_next_check_at` per agent, and `seconds_until_next_deadline` on the two time-driven systems.
 
 ### Acceptance Criteria (When Implemented)
 
@@ -150,4 +151,6 @@ One PR, framework-only:
 - [ ] `SagaTimeoutSystem`'s interval is derived from `min(saga_timeout_ms, approval_timeout_ms)` with named `k`, floor and ceiling; the sweeper's from its `ToolCallTTL`.
 - [ ] `has_pending_work()` replaces the `_pending_results` duck-typing.
 - [ ] The tick floor defaults to off.
+- [ ] An idle agent with nothing due is not loaded: no new events, no pending work, and a recorded deadline still in the future.
+- [ ] New events, pending work and an agent that was never swept always load the World; a store without a cursor key falls back to the full load.
 - [ ] Cadence tests are deterministic (no wall-clock assertions) and the gate passes on 3.12, 3.13 and 3.14 with baselines re-frozen from 3.12.
