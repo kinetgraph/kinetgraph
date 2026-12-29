@@ -3,20 +3,6 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """
-.. warning::
-
-    **The mini-language parser (ADR-073 §4.4) is in DEV
-    status and not recommended for production use.**
-
-    Bundles that declare predicates in the mini-language
-    expression syntax, and the :class:`MiniLangSpec` Python
-    wrapper exposed by ``concordos._spec_registry``, may
-    break across releases as the grammar, built-ins, and
-    AST evolve. The Python :class:`Specification` API and
-    the :class:`Composable` combinators (``AndSpec`` /
-    ``OrSpec`` / ``NotSpec``) are the stable surface for
-    hand-written predicates.
-
 concordos -- composable behavioral patterns (ADR-069).
 
 A *Concordo* is a named, composable behavioral pattern that
@@ -41,8 +27,7 @@ dispatcher via ``dispatcher.add_system(...)`` /
 application uses for any custom system (ADR-069 §11.11).
 """
 
-from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, cast, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from ._context import (
     StepContext,
@@ -50,13 +35,6 @@ from ._context import (
     collect_domain_components,
 )
 from ._domain import DomainStateIs, find_domain_component
-from ._loader import (
-    ConcordoBundleError,
-    LoadedBundle,
-    load_bundle_dict,
-    load_bundle_json,
-    load_bundle_yaml,
-)
 from .base import (
     AndSpec,
     Composable,
@@ -81,12 +59,9 @@ __all__ = [
     # context
     "build_step_context",
     "collect_domain_components",
-    # loader
-    "ConcordoBundleError",
     # specs
     "ContinuityToolUsed",
     "DomainStateIs",
-    "LoadedBundle",
     "NotSpec",
     "OrSpec",
     "ProfileTierIs",
@@ -98,9 +73,6 @@ __all__ = [
     "StepTimedOut",
     "ViewTrigger",
     "find_domain_component",
-    "load_bundle_dict",
-    "load_bundle_json",
-    "load_bundle_yaml",
 ]
 
 if TYPE_CHECKING:
@@ -177,54 +149,3 @@ class ConcordoCatalog:
                 dispatcher.add_system(system)
             for projection in concordo.projections:
                 dispatcher.add_projection(projection)
-
-    @classmethod
-    def from_yaml(cls, path: str | Path) -> "ConcordoCatalog":
-        """Load a catalog from a YAML bundle file.
-
-        Wraps :func:`load_bundle_yaml`. Each declared FSM
-        and saga is wrapped in its corresponding ``Concordo``.
-        """
-
-        loaded = load_bundle_yaml(path)
-        return cls(*_bundle_to_concordos(loaded))
-
-    @classmethod
-    def from_json(cls, path: str | Path) -> "ConcordoCatalog":
-        """Load a catalog from a JSON bundle file.
-
-        Wraps :func:`load_bundle_json``.
-        """
-
-        loaded = load_bundle_json(path)
-        return cls(*_bundle_to_concordos(loaded))
-
-    @classmethod
-    def from_dict(cls, d: dict) -> "ConcordoCatalog":
-        """Load a catalog from a dict.
-
-        Wraps :func:`load_bundle_dict``.
-        """
-
-        loaded = load_bundle_dict(d)
-        return cls(*_bundle_to_concordos(loaded))
-
-
-def _bundle_to_concordos(loaded) -> tuple[Concordo, ...]:
-    """Wrap a :class:`LoadedBundle`'s runtime objects into
-    ``Concordo`` instances.
-
-    Currently guards (mini-language expressions in the
-    YAML) are not wired into ``FSMTransition.guard``;
-    that's a follow-up integration with the mini-language
-    ``SpecRegistry``. See ADR-073 §4.6.
-    """
-    from .fsm import BusinessFSMConcordo
-    from .saga import WorkflowSagaConcordo
-
-    concordos: list[Concordo] = []
-    if loaded.fsm is not None:
-        concordos.append(cast(Concordo, BusinessFSMConcordo(loaded.fsm)))
-    for saga in loaded.sagas:
-        concordos.append(cast(Concordo, WorkflowSagaConcordo(saga)))
-    return tuple(concordos)

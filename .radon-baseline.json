@@ -1882,42 +1882,22 @@
     },
     "src/kntgraph/concordos/__init__.py:class:Concordo": {
       "complexity": 1,
-      "lineno": 113,
+      "lineno": 85,
       "rank": "A"
     },
     "src/kntgraph/concordos/__init__.py:class:ConcordoCatalog": {
-      "complexity": 3,
-      "lineno": 147,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/__init__.py:function:_bundle_to_concordos": {
-      "complexity": 3,
-      "lineno": 213,
+      "complexity": 5,
+      "lineno": 119,
       "rank": "A"
     },
     "src/kntgraph/concordos/__init__.py:method:__init__": {
       "complexity": 3,
-      "lineno": 164,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/__init__.py:method:from_dict": {
-      "complexity": 1,
-      "lineno": 203,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/__init__.py:method:from_json": {
-      "complexity": 1,
-      "lineno": 193,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/__init__.py:method:from_yaml": {
-      "complexity": 1,
-      "lineno": 182,
+      "lineno": 136,
       "rank": "A"
     },
     "src/kntgraph/concordos/__init__.py:method:install_all": {
       "complexity": 4,
-      "lineno": 174,
+      "lineno": 146,
       "rank": "A"
     },
     "src/kntgraph/concordos/_context.py:class:StepContext": {
@@ -1958,371 +1938,6 @@
     "src/kntgraph/concordos/_gate2.py:function:emit_tool_or_gate2_denied": {
       "complexity": 4,
       "lineno": 34,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_loader.py:class:ConcordoBundleError": {
-      "complexity": 4,
-      "lineno": 61,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_loader.py:class:LoadedBundle": {
-      "complexity": 1,
-      "lineno": 97,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_loader.py:function:_build_fsm_config": {
-      "complexity": 3,
-      "lineno": 267,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_loader.py:function:_build_saga_config": {
-      "complexity": 2,
-      "lineno": 303,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_loader.py:function:_is_valid_identifier": {
-      "complexity": 1,
-      "lineno": 214,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_loader.py:function:_resolve_dotted_path": {
-      "complexity": 4,
-      "lineno": 226,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_loader.py:function:_validate_cross_references": {
-      "complexity": 13,
-      "lineno": 131,
-      "rank": "C"
-    },
-    "src/kntgraph/concordos/_loader.py:function:load_bundle_dict": {
-      "complexity": 18,
-      "lineno": 334,
-      "rank": "C"
-    },
-    "src/kntgraph/concordos/_loader.py:function:load_bundle_json": {
-      "complexity": 3,
-      "lineno": 436,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_loader.py:function:load_bundle_yaml": {
-      "complexity": 4,
-      "lineno": 411,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_loader.py:method:__init__": {
-      "complexity": 3,
-      "lineno": 69,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_loader.py:method:__str__": {
-      "complexity": 2,
-      "lineno": 87,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:class:And": {
-      "complexity": 1,
-      "lineno": 173,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:class:Call": {
-      "complexity": 1,
-      "lineno": 193,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:class:Compare": {
-      "complexity": 1,
-      "lineno": 184,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:class:ConcordoSyntaxError": {
-      "complexity": 4,
-      "lineno": 107,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:class:Expr": {
-      "complexity": 1,
-      "lineno": 153,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:class:Literal": {
-      "complexity": 1,
-      "lineno": 209,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:class:NameLookup": {
-      "complexity": 1,
-      "lineno": 158,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:class:Not": {
-      "complexity": 1,
-      "lineno": 179,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:class:Or": {
-      "complexity": 1,
-      "lineno": 167,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:class:Path": {
-      "complexity": 1,
-      "lineno": 201,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:class:_Parser": {
-      "complexity": 7,
-      "lineno": 355,
-      "rank": "B"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:class:_Token": {
-      "complexity": 1,
-      "lineno": 260,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:_call_builtin": {
-      "complexity": 4,
-      "lineno": 960,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:_compare": {
-      "complexity": 17,
-      "lineno": 1027,
-      "rank": "C"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:_compare_numbers": {
-      "complexity": 7,
-      "lineno": 1064,
-      "rank": "B"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:_compare_strings": {
-      "complexity": 7,
-      "lineno": 1080,
-      "rank": "B"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:_literal_value": {
-      "complexity": 1,
-      "lineno": 1151,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:_parse_number_literal": {
-      "complexity": 2,
-      "lineno": 827,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:_parse_string_literal": {
-      "complexity": 1,
-      "lineno": 815,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:_register_builtins": {
-      "complexity": 2,
-      "lineno": 932,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:_reject_removed_agent_scope": {
-      "complexity": 2,
-      "lineno": 834,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:_resolve_path": {
-      "complexity": 18,
-      "lineno": 977,
-      "rank": "C"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:_tokenize": {
-      "complexity": 15,
-      "lineno": 267,
-      "rank": "C"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:evaluate": {
-      "complexity": 16,
-      "lineno": 1096,
-      "rank": "C"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:is_pure_name": {
-      "complexity": 4,
-      "lineno": 898,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:function:parse_expression": {
-      "complexity": 3,
-      "lineno": 865,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:__init__": {
-      "complexity": 1,
-      "lineno": 362,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:__str__": {
-      "complexity": 2,
-      "lineno": 143,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_consume": {
-      "complexity": 1,
-      "lineno": 374,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_expect": {
-      "complexity": 6,
-      "lineno": 379,
-      "rank": "B"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_and": {
-      "complexity": 5,
-      "lineno": 409,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_atom": {
-      "complexity": 1,
-      "lineno": 553,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_atom_with_comparison": {
-      "complexity": 6,
-      "lineno": 429,
-      "rank": "B"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_bare_path": {
-      "complexity": 5,
-      "lineno": 744,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_call_from_consumed_ident": {
-      "complexity": 5,
-      "lineno": 760,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_comparison": {
-      "complexity": 2,
-      "lineno": 657,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_ident_atom": {
-      "complexity": 16,
-      "lineno": 556,
-      "rank": "C"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_ident_atom_with_comparison": {
-      "complexity": 19,
-      "lineno": 468,
-      "rank": "C"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_not": {
-      "complexity": 4,
-      "lineno": 420,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_or": {
-      "complexity": 5,
-      "lineno": 398,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_path": {
-      "complexity": 16,
-      "lineno": 599,
-      "rank": "C"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_path_from_already_consumed": {
-      "complexity": 1,
-      "lineno": 774,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_path_or_comparison": {
-      "complexity": 11,
-      "lineno": 516,
-      "rank": "C"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_value": {
-      "complexity": 8,
-      "lineno": 781,
-      "rank": "B"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_parse_value_or_path": {
-      "complexity": 22,
-      "lineno": 676,
-      "rank": "D"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_peek": {
-      "complexity": 2,
-      "lineno": 367,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:_peek_at": {
-      "complexity": 2,
-      "lineno": 370,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py:method:parse_expr": {
-      "complexity": 1,
-      "lineno": 394,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_spec_registry.py:class:MiniLangSpec": {
-      "complexity": 4,
-      "lineno": 78,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_spec_registry.py:class:SpecRegistry": {
-      "complexity": 2,
-      "lineno": 172,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_spec_registry.py:function:build_builtin_spec": {
-      "complexity": 4,
-      "lineno": 240,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_spec_registry.py:method:__init__": {
-      "complexity": 1,
-      "lineno": 181,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_spec_registry.py:method:__post_init__": {
-      "complexity": 1,
-      "lineno": 112,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_spec_registry.py:method:_resolve_asts": {
-      "complexity": 8,
-      "lineno": 133,
-      "rank": "B"
-    },
-    "src/kntgraph/concordos/_spec_registry.py:method:get": {
-      "complexity": 2,
-      "lineno": 202,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_spec_registry.py:method:get_expression": {
-      "complexity": 1,
-      "lineno": 199,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_spec_registry.py:method:has": {
-      "complexity": 1,
-      "lineno": 196,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_spec_registry.py:method:is_satisfied_by": {
-      "complexity": 2,
-      "lineno": 158,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_spec_registry.py:method:register": {
-      "complexity": 1,
-      "lineno": 184,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_spec_registry.py:method:resolve": {
-      "complexity": 3,
-      "lineno": 213,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_spec_registry.py:method:with_registry": {
-      "complexity": 1,
-      "lineno": 120,
       "rank": "A"
     },
     "src/kntgraph/concordos/base.py:class:AndSpec": {
@@ -2943,66 +2558,6 @@
     "src/kntgraph/concordos/saga/_versioning.py:function:validate_version": {
       "complexity": 3,
       "lineno": 43,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/schemas.py:class:BundleSchema": {
-      "complexity": 1,
-      "lineno": 266,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/schemas.py:class:EventSchema": {
-      "complexity": 1,
-      "lineno": 72,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/schemas.py:class:FSMConfigSchema": {
-      "complexity": 4,
-      "lineno": 140,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/schemas.py:class:FSMTransitionSchema": {
-      "complexity": 1,
-      "lineno": 123,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/schemas.py:class:SagaConfigSchema": {
-      "complexity": 6,
-      "lineno": 240,
-      "rank": "B"
-    },
-    "src/kntgraph/concordos/schemas.py:class:SagaStepSchema": {
-      "complexity": 4,
-      "lineno": 210,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/schemas.py:class:SpecificationSchema": {
-      "complexity": 1,
-      "lineno": 104,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/schemas.py:class:_StrictModel": {
-      "complexity": 1,
-      "lineno": 55,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/schemas.py:method:_input_paths": {
-      "complexity": 3,
-      "lineno": 230,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/schemas.py:method:_on_entry_targets": {
-      "complexity": 3,
-      "lineno": 193,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/schemas.py:method:_terminal_subset": {
-      "complexity": 2,
-      "lineno": 182,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/schemas.py:method:_unique_step_names": {
-      "complexity": 5,
-      "lineno": 251,
       "rank": "A"
     },
     "src/kntgraph/concordos/specs.py:class:ContinuityToolUsed": {
@@ -8942,47 +8497,47 @@
     },
     "src/kntgraph/testing/_agent_interface_check.py:class:ToolProvider": {
       "complexity": 2,
-      "lineno": 28,
+      "lineno": 29,
       "rank": "A"
     },
     "src/kntgraph/testing/_agent_interface_check.py:function:_check_inbound": {
       "complexity": 6,
-      "lineno": 89,
+      "lineno": 90,
       "rank": "B"
     },
     "src/kntgraph/testing/_agent_interface_check.py:function:_check_outbound": {
       "complexity": 5,
-      "lineno": 112,
+      "lineno": 113,
       "rank": "A"
     },
     "src/kntgraph/testing/_agent_interface_check.py:function:_fsm_events": {
       "complexity": 5,
-      "lineno": 65,
+      "lineno": 66,
       "rank": "A"
     },
     "src/kntgraph/testing/_agent_interface_check.py:function:_interface_is_populated": {
       "complexity": 4,
-      "lineno": 55,
+      "lineno": 56,
       "rank": "A"
     },
     "src/kntgraph/testing/_agent_interface_check.py:function:_saga_triggers": {
       "complexity": 4,
-      "lineno": 80,
+      "lineno": 81,
       "rank": "A"
     },
     "src/kntgraph/testing/_agent_interface_check.py:function:verify_local_interface": {
       "complexity": 2,
-      "lineno": 129,
+      "lineno": 130,
       "rank": "A"
     },
     "src/kntgraph/testing/_agent_interface_check.py:function:verify_registered_tools": {
-      "complexity": 6,
-      "lineno": 35,
-      "rank": "B"
+      "complexity": 5,
+      "lineno": 36,
+      "rank": "A"
     },
     "src/kntgraph/testing/_agent_interface_check.py:method:list_descriptors": {
       "complexity": 1,
-      "lineno": 31,
+      "lineno": 32,
       "rank": "A"
     },
     "src/kntgraph/testing/agent_harness.py:class:AgentContractVerifier": {
@@ -10268,7 +9823,7 @@
       "rank": "A"
     },
     "src/kntgraph/concordos/__init__.py": {
-      "mi": 77.24753494737962,
+      "mi": 86.43352334534393,
       "rank": "A"
     },
     "src/kntgraph/concordos/_context.py": {
@@ -10281,18 +9836,6 @@
     },
     "src/kntgraph/concordos/_gate2.py": {
       "mi": 90.58943326064681,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_loader.py": {
-      "mi": 56.183513297286524,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/_mini_lang.py": {
-      "mi": 10.580968041348571,
-      "rank": "B"
-    },
-    "src/kntgraph/concordos/_spec_registry.py": {
-      "mi": 56.70847372044702,
       "rank": "A"
     },
     "src/kntgraph/concordos/base.py": {
@@ -10369,10 +9912,6 @@
     },
     "src/kntgraph/concordos/saga/_versioning.py": {
       "mi": 59.859310043422326,
-      "rank": "A"
-    },
-    "src/kntgraph/concordos/schemas.py": {
-      "mi": 61.0429662383681,
       "rank": "A"
     },
     "src/kntgraph/concordos/specs.py": {
@@ -11184,7 +10723,7 @@
       "rank": "A"
     },
     "src/kntgraph/testing/_agent_interface_check.py": {
-      "mi": 55.62715704791414,
+      "mi": 55.9984841823399,
       "rank": "A"
     },
     "src/kntgraph/testing/agent_harness.py": {

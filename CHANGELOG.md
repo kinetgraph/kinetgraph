@@ -15,6 +15,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+- **Legacy Concordo bundle loader (`ADR-073`, superseded by `ADR-093`).**
+  Removed `kntgraph.concordos._loader`, `kntgraph.concordos.schemas`,
+  `kntgraph.concordos._mini_lang`, `kntgraph.concordos._spec_registry`,
+  the top-level exports (`ConcordoBundleError`, `LoadedBundle`,
+  `load_bundle_dict`, `load_bundle_json`, `load_bundle_yaml`), and
+  `ConcordoCatalog.from_yaml` / `.from_json` / `.from_dict`. Use the
+  declarative agent loader (`load_agent_yaml`, `load_agent_json`,
+  `load_agent_dict`) and `knt agent validate` instead.
+
 ### Added
 - **Deterministic clock injection (`now: Clock | None = None`) in agent
   runtime derivation.** `AgentDefinition.runtime`, `derive_runtime`,

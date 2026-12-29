@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # ADR-073: Concordo Bundle Format
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-093](./ADR-093-Declarative-Agent-Loader-Definition-Implementation-Split.md) (legacy bundle loader removed)
 - **Date:** 2026-09-12
 - **Author:** kinetgraph architecture team
 - **Related to:**
