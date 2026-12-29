@@ -19,6 +19,10 @@ Public surface:
     ``AgentView``s) without mocks, Redis, or fabricated
     ``Event`` envelopes. ``world_builder.run_system`` invokes
     a ``WorldSystem`` inside a correlation scope (ADR-037).
+  - ``tools.SlowTool`` / ``tools.make_slow_tool`` — a tool
+    that stays in flight until the test releases it or its
+    budget ends, for deadline tests that need a request
+    still running when the deadline fires.
 """
 
 from .agent_harness import (
@@ -36,6 +40,7 @@ from .concordo_harness import (
     SagaContractViolation,
 )
 from .embedding import FakeEmbeddingProvider
+from .tools import SlowOutcome, SlowTool, make_slow_tool
 from .world_builder import (
     AgentViewBuilder,
     WorldBuilder,
@@ -56,9 +61,12 @@ __all__ = [
     "FakeEmbeddingProvider",
     "SagaContractVerifier",
     "SagaContractViolation",
+    "SlowOutcome",
+    "SlowTool",
     "WorldBuilder",
     "assert_all_correlation_ids",
     "assert_correlation_id",
     "fixed_now",
+    "make_slow_tool",
     "run_system",
 ]
