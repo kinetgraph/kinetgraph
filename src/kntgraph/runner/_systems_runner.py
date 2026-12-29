@@ -25,7 +25,7 @@ dispatcher passes ``self`` so the functions can read its
 
 from __future__ import annotations
 
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -127,6 +127,8 @@ async def run_systems_and_persist(
     last_stream_id: str,
     new_event_count: int,
     new_events: list[Event],
+    *,
+    systems: Sequence[WorldSystem] | None = None,
 ) -> None:
     """Run the systems, append the resulting events,
     re-fold the World with the emitted events (the
@@ -186,7 +188,7 @@ async def run_systems_and_persist(
     if dispatcher._tool_router is not None and new_events:
         await dispatcher._tool_router.route_batch(new_events)
     system_events = await append_system_outgoing(
-        dispatcher, world, agent_id, return_events=True
+        dispatcher, world, agent_id, return_events=True, systems=systems
     )
     # ADR-074: advance the per-system cursors BEFORE the
     # ``fold_with_systems`` re-fold so each cursor points
@@ -224,6 +226,7 @@ async def append_system_outgoing(
     agent_id: str,
     *,
     return_events: bool = False,
+    systems: Sequence[WorldSystem] | None = None,
 ) -> list[Event] | None:
     """Invoke every system with the post-fold World and
     append the resulting events to the log.
@@ -271,7 +274,7 @@ async def append_system_outgoing(
     # one with a fresh ``uuid4()`` (the bug the dispatcher
     # fix closes). Systems that need to emit events
     # during their tick MUST read the middleware as-is.
-    for system in dispatcher._systems:
+    for system in dispatcher._systems if systems is None else systems:
         sys_name = _system_name(system)
         # Record the (system, agent) pair as a runner for
         # cursor advancement. We track the agent the

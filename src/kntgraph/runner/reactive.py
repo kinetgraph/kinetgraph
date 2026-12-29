@@ -132,6 +132,16 @@ if TYPE_CHECKING:
 logger = structlog.get_logger()
 
 
+def _has_pending_work(system: object) -> bool:
+    """True when ``system`` reports queued work (ADR-096 §2.3).
+
+    The third trigger: a system that queued results in an earlier drain
+    has to run even on a tick with no new events.
+    """
+    probe = getattr(system, "has_pending_work", None)
+    return bool(probe()) if callable(probe) else False
+
+
 def _anchor_event(correlation: CorrelationContext) -> Event:
     """Build a synthetic anchor ``Event`` from a stored
     correlation so the dispatcher's idle-tick path can
@@ -362,7 +372,7 @@ class ReactiveDispatcher:
         if tool_ttls is not None and not any(
             isinstance(s, ToolCallTTLSweeperSystem) for s in self._systems
         ):
-            self._systems.append(ToolCallTTLSweeperSystem())
+            self._systems.append(ToolCallTTLSweeperSystem(ttl=tool_ttls))
         if world_store is None:
             if redis is None:
                 raise ValueError(
@@ -398,6 +408,13 @@ class ReactiveDispatcher:
         # ``track_agent`` proactively.
         self._rediscovery_interval_seconds: float = rediscovery_interval_seconds
         self._next_rediscovery_at: float = 0.0
+        # ADR-096: the cadence bookkeeping of the time-driven systems.
+        # ``_next_due_at`` is keyed by ``id(system)`` and advanced to
+        # ``now + interval_s`` after a run (fixed step, no catch-up);
+        # ``_tick_due`` is the set of system ids due on the current tick,
+        # computed once per tick (not per agent).
+        self._next_due_at: dict[int, float] = {}
+        self._tick_due: frozenset[int] = frozenset()
         self._bootstrapped: bool = False
         self._running = False
         self._task: asyncio.Task | None = None
@@ -490,47 +507,57 @@ class ReactiveDispatcher:
         """
         self._tracked_agents.add(agent_id)
 
-    def _has_unconsumed_work(self) -> bool:
-        """
-        True when at least one registered system has
-        unconsumed work from a prior async drain.
+    def _begin_tick(self) -> None:
+        """Compute, once per tick, which time-driven systems are due.
 
-        The lookup system (``SolutionLookupSystem``)
-        queues synthetic completions in
-        ``_pending_results`` on ``run_pending_lookups``;
-        the next ``__call__`` is the one that surfaces
-        them. Without this check, an idle tick
-        (no new events in the log) would skip the
-        systems and the queued completion would
-        never be appended to the EventLog.
-
-        Duck-typed: any system with a non-empty
-        ``_pending_results`` list is considered to
-        have unconsumed work. This matches the
-        :class:`SolutionLookupSystem` contract
-        (ADR-049 §2.1) and any future
-        ``WorldSystem`` that follows the same
-        sync-pump / async-drain shape.
+        A system that declares ``interval_s`` runs when its deadline
+        passes, and its next deadline is ``now + interval_s`` -- a fixed
+        step with no catch-up, so a sweep slower than its interval never
+        accumulates (ADR-096 §2.5). The set is computed here, once per
+        tick, because the per-agent path must not re-evaluate it (a
+        cyclic system would run once per agent).
         """
+        now = time.monotonic()
+        due: set[int] = set()
         for system in self._systems:
-            pending = getattr(system, "_pending_results", None)
-            if pending:
-                return True
-        return False
+            interval = getattr(system, "interval_s", None)
+            if interval is None:
+                continue
+            key = id(system)
+            if now >= self._next_due_at.get(key, now):
+                due.add(key)
+                self._next_due_at[key] = now + interval
+        self._tick_due = frozenset(due)
 
-    def _should_run_systems_on_idle_tick(self) -> bool:
-        """True when an idle tick (no new events) still
-        needs to invoke the systems. Two reasons:
+    def _systems_for_agent(self, *, has_new_events: bool) -> tuple[WorldSystem, ...]:
+        """The systems this agent's dispatch runs on the current tick.
 
-        - ``tool_ttls`` is set: the TTL sweeper may
-          have orphan requests to evict.
-        - some system has unconsumed ``_pending_results``
-          (the lookup system contract, ADR-049).
-
-        Pulled out of ``_dispatch_for_agent`` so the
-        per-agent path stays flat (CC ≤ 5).
+        A time-driven system runs only when it is due (the tick-level
+        set); an event-driven system -- one that declares no
+        ``interval_s`` -- runs when the agent has new events or when it
+        reports pending work.
         """
-        return self._tool_ttls is not None or self._has_unconsumed_work()
+        selected: list[WorldSystem] = []
+        for system in self._systems:
+            if id(system) in self._tick_due:
+                selected.append(system)
+                continue
+            if getattr(system, "interval_s", None) is not None:
+                continue
+            if has_new_events or _has_pending_work(system):
+                selected.append(system)
+        return tuple(selected)
+
+    def _next_due_in(self) -> float:
+        """Seconds until the next time-driven system is due.
+
+        ``inf`` when no time-driven system has a pending deadline, which
+        leaves the fallback interval as the only bound on the blocking
+        read.
+        """
+        now = time.monotonic()
+        pending = [at - now for at in self._next_due_at.values() if at > now]
+        return min(pending) if pending else float("inf")
 
     async def dispatch_once(self) -> int:
         """
@@ -547,6 +574,7 @@ class ReactiveDispatcher:
             self._bootstrapped = True
             self._next_rediscovery_at = now + self._rediscovery_interval_seconds
 
+        self._begin_tick()
         sem = asyncio.Semaphore(50)
 
         async def _dispatch_sem(aid: str) -> int:
@@ -615,8 +643,9 @@ class ReactiveDispatcher:
         new_events, new_last_stream_id = await _fetch_new_events_fn(
             self, agent_id, ckpt.last_stream_id
         )
+        selected = self._systems_for_agent(has_new_events=bool(new_events))
         if not new_events:
-            if not self._should_run_systems_on_idle_tick():
+            if not selected:
                 return 0
             # No new events from the log; still run
             # the systems (the TTL sweeper may have
@@ -651,6 +680,7 @@ class ReactiveDispatcher:
                         last_stream_id=ckpt.last_stream_id,
                         new_event_count=0,
                         new_events=[],
+                        systems=selected,
                     )
                 finally:
                     correlation_middleware.clear()
@@ -662,14 +692,15 @@ class ReactiveDispatcher:
                     last_stream_id=ckpt.last_stream_id,
                     new_event_count=0,
                     new_events=[],
+                    systems=selected,
                 )
             return 0
 
         world, new_event_count = _fold_with_filter_fn(self, ckpt.world, new_events)
-        if new_event_count == 0 and self._tool_ttls is None:
-            # If all events were filtered out, and no TTL sweeper is active,
-            # we don't need to run systems. We still save the checkpoint so
-            # the cursor advances past the filtered events.
+        if new_event_count == 0 and not selected:
+            # Every event was filtered out and no system has to run on this
+            # tick. We still save the checkpoint so the cursor advances
+            # past the filtered events.
             await _save_checkpoint_fn(self, agent_id, world, new_last_stream_id)
             return 0
 
@@ -712,6 +743,7 @@ class ReactiveDispatcher:
                 new_last_stream_id,
                 new_event_count,
                 new_events,
+                systems=selected,
             )
         finally:
             correlation_middleware.clear()
@@ -802,7 +834,8 @@ class ReactiveDispatcher:
             await asyncio.sleep(self._interval)
             return
 
-        block_ms = max(100, int(self._fallback_interval * 1000) - 500)
+        horizon = min(self._fallback_interval, self._next_due_in())
+        block_ms = max(100, int(horizon * 1000) - 500)
         try:
             new_cursors, _wake_events = await self._log.subscribe(
                 self._subscribable_agents(),
@@ -834,6 +867,7 @@ class ReactiveDispatcher:
         self._subscribe_cursors.update(new_cursors)
         self._last_activity_at = time.monotonic()
         if new_cursors:
+            self._begin_tick()
             woken_agents = list(new_cursors.keys())
             sem = asyncio.Semaphore(50)
 
