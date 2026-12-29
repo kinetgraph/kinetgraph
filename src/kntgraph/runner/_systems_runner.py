@@ -25,9 +25,10 @@ dispatcher passes ``self`` so the functions can read its
 
 from __future__ import annotations
 
+import time
 from collections.abc import Awaitable, Sequence
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from kntgraph.core.event import Event
 from kntgraph.core.system import WorldSystem
@@ -190,6 +191,7 @@ async def run_systems_and_persist(
     system_events = await append_system_outgoing(
         dispatcher, world, agent_id, return_events=True, systems=systems
     )
+    dispatcher._next_check_at[agent_id] = _next_check_at(dispatcher, world, agent_id)
     # ADR-074: advance the per-system cursors BEFORE the
     # ``fold_with_systems`` re-fold so each cursor points
     # at the last event the world has SEEN at the moment
@@ -218,6 +220,29 @@ async def run_systems_and_persist(
     # was the dominant idle payload of the dispatcher.
     if new_event_count > 0 or system_events:
         await save_checkpoint(dispatcher, agent_id, world, last_stream_id)
+
+
+def _next_check_at(
+    dispatcher: ReactiveDispatcher, world: World, agent_id: str
+) -> float:
+    """The monotonic time of the earliest deadline any system reports.
+
+    ``inf`` when no system has a deadline for this agent, which lets the
+    dispatcher skip it on the next idle tick without loading its World
+    (ADR-096 §5).
+    """
+    soonest: float | None = None
+    for system in dispatcher._systems:
+        probe = getattr(system, "seconds_until_next_deadline", None)
+        if not callable(probe):
+            continue
+        seconds = cast("float | None", probe(world, agent_id))
+        if seconds is None:
+            continue
+        soonest = seconds if soonest is None else min(soonest, seconds)
+    if soonest is None:
+        return float("inf")
+    return time.monotonic() + max(soonest, 0.0)
 
 
 def _selected_systems(

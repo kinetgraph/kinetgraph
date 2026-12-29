@@ -16,7 +16,7 @@ event and is deduped by the EventLog's idempotency check.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 from kntgraph.core.cadence import derive_interval_s
@@ -35,6 +35,49 @@ if TYPE_CHECKING:
     from kntgraph.core.world.world import World
 
 __all__ = ["SagaTimeoutSystem"]
+
+
+def _seconds_until_next_saga_deadline(
+    configs: Mapping[str, SagaConfig],
+    now: datetime,
+    world: World,
+    agent_id: str,
+) -> float | None:
+    """Seconds until ``agent_id``'s next saga deadline, or ``None``.
+
+    ``None`` means this system enforces no deadline for the agent, so the
+    dispatcher can keep it out of the sweep.
+    """
+    view = world.get_agent(agent_id)
+    if view is None:
+        return None
+    saga = view.get_component(SagaProgressComponent)
+    if saga is None or saga.direction != "forward":
+        return None
+    config = configs.get(saga.saga_name)
+    if config is None:
+        return None
+    return (_next_saga_deadline(config, saga, now) - now).total_seconds()
+
+
+def _next_saga_deadline(
+    config: SagaConfig,
+    saga: SagaProgressComponent,
+    now: datetime,
+) -> datetime:
+    """The earliest deadline ``config`` imposes on ``saga``.
+
+    The saga-level timeout plus every human step whose approval is still
+    awaited.
+    """
+    deadlines = [saga.started_at + timedelta(milliseconds=config.saga_timeout_ms)]
+    for step_cfg in config.steps:
+        awaiting_at = saga.awaiting_approval_at.get(step_cfg.name)
+        if awaiting_at is not None and step_cfg.approval_timeout_ms is not None:
+            deadlines.append(
+                awaiting_at + timedelta(milliseconds=step_cfg.approval_timeout_ms)
+            )
+    return min(deadlines)
 
 
 class SagaTimeoutSystem:
@@ -85,6 +128,17 @@ class SagaTimeoutSystem:
                 if step.approval_timeout_ms is not None
             )
         return derive_interval_s(deadlines_s)
+
+    def seconds_until_next_deadline(self, world: World, agent_id: str) -> float | None:
+        """Seconds until this agent's next saga deadline (ADR-096 §5).
+
+        ``None`` when the agent has no forward saga this system enforces a
+        deadline for -- the dispatcher then keeps the agent out of the
+        sweep instead of loading its World to find out.
+        """
+        return _seconds_until_next_saga_deadline(
+            self._configs, self._now(), world, agent_id
+        )
 
     def __call__(self, world: World) -> list[Event]:
         now = self._now()

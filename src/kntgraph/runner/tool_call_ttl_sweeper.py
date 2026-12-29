@@ -223,6 +223,35 @@ class ToolCallTTLSweeperSystem:
             [self._ttl.default_ttl_seconds, *self._ttl.per_tool_ttls.values()]
         )
 
+    def seconds_until_next_deadline(
+        self,
+        world: World | Mapping[str, AgentView],
+        agent_id: str,
+    ) -> float | None:
+        """Seconds until this agent's next request expires (ADR-096 §5).
+
+        ``None`` when the agent has no unresolved request, so the
+        dispatcher can keep it out of the sweep without loading its World.
+        """
+        if isinstance(world, World):
+            view = world.get_agent(agent_id)
+        else:
+            view = world.get(agent_id)
+        if view is None:
+            return None
+        requests = view.tool_requests
+        if not requests:
+            return None
+        completions = view.tool_completions
+        now = self._now or utcnow()
+        soonest: float | None = None
+        for request_id, request in requests.items():
+            if request.expires_at is None or request_id in completions:
+                continue
+            delta = (request.expires_at - now).total_seconds()
+            soonest = delta if soonest is None else min(soonest, delta)
+        return soonest
+
     def __call__(
         self,
         world: World | Mapping[str, AgentView],

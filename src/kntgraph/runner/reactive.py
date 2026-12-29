@@ -83,7 +83,7 @@ from ..core.system import WorldSystem
 from ..core.world.components import ToolCallTTL
 from ..infra.redis._prefix import namespaced, validate_prefix
 from ..infra.redis._transport import TRANSPORT_ERRORS
-from ..infra.world_checkpoint import IncrementalWorldStore
+from ..infra.world_checkpoint import IncrementalWorldStore, WorldCheckpoint
 from ..stream.event_log import EventLog
 from ._checkpoint_io import (
     bootstrap_agents as _bootstrap_agents_fn,
@@ -415,6 +415,11 @@ class ReactiveDispatcher:
         # computed once per tick (not per agent).
         self._next_due_at: dict[int, float] = {}
         self._tick_due: frozenset[int] = frozenset()
+        # ADR-096 §5: the monotonic time of the earliest deadline any system
+        # reported for an agent on its last sweep (``inf`` = nothing pending).
+        # An idle agent whose deadline is still in the future is skipped
+        # without loading its World.
+        self._next_check_at: dict[str, float] = {}
         self._bootstrapped: bool = False
         self._running = False
         self._task: asyncio.Task | None = None
@@ -548,6 +553,90 @@ class ReactiveDispatcher:
                 selected.append(system)
         return tuple(selected)
 
+    async def _run_idle(
+        self,
+        agent_id: str,
+        ckpt: WorldCheckpoint,
+        selected: tuple[WorldSystem, ...],
+    ) -> None:
+        """Run ``selected`` on an idle tick, preserving the flow correlation.
+
+        No new events from the log; the systems still run (a due sweeper may
+        have orphans to evict, or a system may have queued work from a prior
+        async drain -- ADR-049). The fold is a no-op and the cursor is not
+        advanced. The correlation comes from the agent's view (the projection
+        keeps it in sync with the EventLog), so ``continue_from`` mints a
+        fresh ``span_id`` while keeping the ``correlation_id``.
+        """
+        from kntgraph.core.event import correlation_middleware
+
+        last_view = ckpt.world.get_agent(agent_id)
+        last_corr = last_view.last_event_correlation if last_view is not None else None
+        if last_corr is not None:
+            correlation_middleware.continue_from(_anchor_event(last_corr))
+            try:
+                await _run_systems_and_persist_fn(
+                    self,
+                    agent_id=agent_id,
+                    world=ckpt.world,
+                    last_stream_id=ckpt.last_stream_id,
+                    new_event_count=0,
+                    new_events=[],
+                    systems=selected,
+                )
+            finally:
+                correlation_middleware.clear()
+            return
+        await _run_systems_and_persist_fn(
+            self,
+            agent_id=agent_id,
+            world=ckpt.world,
+            last_stream_id=ckpt.last_stream_id,
+            new_event_count=0,
+            new_events=[],
+            systems=selected,
+        )
+
+    async def _load_agent(
+        self, agent_id: str
+    ) -> tuple[WorldCheckpoint, list[Event], str] | None:
+        """The agent's checkpoint and its new events, or ``None`` to skip it.
+
+        The cheap cursor probe comes first (ADR-068 §3.5 P5b): an agent
+        with no new events and nothing due never needs its World loaded
+        (ADR-096 §5). A store without a cursor key falls back to the full
+        load, as before the cursor split.
+        """
+        probe = getattr(self._world_store, "load_cursor", None)
+        cursor = await probe(agent_id) if probe is not None else None
+        if cursor is None:
+            ckpt = await self._world_store.load(agent_id)
+            new_events, new_last_stream_id = await _fetch_new_events_fn(
+                self, agent_id, ckpt.last_stream_id
+            )
+            return ckpt, new_events, new_last_stream_id
+        new_events, new_last_stream_id = await _fetch_new_events_fn(
+            self, agent_id, cursor
+        )
+        if not new_events and not self._agent_needs_a_sweep(agent_id):
+            return None
+        ckpt = await self._world_store.load(agent_id)
+        return ckpt, new_events, new_last_stream_id
+
+    def _agent_needs_a_sweep(self, agent_id: str) -> bool:
+        """True when an idle tick has to load this agent's World (ADR-096 §5).
+
+        Pending work is in-memory, so it needs no World. The cyclic
+        deadlines come from the cache the agent's last sweep left behind;
+        an agent that was never swept is swept once.
+        """
+        if any(_has_pending_work(system) for system in self._systems):
+            return True
+        deadline = self._next_check_at.get(agent_id)
+        if deadline is None:
+            return True
+        return deadline <= time.monotonic()
+
     def _next_due_in(self) -> float:
         """Seconds until the next time-driven system is due.
 
@@ -639,61 +728,15 @@ class ReactiveDispatcher:
         """
         from kntgraph.core.event import correlation_middleware
 
-        ckpt = await self._world_store.load(agent_id)
-        new_events, new_last_stream_id = await _fetch_new_events_fn(
-            self, agent_id, ckpt.last_stream_id
-        )
+        loaded = await self._load_agent(agent_id)
+        if loaded is None:
+            return 0
+        ckpt, new_events, new_last_stream_id = loaded
         selected = self._systems_for_agent(has_new_events=bool(new_events))
         if not new_events:
             if not selected:
                 return 0
-            # No new events from the log; still run
-            # the systems (the TTL sweeper may have
-            # orphan requests to evict, or a
-            # ``WorldSystem`` may have queued work
-            # from a prior async drain that has not
-            # yet been surfaced -- ADR-049). The
-            # fold is a no-op; the cursor is not
-            # advanced (we did not consume any new
-            # stream entries).
-            #
-            # Correlation: load the last event's
-            # correlation from the agent's view (the
-            # projection keeps it in sync with the
-            # EventLog; the dispatcher does NOT need
-            # to re-read the EventLog for the audit
-            # chain). ``continue_from`` mints a fresh
-            # ``span_id`` (this tick is a new
-            # operation) but keeps the
-            # ``correlation_id``.
-            last_view = ckpt.world.get_agent(agent_id)
-            last_corr = (
-                last_view.last_event_correlation if last_view is not None else None
-            )
-            if last_corr is not None:
-                correlation_middleware.continue_from(_anchor_event(last_corr))
-                try:
-                    await _run_systems_and_persist_fn(
-                        self,
-                        agent_id=agent_id,
-                        world=ckpt.world,
-                        last_stream_id=ckpt.last_stream_id,
-                        new_event_count=0,
-                        new_events=[],
-                        systems=selected,
-                    )
-                finally:
-                    correlation_middleware.clear()
-            else:
-                await _run_systems_and_persist_fn(
-                    self,
-                    agent_id=agent_id,
-                    world=ckpt.world,
-                    last_stream_id=ckpt.last_stream_id,
-                    new_event_count=0,
-                    new_events=[],
-                    systems=selected,
-                )
+            await self._run_idle(agent_id, ckpt, selected)
             return 0
 
         world, new_event_count = _fold_with_filter_fn(self, ckpt.world, new_events)
