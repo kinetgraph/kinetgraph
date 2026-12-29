@@ -103,7 +103,19 @@ A second dispatcher *type* (reactive vs cyclic) would not fix this. It would dup
 
 ---
 
-## 5. Breaking changes
+## 5. Impact on Redis load
+
+Measured against the current implementation, with **N** tracked agents:
+
+- **A sweep costs N x (`GET` of the pickled World checkpoint + `XRANGE`).** The pipeline is per agent and each agent's world lives in its own checkpoint, so this is unchanged by this ADR.
+- **The derived cadence is never lower than the fallback interval.** The policy clamps at `CADENCE_CEILING_S = 5 s` and `KNT_FALLBACK_POLL_INTERVAL` defaults to `5 s`, so the common case (a 300 s saga timeout, a 300 s TTL) sweeps exactly as often as today. A tight deadline sweeps *more* often: a 4 s approval timeout derives a 1 s cadence, five times the current rate.
+- **What does drop is the work per sweep.** Today an idle tick runs *every* system for *every* agent whenever the TTL sweeper is installed (an LLM-calling role system included). After this change an idle tick runs only the due systems plus any system reporting pending work. The round-trips stay; the CPU and the side effects per sweep fall.
+
+The O(N) cost of a sweep is pre-existing and out of scope here. The follow-up that addresses it: after each sweep a system reports the earliest deadline it found per agent (or "nothing pending"), the dispatcher caches `next_check_at` per agent, and the next sweep loads only the agents whose deadline has passed -- O(agents with a pending deadline) instead of O(N). `load_cursor` (the cheap ~20-byte probe, ADR-068 §3.5 P5b) does not help this path, which needs the World.
+
+---
+
+## 6. Breaking changes
 
 **API: none in the first delivery.**
 
@@ -120,7 +132,7 @@ A second dispatcher *type* (reactive vs cyclic) would not fix this. It would dup
 
 ---
 
-## 6. Delivery
+## 7. Delivery
 
 One PR, framework-only:
 
