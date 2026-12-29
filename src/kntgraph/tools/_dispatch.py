@@ -102,9 +102,19 @@ async def dispatch_to_tool(
     # the params dict so the factory can extract the class: the
     # contract is ``__call__(sync_fn, idempotency_key, params)``
     # and the helper reads tool_cls from that dict.
+    from kntgraph.tools.executors import AsyncInProcFactory as _AsyncInProcFactory
     from kntgraph.tools.executors import default_factory_for as _default_factory_for
+    from kntgraph.tools.executors import (
+        warn_auto_promoted_once as _warn_auto_promoted_once,
+    )
 
     default_factory = _default_factory_for(tool_cls, pool=pool)
+    if isinstance(default_factory, _AsyncInProcFactory):
+        # The tool reached the in-proc factory without declaring it
+        # (ADR-078 §7.4). This is the only place that knows: a host
+        # that registered a factory explicitly took branch 1 and is
+        # never warned.
+        _warn_auto_promoted_once(tool_cls)
     return await default_factory(
         _invoke_tool_sync,
         idempotency_key,

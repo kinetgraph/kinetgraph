@@ -170,9 +170,8 @@ class AsyncInProcFactory:
     """
 
     def __init__(self) -> None:
-        """The factory is stateless: the warning dedup lives at
-        module level (``_WARNED_AUTO_PROMOTION``) so it survives
-        the fresh instance the default path builds per dispatch.
+        """The factory is stateless: it holds nothing per dispatch, so
+        the default path can build a fresh instance per message.
         """
 
     async def __call__(
@@ -186,7 +185,6 @@ class AsyncInProcFactory:
         # tool's coroutine directly on the running event loop.
         del sync_fn  # explicit acknowledgement: ignored
         tool_cls = _extract_tool_cls(tool_params)
-        _warn_auto_promoted_once(tool_cls)
         result = await tool_cls().invoke(
             idempotency_key=idempotency_key,
             **_strip_internal_keys(tool_params),
@@ -201,9 +199,16 @@ class AsyncInProcFactory:
 _WARNED_AUTO_PROMOTION: set[type] = set()
 
 
-def _warn_auto_promoted_once(tool_cls: type) -> None:
-    """Warn once per tool class per process that the tool
-    reached ``AsyncInProcFactory`` without declaring it."""
+def warn_auto_promoted_once(tool_cls: type) -> None:
+    """Warn once per tool class per process that the tool reached
+    ``AsyncInProcFactory`` without declaring it.
+
+    Called by ``dispatch_to_tool`` from its default branch, which is
+    where the auto-promotion decision is made. A host that registered
+    an ``executor_factory`` explicitly never reaches it -- the factory
+    itself stays silent, so registering the strategy the warning asks
+    for is not itself a warning.
+    """
     if tool_cls in _WARNED_AUTO_PROMOTION:
         return
     _WARNED_AUTO_PROMOTION.add(tool_cls)
