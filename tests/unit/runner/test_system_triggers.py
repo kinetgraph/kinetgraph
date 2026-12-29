@@ -27,6 +27,7 @@ from kntgraph.core.event import CorrelationContext, Event
 from kntgraph.core.world import World
 from kntgraph.core.world.components import ToolCallTTL
 from kntgraph.infra.redis import RedisEventLogAdapter
+from kntgraph.runner import _agent_tick
 from kntgraph.runner import reactive as reactive_module
 from kntgraph.runner.reactive import ReactiveDispatcher
 from kntgraph.runner.tool_call_ttl_sweeper import ToolCallTTLSweeperSystem
@@ -204,10 +205,10 @@ async def test_the_next_deadline_bounds_the_blocking_read(clock) -> None:
 
     await dispatcher.dispatch_once()
 
-    assert dispatcher._next_due_in() == pytest.approx(10.0, abs=0.5)
+    assert _agent_tick.next_due_in(dispatcher) == pytest.approx(10.0, abs=0.5)
 
     clock["offset"] += 4.0
-    assert dispatcher._next_due_in() == pytest.approx(6.0, abs=0.5)
+    assert _agent_tick.next_due_in(dispatcher) == pytest.approx(6.0, abs=0.5)
 
 
 # ---------------------------------------------------------------------------

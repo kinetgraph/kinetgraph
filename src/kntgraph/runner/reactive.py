@@ -73,7 +73,6 @@ import asyncio
 import contextlib
 import time
 from collections.abc import Callable, Mapping
-from datetime import UTC
 from typing import TYPE_CHECKING
 
 import structlog
@@ -83,13 +82,28 @@ from ..core.system import WorldSystem
 from ..core.world.components import ToolCallTTL
 from ..infra.redis._prefix import namespaced, validate_prefix
 from ..infra.redis._transport import TRANSPORT_ERRORS
-from ..infra.world_checkpoint import IncrementalWorldStore, WorldCheckpoint
+from ..infra.world_checkpoint import IncrementalWorldStore
 from ..stream.event_log import EventLog
-from ._checkpoint_io import (
-    bootstrap_agents as _bootstrap_agents_fn,
+from ._agent_tick import (
+    anchor_event as _anchor_event_fn,
+)
+from ._agent_tick import (
+    begin_tick as _begin_tick_fn,
+)
+from ._agent_tick import (
+    load_agent as _load_agent_fn,
+)
+from ._agent_tick import (
+    next_due_in as _next_due_in_fn,
+)
+from ._agent_tick import (
+    run_idle as _run_idle_fn,
+)
+from ._agent_tick import (
+    systems_for_agent as _systems_for_agent_fn,
 )
 from ._checkpoint_io import (
-    fetch_new_events as _fetch_new_events_fn,
+    bootstrap_agents as _bootstrap_agents_fn,
 )
 from ._checkpoint_io import (
     save_checkpoint as _save_checkpoint_fn,
@@ -130,41 +144,6 @@ if TYPE_CHECKING:
     from .reactive_extensions import WorldProjection
 
 logger = structlog.get_logger()
-
-
-def _has_pending_work(system: WorldSystem) -> bool:
-    """True when ``system`` reports queued work (ADR-096 §2.3).
-
-    The third trigger: a system that queued results in an earlier drain
-    has to run even on a tick with no new events.
-    """
-    probe = getattr(system, "has_pending_work", None)
-    return bool(probe()) if callable(probe) else False
-
-
-def _anchor_event(correlation: CorrelationContext) -> Event:
-    """Build a synthetic anchor ``Event`` from a stored
-    correlation so the dispatcher's idle-tick path can
-    pass it to ``correlation_middleware.continue_from``.
-
-    The Event's ``event_id`` is irrelevant to
-    ``continue_from`` (only the correlation metadata
-    flows); we mint a fresh UUID per call so two
-    consecutive idle ticks don't share an anchor id
-    (this keeps the audit chain's per-event ids unique
-    if a downstream system ever logs them).
-    """
-    from datetime import datetime
-    from uuid import uuid4
-
-    return Event.create(
-        event_type="knt.dispatcher.anchor",
-        agent_id="_dispatcher_",
-        event_class="lifecycle",
-        correlation=correlation,
-        event_id=uuid4(),
-        timestamp=datetime.now(tz=UTC),
-    )
 
 
 def _last_domain_correlation(events: list[Event]) -> CorrelationContext | None:
@@ -512,142 +491,6 @@ class ReactiveDispatcher:
         """
         self._tracked_agents.add(agent_id)
 
-    def _begin_tick(self) -> None:
-        """Compute, once per tick, which time-driven systems are due.
-
-        A system that declares ``interval_s`` runs when its deadline
-        passes, and its next deadline is ``now + interval_s`` -- a fixed
-        step with no catch-up, so a sweep slower than its interval never
-        accumulates (ADR-096 §2.5). The set is computed here, once per
-        tick, because the per-agent path must not re-evaluate it (a
-        cyclic system would run once per agent).
-        """
-        now = time.monotonic()
-        due: set[int] = set()
-        for system in self._systems:
-            interval = getattr(system, "interval_s", None)
-            if interval is None:
-                continue
-            key = id(system)
-            if now >= self._next_due_at.get(key, now):
-                due.add(key)
-                self._next_due_at[key] = now + interval
-        self._tick_due = frozenset(due)
-
-    def _systems_for_agent(self, *, has_new_events: bool) -> tuple[WorldSystem, ...]:
-        """The systems this agent's dispatch runs on the current tick.
-
-        A time-driven system runs only when it is due (the tick-level
-        set); an event-driven system -- one that declares no
-        ``interval_s`` -- runs when the agent has new events or when it
-        reports pending work.
-        """
-        selected: list[WorldSystem] = []
-        for system in self._systems:
-            if id(system) in self._tick_due:
-                selected.append(system)
-                continue
-            if getattr(system, "interval_s", None) is not None:
-                continue
-            if has_new_events or _has_pending_work(system):
-                selected.append(system)
-        return tuple(selected)
-
-    async def _run_idle(
-        self,
-        agent_id: str,
-        ckpt: WorldCheckpoint,
-        selected: tuple[WorldSystem, ...],
-    ) -> None:
-        """Run ``selected`` on an idle tick, preserving the flow correlation.
-
-        No new events from the log; the systems still run (a due sweeper may
-        have orphans to evict, or a system may have queued work from a prior
-        async drain -- ADR-049). The fold is a no-op and the cursor is not
-        advanced. The correlation comes from the agent's view (the projection
-        keeps it in sync with the EventLog), so ``continue_from`` mints a
-        fresh ``span_id`` while keeping the ``correlation_id``.
-        """
-        from kntgraph.core.event import correlation_middleware
-
-        last_view = ckpt.world.get_agent(agent_id)
-        last_corr = last_view.last_event_correlation if last_view is not None else None
-        if last_corr is not None:
-            correlation_middleware.continue_from(_anchor_event(last_corr))
-            try:
-                await _run_systems_and_persist_fn(
-                    self,
-                    agent_id=agent_id,
-                    world=ckpt.world,
-                    last_stream_id=ckpt.last_stream_id,
-                    new_event_count=0,
-                    new_events=[],
-                    systems=selected,
-                )
-            finally:
-                correlation_middleware.clear()
-            return
-        await _run_systems_and_persist_fn(
-            self,
-            agent_id=agent_id,
-            world=ckpt.world,
-            last_stream_id=ckpt.last_stream_id,
-            new_event_count=0,
-            new_events=[],
-            systems=selected,
-        )
-
-    async def _load_agent(
-        self, agent_id: str
-    ) -> tuple[WorldCheckpoint, list[Event], str] | None:
-        """The agent's checkpoint and its new events, or ``None`` to skip it.
-
-        The cheap cursor probe comes first (ADR-068 §3.5 P5b): an agent
-        with no new events and nothing due never needs its World loaded
-        (ADR-096 §5). A store without a cursor key falls back to the full
-        load, as before the cursor split.
-        """
-        probe = getattr(self._world_store, "load_cursor", None)
-        cursor = await probe(agent_id) if probe is not None else None
-        if cursor is None:
-            ckpt = await self._world_store.load(agent_id)
-            new_events, new_last_stream_id = await _fetch_new_events_fn(
-                self, agent_id, ckpt.last_stream_id
-            )
-            return ckpt, new_events, new_last_stream_id
-        new_events, new_last_stream_id = await _fetch_new_events_fn(
-            self, agent_id, cursor
-        )
-        if not new_events and not self._agent_needs_a_sweep(agent_id):
-            return None
-        ckpt = await self._world_store.load(agent_id)
-        return ckpt, new_events, new_last_stream_id
-
-    def _agent_needs_a_sweep(self, agent_id: str) -> bool:
-        """True when an idle tick has to load this agent's World (ADR-096 §5).
-
-        Pending work is in-memory, so it needs no World. The cyclic
-        deadlines come from the cache the agent's last sweep left behind;
-        an agent that was never swept is swept once.
-        """
-        if any(_has_pending_work(system) for system in self._systems):
-            return True
-        deadline = self._next_check_at.get(agent_id)
-        if deadline is None:
-            return True
-        return deadline <= time.monotonic()
-
-    def _next_due_in(self) -> float:
-        """Seconds until the next time-driven system is due.
-
-        ``inf`` when no time-driven system has a pending deadline, which
-        leaves the fallback interval as the only bound on the blocking
-        read.
-        """
-        now = time.monotonic()
-        pending = [at - now for at in self._next_due_at.values() if at > now]
-        return min(pending) if pending else float("inf")
-
     async def dispatch_once(self) -> int:
         """
         Polls the log once for new events and dispatches them.
@@ -663,7 +506,7 @@ class ReactiveDispatcher:
             self._bootstrapped = True
             self._next_rediscovery_at = now + self._rediscovery_interval_seconds
 
-        self._begin_tick()
+        _begin_tick_fn(self)
         sem = asyncio.Semaphore(50)
 
         async def _dispatch_sem(aid: str) -> int:
@@ -728,15 +571,15 @@ class ReactiveDispatcher:
         """
         from kntgraph.core.event import correlation_middleware
 
-        loaded = await self._load_agent(agent_id)
+        loaded = await _load_agent_fn(self, agent_id)
         if loaded is None:
             return 0
         ckpt, new_events, new_last_stream_id = loaded
-        selected = self._systems_for_agent(has_new_events=bool(new_events))
+        selected = _systems_for_agent_fn(self, has_new_events=bool(new_events))
         if not new_events:
             if not selected:
                 return 0
-            await self._run_idle(agent_id, ckpt, selected)
+            await _run_idle_fn(self, agent_id, ckpt, selected)
             return 0
 
         world, new_event_count = _fold_with_filter_fn(self, ckpt.world, new_events)
@@ -772,7 +615,7 @@ class ReactiveDispatcher:
             view = world.get_agent(agent_id)
             last_corr = view.last_event_correlation if view is not None else None
         if last_corr is not None:
-            correlation_middleware.continue_from(_anchor_event(last_corr))
+            correlation_middleware.continue_from(_anchor_event_fn(last_corr))
         else:
             # No correlation available (first-ever tick on
             # a fresh agent with no events). Mint a fresh
@@ -877,7 +720,7 @@ class ReactiveDispatcher:
             await asyncio.sleep(self._interval)
             return
 
-        horizon = min(self._fallback_interval, self._next_due_in())
+        horizon = min(self._fallback_interval, _next_due_in_fn(self))
         block_ms = max(100, int(horizon * 1000) - 500)
         try:
             new_cursors, _wake_events = await self._log.subscribe(
@@ -910,7 +753,7 @@ class ReactiveDispatcher:
         self._subscribe_cursors.update(new_cursors)
         self._last_activity_at = time.monotonic()
         if new_cursors:
-            self._begin_tick()
+            _begin_tick_fn(self)
             woken_agents = list(new_cursors.keys())
             sem = asyncio.Semaphore(50)
 
