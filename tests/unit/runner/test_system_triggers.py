@@ -247,6 +247,32 @@ def test_the_saga_timeout_system_clamps_a_tiny_deadline_to_the_floor() -> None:
     assert system.interval_s == pytest.approx(0.1)
 
 
+def test_the_auto_installed_sweeper_receives_the_dispatcher_ttl() -> None:
+    """The dispatcher hands its ``tool_ttls`` to the sweeper it installs.
+
+    Without the wiring the sweeper cannot derive a cadence and falls back
+    to the ceiling, so this pins the parameter actually being used.
+    """
+    client = fakeredis.aioredis.FakeRedis(decode_responses=False)
+    log = EventLog(RedisEventLogAdapter(client=client))
+    dispatcher = ReactiveDispatcher(
+        log=log,
+        systems=[],
+        projections=[],
+        redis=client,
+        tool_ttls=ToolCallTTL(default_ttl_seconds=8.0),
+    )
+
+    sweeper = next(
+        system
+        for system in dispatcher.systems
+        if isinstance(system, ToolCallTTLSweeperSystem)
+    )
+
+    # 8 s / 4 = 2 s -- the ceiling (5 s) would mean the TTL never arrived.
+    assert sweeper.interval_s == pytest.approx(2.0)
+
+
 def test_the_ttl_sweeper_derives_its_interval_from_its_ttl() -> None:
     """The TTL it enforces drives the sweep rate; no TTL keeps the ceiling."""
     with_ttl = ToolCallTTLSweeperSystem(ttl=ToolCallTTL(default_ttl_seconds=8.0))
