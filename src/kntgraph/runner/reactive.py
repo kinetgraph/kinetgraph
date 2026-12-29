@@ -132,7 +132,7 @@ if TYPE_CHECKING:
 logger = structlog.get_logger()
 
 
-def _has_pending_work(system: object) -> bool:
+def _has_pending_work(system: WorldSystem) -> bool:
     """True when ``system`` reports queued work (ADR-096 §2.3).
 
     The third trigger: a system that queued results in an earlier drain

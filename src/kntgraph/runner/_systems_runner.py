@@ -220,6 +220,19 @@ async def run_systems_and_persist(
         await save_checkpoint(dispatcher, agent_id, world, last_stream_id)
 
 
+def _selected_systems(
+    dispatcher: ReactiveDispatcher,
+    systems: Sequence[WorldSystem] | None,
+) -> Sequence[WorldSystem]:
+    """The systems to run: the caller's selection, or every registered one.
+
+    The legacy / test path calls ``append_system_outgoing`` without a
+    selection and expects every system to run; the dispatcher's per-agent
+    path (ADR-096) passes only the systems its trigger selected.
+    """
+    return dispatcher._systems if systems is None else systems
+
+
 async def append_system_outgoing(
     dispatcher: ReactiveDispatcher,
     world: World,
@@ -274,7 +287,7 @@ async def append_system_outgoing(
     # one with a fresh ``uuid4()`` (the bug the dispatcher
     # fix closes). Systems that need to emit events
     # during their tick MUST read the middleware as-is.
-    for system in dispatcher._systems if systems is None else systems:
+    for system in _selected_systems(dispatcher, systems):
         sys_name = _system_name(system)
         # Record the (system, agent) pair as a runner for
         # cursor advancement. We track the agent the
