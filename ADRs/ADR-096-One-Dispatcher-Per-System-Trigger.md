@@ -60,7 +60,7 @@ A second dispatcher *type* (reactive vs cyclic) would not fix this. It would dup
 
 6. **The wake deadline follows the cadence.** `block_ms = min(fallback, next due)`, so a cyclic system's cadence does not depend on the fallback interval, and the loop wakes *more* often when something is due — never less. No path in this decision makes the dispatcher slower to react to an event.
 
-7. **Due-times are evaluated per tick, not per agent.** Systems run per agent today (`run_systems_and_persist(agent_id, world)`); the set of due systems is computed once per tick and passed down, otherwise a cyclic system would run N times per tick.
+7. **Due-times are evaluated once per tick, not per agent.** Systems run per agent today (`run_systems_and_persist(agent_id, world)`), so a due system still runs once per tracked agent -- that is required, because each agent's world has to be swept. What happens once per tick is the *evaluation*: `_begin_tick` computes the due set and advances the deadlines, so the cadence does not drift with the number of tracked agents. Evaluating per agent would advance `next_due_at` on the first agent and leave the others out of the run.
 
 8. **The tick floor is opt-in and off by default.** `min_tick_interval_s = 0` until the natural tick rate under burst is measured. When enabled it bounds CPU in cascades, but it caps ingestion throughput (ticks/s × events per batch), so it is never a default.
 
