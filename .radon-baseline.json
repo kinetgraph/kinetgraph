@@ -2472,32 +2472,47 @@
     },
     "src/kntgraph/concordos/saga/_timeout_system.py:class:SagaTimeoutSystem": {
       "complexity": 4,
+      "lineno": 83,
+      "rank": "A"
+    },
+    "src/kntgraph/concordos/saga/_timeout_system.py:function:_next_saga_deadline": {
+      "complexity": 4,
+      "lineno": 63,
+      "rank": "A"
+    },
+    "src/kntgraph/concordos/saga/_timeout_system.py:function:_seconds_until_next_saga_deadline": {
+      "complexity": 5,
       "lineno": 40,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_timeout_system.py:method:__call__": {
       "complexity": 6,
-      "lineno": 89,
+      "lineno": 143,
       "rank": "B"
     },
     "src/kntgraph/concordos/saga/_timeout_system.py:method:__init__": {
       "complexity": 1,
-      "lineno": 62,
+      "lineno": 105,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_timeout_system.py:method:_approval_timeout_events": {
       "complexity": 6,
-      "lineno": 144,
+      "lineno": 198,
       "rank": "B"
     },
     "src/kntgraph/concordos/saga/_timeout_system.py:method:_saga_timeout_event": {
       "complexity": 1,
-      "lineno": 111,
+      "lineno": 165,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_timeout_system.py:method:interval_s": {
       "complexity": 4,
-      "lineno": 72,
+      "lineno": 115,
+      "rank": "A"
+    },
+    "src/kntgraph/concordos/saga/_timeout_system.py:method:seconds_until_next_deadline": {
+      "complexity": 1,
+      "lineno": 132,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_trigger.py:class:SagaTriggerSystem": {
@@ -7667,32 +7682,37 @@
     },
     "src/kntgraph/runner/_systems_runner.py:function:_advance_cursors_in_world": {
       "complexity": 10,
-      "lineno": 75,
+      "lineno": 76,
       "rank": "B"
     },
     "src/kntgraph/runner/_systems_runner.py:function:_call_system": {
       "complexity": 1,
-      "lineno": 45,
+      "lineno": 46,
       "rank": "A"
+    },
+    "src/kntgraph/runner/_systems_runner.py:function:_next_check_at": {
+      "complexity": 6,
+      "lineno": 225,
+      "rank": "B"
     },
     "src/kntgraph/runner/_systems_runner.py:function:_selected_systems": {
       "complexity": 2,
-      "lineno": 223,
+      "lineno": 248,
       "rank": "A"
     },
     "src/kntgraph/runner/_systems_runner.py:function:_system_name": {
       "complexity": 1,
-      "lineno": 63,
+      "lineno": 64,
       "rank": "A"
     },
     "src/kntgraph/runner/_systems_runner.py:function:append_system_outgoing": {
       "complexity": 11,
-      "lineno": 236,
+      "lineno": 261,
       "rank": "C"
     },
     "src/kntgraph/runner/_systems_runner.py:function:run_systems_and_persist": {
       "complexity": 7,
-      "lineno": 123,
+      "lineno": 124,
       "rank": "B"
     },
     "src/kntgraph/runner/metrics/prometheus.py:class:PrometheusMetricsSink": {
@@ -7760,114 +7780,129 @@
       "lineno": 209,
       "rank": "C"
     },
+    "src/kntgraph/runner/reactive.py:method:_agent_needs_a_sweep": {
+      "complexity": 4,
+      "lineno": 626,
+      "rank": "A"
+    },
     "src/kntgraph/runner/reactive.py:method:_begin_tick": {
       "complexity": 4,
-      "lineno": 510,
+      "lineno": 515,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:_dispatch_for_agent": {
-      "complexity": 10,
-      "lineno": 604,
+      "complexity": 9,
+      "lineno": 693,
       "rank": "B"
     },
     "src/kntgraph/runner/reactive.py:method:_has_subscribable_agents": {
       "complexity": 1,
-      "lineno": 903,
+      "lineno": 946,
+      "rank": "A"
+    },
+    "src/kntgraph/runner/reactive.py:method:_load_agent": {
+      "complexity": 5,
+      "lineno": 600,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:_load_views": {
       "complexity": 6,
-      "lineno": 937,
+      "lineno": 980,
       "rank": "B"
     },
     "src/kntgraph/runner/reactive.py:method:_loop": {
       "complexity": 5,
-      "lineno": 772,
+      "lineno": 815,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:_maybe_emit_heartbeat": {
       "complexity": 3,
-      "lineno": 908,
+      "lineno": 951,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:_next_due_in": {
       "complexity": 4,
-      "lineno": 551,
+      "lineno": 640,
+      "rank": "A"
+    },
+    "src/kntgraph/runner/reactive.py:method:_run_idle": {
+      "complexity": 3,
+      "lineno": 556,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:_subscribable_agents": {
       "complexity": 3,
-      "lineno": 893,
+      "lineno": 936,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:_systems_for_agent": {
       "complexity": 6,
-      "lineno": 532,
+      "lineno": 537,
       "rank": "B"
     },
     "src/kntgraph/runner/reactive.py:method:_wake_once": {
       "complexity": 9,
-      "lineno": 807,
+      "lineno": 850,
       "rank": "B"
     },
     "src/kntgraph/runner/reactive.py:method:add_projection": {
       "complexity": 1,
-      "lineno": 490,
+      "lineno": 495,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:add_system": {
       "complexity": 1,
-      "lineno": 487,
+      "lineno": 492,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:dead_lettered_tasks": {
       "complexity": 1,
-      "lineno": 1075,
+      "lineno": 1118,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:detect_and_recover": {
       "complexity": 1,
-      "lineno": 1108,
+      "lineno": 1151,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:dispatch_once": {
       "complexity": 4,
-      "lineno": 562,
+      "lineno": 651,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:in_flight_tasks": {
       "complexity": 1,
-      "lineno": 967,
+      "lineno": 1010,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:stale_tasks": {
       "complexity": 1,
-      "lineno": 991,
+      "lineno": 1034,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:start": {
       "complexity": 2,
-      "lineno": 752,
+      "lineno": 795,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:stop": {
       "complexity": 2,
-      "lineno": 763,
+      "lineno": 806,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:stuck_in_queue": {
       "complexity": 2,
-      "lineno": 1017,
+      "lineno": 1060,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:systems": {
       "complexity": 1,
-      "lineno": 484,
+      "lineno": 489,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py:method:track_agent": {
       "complexity": 1,
-      "lineno": 502,
+      "lineno": 507,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive_extensions.py:class:MemoryHydrationProjection": {
@@ -7962,12 +7997,12 @@
     },
     "src/kntgraph/runner/tool_call_ttl_sweeper.py:function:_stable_failure_event_id": {
       "complexity": 3,
-      "lineno": 480,
+      "lineno": 509,
       "rank": "A"
     },
     "src/kntgraph/runner/tool_call_ttl_sweeper.py:method:__call__": {
       "complexity": 11,
-      "lineno": 226,
+      "lineno": 255,
       "rank": "C"
     },
     "src/kntgraph/runner/tool_call_ttl_sweeper.py:method:__init__": {
@@ -7977,18 +8012,23 @@
     },
     "src/kntgraph/runner/tool_call_ttl_sweeper.py:method:_build_failed_event": {
       "complexity": 3,
-      "lineno": 399,
+      "lineno": 428,
       "rank": "A"
     },
     "src/kntgraph/runner/tool_call_ttl_sweeper.py:method:_route_to_dlq": {
       "complexity": 2,
-      "lineno": 322,
+      "lineno": 351,
       "rank": "A"
     },
     "src/kntgraph/runner/tool_call_ttl_sweeper.py:method:interval_s": {
       "complexity": 2,
       "lineno": 213,
       "rank": "A"
+    },
+    "src/kntgraph/runner/tool_call_ttl_sweeper.py:method:seconds_until_next_deadline": {
+      "complexity": 9,
+      "lineno": 226,
+      "rank": "B"
     },
     "src/kntgraph/security/__init__.py:class:KeyRegistry": {
       "complexity": 2,
@@ -9938,7 +9978,7 @@
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_timeout_system.py": {
-      "mi": 65.40292706675477,
+      "mi": 60.426150134425086,
       "rank": "A"
     },
     "src/kntgraph/concordos/saga/_trigger.py": {
@@ -10630,7 +10670,7 @@
       "rank": "A"
     },
     "src/kntgraph/runner/_systems_runner.py": {
-      "mi": 43.86297741833867,
+      "mi": 45.29333479742515,
       "rank": "A"
     },
     "src/kntgraph/runner/metrics/__init__.py": {
@@ -10642,7 +10682,7 @@
       "rank": "A"
     },
     "src/kntgraph/runner/reactive.py": {
-      "mi": 32.69073520942053,
+      "mi": 31.291557566013815,
       "rank": "A"
     },
     "src/kntgraph/runner/reactive_extensions.py": {
@@ -10658,7 +10698,7 @@
       "rank": "A"
     },
     "src/kntgraph/runner/tool_call_ttl_sweeper.py": {
-      "mi": 44.31176504179041,
+      "mi": 44.096707473883576,
       "rank": "A"
     },
     "src/kntgraph/security/__init__.py": {
