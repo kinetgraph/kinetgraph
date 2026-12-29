@@ -6,6 +6,15 @@ SPDX-License-Identifier: Apache-2.0
 
 # Concordo Bundle Format — Implementation Reference
 
+> **Superseded by [ADR-093](../ADRs/ADR-093-Declarative-Agent-Loader-Definition-Implementation-Split.md).**
+> The legacy Concordo bundle loader (`concordos._loader`, `concordos.schemas`,
+> `concordos._mini_lang`, `concordos._spec_registry`, and
+> `ConcordoCatalog.from_yaml/from_json/from_dict`) has been removed in favour
+> of the declarative agent loader (`load_agent_yaml`, `load_agent_json`,
+> `load_agent_dict`, and `knt agent validate`). See
+> [declarative_agent_modelling.md](./declarative_agent_modelling.md).
+> This document is preserved for historical reference only.
+
 This document is the **implementation reference** for the
 Concordo bundle format defined in
 [ADR-073](./ADR-073-Concordo-Bundle-Format.md). The ADR

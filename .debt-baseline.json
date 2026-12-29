@@ -543,12 +543,6 @@
       "line": 50
     },
     {
-      "path": "src/kntgraph/concordos/_loader.py",
-      "kind": "bare-object",
-      "detail": "object",
-      "line": 226
-    },
-    {
       "path": "src/kntgraph/concordos/base.py",
       "kind": "stub-body",
       "detail": "Specification.is_satisfied_by",
