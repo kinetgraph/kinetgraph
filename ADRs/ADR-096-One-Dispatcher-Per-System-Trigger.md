@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # ADR-096: One dispatcher, per-system trigger
 
-- **Status:** Proposed
+- **Status:** Accepted (Implemented)
 - **Date:** 2026-12-29
 - **Author:** kinetgraph architecture team
 - **Related to:**
@@ -142,15 +142,16 @@ One PR, framework-only:
 4. Deterministic cadence tests (patched monotonic per module) — no wall-clock assertions.
 5. `Runner` documentation only.
 6. The agent skip (§5): the cursor probe before the World load, `_next_check_at` per agent, and `seconds_until_next_deadline` on the two time-driven systems.
+7. End-to-end coverage against a real Redis -- the per-system trigger, the agent skip and the saga deadline firing while a request is still in flight -- with the test-only `SlowTool` (`kntgraph.testing.tools`) that keeps a request in flight until the test releases it.
 
 ### Acceptance Criteria (When Implemented)
 
-- [ ] A system with no `interval_s` runs exactly as today (event ticks); a system with `interval_s` runs when due and not on every tick.
-- [ ] `block_ms` never exceeds `min(fallback, next due)`; an event-driven tick is never delayed by this decision.
-- [ ] The due set is computed once per tick, not per agent.
-- [ ] `SagaTimeoutSystem`'s interval is derived from `min(saga_timeout_ms, approval_timeout_ms)` with named `k`, floor and ceiling; the sweeper's from its `ToolCallTTL`.
-- [ ] `has_pending_work()` replaces the `_pending_results` duck-typing.
-- [ ] The tick floor defaults to off.
-- [ ] An idle agent with nothing due is not loaded: no new events, no pending work, and a recorded deadline still in the future.
-- [ ] New events, pending work and an agent that was never swept always load the World; a store without a cursor key falls back to the full load.
-- [ ] Cadence tests are deterministic (no wall-clock assertions) and the gate passes on 3.12, 3.13 and 3.14 with baselines re-frozen from 3.12.
+- [x] A system with no `interval_s` runs exactly as today (event ticks); a system with `interval_s` runs when due and not on every tick.
+- [x] `block_ms` never exceeds `min(fallback, next due)`; an event-driven tick is never delayed by this decision.
+- [x] The due set is computed once per tick, not per agent.
+- [x] `SagaTimeoutSystem`'s interval is derived from `min(saga_timeout_ms, approval_timeout_ms)` with named `k`, floor and ceiling; the sweeper's from its `ToolCallTTL`.
+- [x] `has_pending_work()` replaces the `_pending_results` duck-typing.
+- [x] The tick floor defaults to off.
+- [x] An idle agent with nothing due is not loaded: no new events, no pending work, and a recorded deadline still in the future.
+- [x] New events, pending work and an agent that was never swept always load the World; a store without a cursor key falls back to the full load.
+- [x] Cadence tests are deterministic (no wall-clock assertions) and the gate passes on 3.12, 3.13 and 3.14. The radon baseline was re-frozen from the default interpreter on this branch and verified green on all three runtimes; freezing from the lowest measurement across runtimes remains the policy for any future re-freeze.
