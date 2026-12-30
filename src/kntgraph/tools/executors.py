@@ -58,7 +58,6 @@ ADR-078 §12.
 from __future__ import annotations
 
 import asyncio
-import warnings
 from collections.abc import Awaitable, Mapping
 from concurrent.futures import ProcessPoolExecutor
 from typing import Any, cast
@@ -170,9 +169,7 @@ class AsyncInProcFactory:
     """
 
     def __init__(self) -> None:
-        """The factory is stateless: it holds nothing per dispatch, so
-        the default path can build a fresh instance per message.
-        """
+        """The factory is stateless: it holds nothing per dispatch."""
 
     async def __call__(
         self,
@@ -190,37 +187,6 @@ class AsyncInProcFactory:
             **_strip_internal_keys(tool_params),
         )
         return _result_to_tool_result(result)
-
-
-# ``PoolDeprecationWarning`` must fire once per (tool, process),
-# not once per factory instance (ADR-078 §7.4): the default path
-# builds a fresh factory on every dispatch, so an instance-scoped
-# dedup warned on every message.
-_WARNED_AUTO_PROMOTION: set[type] = set()
-
-
-def warn_auto_promoted_once(tool_cls: type) -> None:
-    """Warn once per tool class per process that the tool reached
-    ``AsyncInProcFactory`` without declaring it.
-
-    Called by ``dispatch_to_tool`` from its default branch, which is
-    where the auto-promotion decision is made. A host that registered
-    an ``executor_factory`` explicitly never reaches it -- the factory
-    itself stays silent, so registering the strategy the warning asks
-    for is not itself a warning.
-    """
-    if tool_cls in _WARNED_AUTO_PROMOTION:
-        return
-    _WARNED_AUTO_PROMOTION.add(tool_cls)
-    warnings.warn(
-        (
-            "Tool uses AsyncInProcFactory by default; "
-            "register executor_factory= explicitly to "
-            "pin the strategy (ADR-078)."
-        ),
-        PoolDeprecationWarning,
-        stacklevel=3,
-    )
 
 
 class ProcessPoolFactory:

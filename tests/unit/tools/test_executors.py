@@ -149,10 +149,6 @@ class TestAsyncInProcFactory:
         ``dispatch_to_tool``; ``test_dispatch_auto_promotion.py`` pins it
         there (ADR-078 §7.4).
         """
-        from kntgraph.tools import executors as executors_mod
-
-        executors_mod._WARNED_AUTO_PROMOTION.discard(AsyncEcho)
-
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
             params: dict[str, Any] = {"__tool_cls__": AsyncEcho}

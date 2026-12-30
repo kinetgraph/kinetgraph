@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from kntgraph.core.result import Ok, Result
-from kntgraph.tools import executors as executors_mod
+from kntgraph.tools import _default_dispatch
 from kntgraph.tools._dispatch import dispatch_to_tool
 from kntgraph.tools.executors import (
     AsyncInProcFactory,
@@ -74,7 +74,7 @@ def _pool_warnings(
 
 def test_the_default_branch_warns_once_per_tool() -> None:
     """An undeclared async tool warns once, however many messages it serves."""
-    executors_mod._WARNED_AUTO_PROMOTION.discard(AsyncEcho)
+    _default_dispatch._WARNED_AUTO_PROMOTION.discard(AsyncEcho)
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -86,8 +86,8 @@ def test_the_default_branch_warns_once_per_tool() -> None:
 
 def test_two_distinct_tools_each_warn_once() -> None:
     """The dedup is keyed by tool class, not by the process alone."""
-    executors_mod._WARNED_AUTO_PROMOTION.discard(AsyncEcho)
-    executors_mod._WARNED_AUTO_PROMOTION.discard(OtherAsyncEcho)
+    _default_dispatch._WARNED_AUTO_PROMOTION.discard(AsyncEcho)
+    _default_dispatch._WARNED_AUTO_PROMOTION.discard(OtherAsyncEcho)
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -99,7 +99,7 @@ def test_two_distinct_tools_each_warn_once() -> None:
 
 def test_an_explicitly_registered_in_proc_factory_never_warns() -> None:
     """A host that pinned the strategy the warning asks for stays silent."""
-    executors_mod._WARNED_AUTO_PROMOTION.discard(AsyncEcho)
+    _default_dispatch._WARNED_AUTO_PROMOTION.discard(AsyncEcho)
 
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -110,7 +110,7 @@ def test_an_explicitly_registered_in_proc_factory_never_warns() -> None:
 
 def test_an_explicitly_registered_process_pool_factory_never_warns() -> None:
     """The same holds for the other built-in factory."""
-    executors_mod._WARNED_AUTO_PROMOTION.discard(SyncEcho)
+    _default_dispatch._WARNED_AUTO_PROMOTION.discard(SyncEcho)
     pool = ThreadPoolExecutor(max_workers=1)
 
     try:
