@@ -86,27 +86,27 @@ quietly start accepting it.
 
 ## Definition of Done
 
-- [ ] **D1** — `runtime()` refuses a declared domain surface that excludes the component its FSM governs; an empty surface and a matching surface still derive.
+- [x] **D1** — `runtime()` refuses a declared domain surface that excludes the component its FSM governs; an empty surface and a matching surface still derive.
   - check: `uv run pytest tests/agents/unit/test_agent_domain_surface.py`
-- [ ] **D2** — ADR-088 records that the surface is enforced at derivation and is not a read boundary.
+- [x] **D2** — ADR-088 records that the surface is enforced at derivation and is not a read boundary.
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_adr_088_records_the_domain_surface_enforcement_point`
-- [ ] **D3** — A definition file declaring a request port with no guarded transition fails at load time with the dotted path of the port; a guarded one loads.
+- [x] **D3** — A definition file declaring a request port with no guarded transition fails at load time with the dotted path of the port; a guarded one loads.
   - check: `uv run pytest tests/agents/unit/test_agent_loader_request_ports.py`
-- [ ] **D4** — The loader's tool-coherence error names `policy.allowed_tools`, not the removed `persona`.
+- [x] **D4** — The loader's tool-coherence error names `policy.allowed_tools`, not the removed `persona`.
   - check: `uv run pytest tests/agents/unit/test_agent_loader_request_ports.py::test_tool_coherence_error_names_the_policy_field`
-- [ ] **D5** — A definition file carrying `param_map` is refused and the error names the key.
+- [x] **D5** — A definition file carrying `param_map` is refused and the error names the key.
   - check: `uv run pytest tests/agents/unit/test_agent_loader_request_ports.py::test_param_map_is_refused_and_named`
-- [ ] **D6** — `ConcordoCatalog` raises on a duplicate name; distinct names still install.
+- [x] **D6** — `ConcordoCatalog` raises on a duplicate name; distinct names still install.
   - check: `uv run pytest tests/unit/concordos/test_catalog.py`
-- [ ] **D7** — `verify_fleet(strict=True)` rejects an agent that declares no interface; the default mode stays permissive.
+- [x] **D7** — `verify_fleet(strict=True)` rejects an agent that declares no interface; the default mode stays permissive.
   - check: `uv run pytest tests/agents/unit/test_agent_strict_topology.py`
-- [ ] **D8** — `knt agent validate --strict` fails a fleet that declares no interface and accepts a declared one.
+- [x] **D8** — `knt agent validate --strict` fails a fleet that declares no interface and accepts a declared one.
   - check: `uv run pytest tests/unit/cli/test_agent_validate_robustness.py`
-- [ ] **D9** — ADR-069 and ADR-090 record the amended contracts, and the CLI guide documents `--strict`.
+- [x] **D9** — ADR-069 and ADR-090 record the amended contracts, and the CLI guide documents `--strict`.
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py`
-- [ ] **D10** — The debt inventory is unchanged: no new entry of any kind.
+- [x] **D10** — The debt inventory is unchanged: no new entry of any kind.
   - check: `uv run pytest tests/architecture/test_debt_inventory.py`
-- [ ] **D11** — Complexity sits at the original baseline and pyright is clean.
+- [x] **D11** — Complexity sits at the original baseline and pyright is clean.
   - check: `uv run python scripts/ci.py --only complexity`
   - check: `uv run python scripts/ci.py --only pyright`
 - [ ] **D12** — The full gate passes.
@@ -122,6 +122,18 @@ quietly start accepting it.
   every touched file is measured before the next full run.
 - `docs/tasks/*.md` is scanned for broken relative links by the debt
   inventory, so every link in this plan resolves.
+- The complexity gate has no tolerance, and two edits this task made
+  tripped it: shortening a docstring by one line in `cli/_scanner.py`
+  lowered its MI by 0.015, and a single `if strict:` grew
+  `verify_fleet`'s cyclomatic complexity from 3 to 4. Both were
+  resolved in the code -- the docstring kept its three lines, the
+  branch moved behind a `required` flag on a new helper -- and the
+  baseline was never touched.
+- F3 needed no code. The schema already refuses `param_map`; the test
+  written in the red-tests commit pins it.
+- Moving the Protocol and the catalog into `concordos/_catalog.py`
+  raised `concordos/__init__.py` from exactly its baseline MI to 100,
+  which is what made the fail-fast change affordable there.
 - The red tests are the specification: each one fails today for the
   reason its module docstring states, and passes when its phase lands.
   Tests named `*_still_*` are guards -- green today, and they must stay
