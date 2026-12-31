@@ -154,7 +154,7 @@ the `agents` namespace.
 ### `roles` — pure ECS components and intent resolution
 
 - [`kntgraph.agents.role_systems`](src/kntgraph/agents/role_systems/)
-  — `RoleComponent` (persona, instructions, allowed tools data), `IntentComponent` (pending intent state, correlation context), and `IntentResolutionSystem` (pure resolution system).
+  — `RoleComponent` (the agent's tool policy), `IntentComponent` (pending intent state, correlation context), and `IntentResolutionSystem` (pure resolution system).
 - Note: The legacy LLM role wrappers (`SemanticRoutingRole`, `SummarizerRole`, `PlannerRole`, `PersonalizedRole`) are deprecated in favor of this pure ECS data component model (ADR-039).
 
 ### `tools` — vertical tool adapters

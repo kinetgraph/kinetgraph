@@ -11,7 +11,7 @@ from typing import cast
 import fakeredis.aioredis
 import pytest
 
-from kntgraph.agents import AgentDefinition, RoleSpec
+from kntgraph.agents import AgentDefinition, ToolPolicy
 from kntgraph.agents._loader_schemas import (
     FSMConfigSchema,
     SagaConfigSchema,
@@ -40,8 +40,7 @@ class _OrderComp(DomainComponent):
 def _sample_definition() -> AgentDefinition:
     return AgentDefinition(
         name="checkout",
-        persona=RoleSpec(
-            persona="checkout",
+        policy=ToolPolicy(
             allowed_tools=("reserve_inventory", "release_inventory"),
         ),
         fsm=FSMConfig(

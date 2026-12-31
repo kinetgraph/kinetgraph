@@ -8,7 +8,7 @@ This example shows the **new modelling style** the framework
 settled on while closing DEBT.md §2.42:
 
   1. An agent is **declared as data** — one frozen dataclass
-     that names the persona, the capability policy, the state
+     that names the capability policy, the state
      machine and the workflow.
   2. The runtime is **derived** from that declaration, never
      hand-wired at each call site.
@@ -40,7 +40,7 @@ this example demonstrates.
 
 ## What the example shows
 
-  1. **One declaration per agent** — the persona, the tool
+  1. **One declaration per agent** — the tool
      allow-list, the FSM and the Saga declared together.
   2. **The derived runtime** — ``AgentRuntime`` carries the
      live systems and projections; the declaration keeps no
@@ -68,7 +68,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from kntgraph.agents import AgentDefinition, RoleSpec
+from kntgraph.agents import AgentDefinition, ToolPolicy
 from kntgraph.concordos.base import Specification, StepContext
 from kntgraph.concordos.fsm import (
     BusinessFSMConcordo,
@@ -216,8 +216,7 @@ ORDER_SAGA = SagaConfig(
 
 ORDER_AGENT = AgentDefinition(
     name="order-fulfilment",
-    persona=RoleSpec(
-        persona="fulfilment",
+    policy=ToolPolicy(
         allowed_tools=(
             "reserve_inventory",
             "release_inventory",
@@ -227,7 +226,6 @@ ORDER_AGENT = AgentDefinition(
             "cancel_shipment",
         ),
     ),
-    role_event_type="role.assigned",
     fsm=BusinessFSMConcordo(config=ORDER_FSM),
     sagas=(WorkflowSagaConcordo(config=ORDER_SAGA),),
     domain_types=(OrderDomainComponent,),
@@ -303,17 +301,17 @@ def main() -> None:
 
     # The derivation requires an explicit scope: an unscoped role
     # projection would write this agent's tool policy onto every agent
-    # in the dispatcher. A persona archetype is the right scope for an
-    # agent that serves many instances of the same persona.
-    runtime = ORDER_AGENT.runtime(match_persona=True)
+    # in the dispatcher. The example serves five instances, so it names
+    # them.
+    order_ids = ("order-1", "order-2", "order-3", "order-4", "order-5")
+    runtime = ORDER_AGENT.runtime(agent_ids=order_ids)
 
     # ------------------------------------------------------------------
     # 1. The declaration derives the runtime.
     # ------------------------------------------------------------------
     _banner("1. The declaration derives the runtime")
     print(f"  agent:       {ORDER_AGENT.name}")
-    print(f"  persona:     {ORDER_AGENT.persona.persona}")
-    print(f"  tools:       {ORDER_AGENT.persona.allowed_tools}")
+    print(f"  tools:       {ORDER_AGENT.policy.allowed_tools}")
     print(f"  domain:      {[t.__name__ for t in ORDER_AGENT.domain_types]}")
     print(f"  systems:     {[type(s).__name__ for s in runtime.systems]}")
     print(f"  projections: {[type(p).__name__ for p in runtime.projections]}")

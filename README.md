@@ -14,7 +14,7 @@ in isolated workers. The result is an agent whose entire history is replayable,
 whose state is a pure function of events, and whose tool calls are at-most-once
 even under at-least-once delivery.
 
-An agent is **declared as data**: one frozen dataclass names its persona, its
+An agent is **declared as data**: one frozen dataclass names its capability policy, its
 capability policy, its state machine and its workflows. The framework derives
 the installable runtime from that declaration — no hand-wiring, no duplicated
 policy, and a dispatcher that knows nothing about agents (ADR-088).
@@ -22,7 +22,7 @@ policy, and a dispatcher that knows nothing about agents (ADR-088).
 ## When to use
 
 - You need agents whose decisions are **auditable and replayable** from first principles.
-- You want to **model an agent as data** — persona, tool policy, state machine and workflows declared once, with the runtime derived from the declaration.
+- You want to **model an agent as data** — tool policy, state machine and workflows declared once, with the runtime derived from the declaration.
 - You want to run **LLM calls in process-pool workers** so the event loop never blocks.
 - You need **idempotent tool execution** across retries and dispatcher restarts.
 - You want a **single Redis Stream** as the source of truth, with no separate state DB.
@@ -113,7 +113,7 @@ uv add "kntgraph[all-runtime]"  # everything above
 ## Model an agent
 
 An agent is **declared as data**, not wired by hand. One frozen
-dataclass carries everything the agent *is* — its persona, its
+dataclass carries everything the agent *is* — its capability policy, its
 capability policy, its state machine and its workflows — and the
 framework **derives** the runtime from that declaration
 ([ADR-088](ADRs/ADR-088-Declarative-Agent-Definition-over-Concordos.md)).
@@ -121,7 +121,7 @@ framework **derives** the runtime from that declaration
 ```python
 from dataclasses import dataclass
 
-from kntgraph.agents import AgentDefinition, RoleSpec
+from kntgraph.agents import AgentDefinition, ToolPolicy
 from kntgraph.concordos.base import Specification, StepContext
 from kntgraph.concordos.fsm import (
     BusinessFSMConcordo,
@@ -202,11 +202,9 @@ ORDER_SAGA = SagaConfig(
 # 5. The declaration — the only object the developer writes.
 ORDER_AGENT = AgentDefinition(
     name="order-fulfilment",
-    persona=RoleSpec(
-        persona="fulfilment",
+    policy=ToolPolicy(
         allowed_tools=("reserve_inventory", "charge_payment"),
     ),
-    role_event_type="role.assigned",
     fsm=BusinessFSMConcordo(config=ORDER_FSM),
     sagas=(WorkflowSagaConcordo(config=ORDER_SAGA),),
     domain_types=(OrderDomainComponent,),
@@ -227,8 +225,7 @@ runtime = ORDER_AGENT.runtime(agent_ids=("order-1",))
 # )
 ```
 
-The scope is mandatory — `agent_id`, `agent_ids` or
-`match_persona=True`. An unscoped role projection would write the
+The scope is mandatory — `agent_id` or `agent_ids`. An unscoped role projection would write the
 agent's capability policy onto every agent in the dispatcher.
 
 The runtime repeats **no** field of the declaration, so the two can
@@ -304,7 +301,7 @@ worker_manager.register(ReserveInventory)
 ```
 
 The tool's name appears in exactly one place — the agent's
-`RoleSpec.allowed_tools` — which the framework projects into
+`ToolPolicy.allowed_tools` — which the framework projects into
 `RoleComponent.allowed_tools`, the policy gate 2 of the three-gate
 model reads.
 
@@ -346,12 +343,12 @@ condition and the derived runtime — in
 
 | Capability | How it works |
 | --- | --- |
-| **Declarative agent model (ADR-088)** | `AgentDefinition` declares the persona, the capability policy, the FSM and the sagas; the framework derives the installable runtime (`AgentRuntime`) and projects `RoleComponent` from the role event stream. The dispatcher never learns the concept of an agent. |
+| **Declarative agent model (ADR-088)** | `AgentDefinition` declares the capability policy, the FSM and the sagas; the framework derives the installable runtime (`AgentRuntime`) and seeds `RoleComponent` from the declared policy. The dispatcher never learns the concept of an agent. |
 | **Replayable state** | `World` is a pure fold over the EventLog. Re-fold from event 0 to reproduce any past state exactly. |
 | **Portable business rules** | A `Specification` is a pure predicate over the carrier. The carrier is built in one place (`build_step_context`), so the same rule serves as an FSM guard and as a Saga skip condition. |
 | **At-most-once tools** | `idempotency_key` on every tool call deduplicates side effects across retries and restarts. |
 | **Non-blocking LLM** | Workers run in a `ProcessPoolExecutor`; the async event loop is never blocked by an LLM call. |
-| **Three-gate authorisation** | Role persona (gate 2) → per-tool ACL in `WorkerManager` (gate 1) → worker-level check (gate 3). |
+| **Three-gate authorisation** | The agent's tool policy (gate 2) → per-tool ACL in `WorkerManager` (gate 1) → worker-level check (gate 3). |
 | **Resilience primitives** | Circuit breaker, retry, bulkhead, timeout, fallback, and a Dead Letter Queue — all composable. |
 | **Durable checkpoints** | `ReactiveDispatcher` commits a Redis checkpoint *after* emitted events are durably appended, so a crash replays the same batch on restart. |
 | **Domain memory** | Fold domain events into frozen ECS `@dataclass` components attached to the `World` entity (no volatile sliding window required). |
@@ -434,7 +431,7 @@ kntgraph/
 │   ├── testing/     # Public test utilities (fakes, stubs)
 │   ├── cli/         # knt CLI — scaffold generator
 │   └── agents/      # Declarative agent model + LLM/PII adapters
-│       ├── _definition.py # RoleSpec, AgentDefinition
+│       ├── _definition.py # ToolPolicy, AgentDefinition
 │       ├── _runtime.py     # AgentRuntime, derive_runtime
 │       ├── _projection.py # RoleProjection
 │       ├── role_systems/  # ChatRoleSystem, PlannerRoleSystem, etc.

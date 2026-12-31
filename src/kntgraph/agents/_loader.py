@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 from pydantic import ValidationError
 
-from kntgraph.agents._definition import AgentDefinition, AgentInterface, RoleSpec
+from kntgraph.agents._definition import AgentDefinition, AgentInterface, ToolPolicy
 from kntgraph.agents._loader_schemas import (
     AgentDefinitionSchema,
     FSMConfigSchema,
@@ -193,7 +193,7 @@ def _assert_policy_coherence(schema: AgentDefinitionSchema) -> None:
         AgentLoaderError: When a referenced tool is not allowed, with
             the dotted path of the reference.
     """
-    allowed = frozenset(schema.persona.allowed_tools)
+    allowed = frozenset(schema.policy.allowed_tools)
     for saga_idx, saga in enumerate(schema.sagas):
         for step_idx, step in enumerate(saga.steps):
             base = f"sagas[{saga_idx}].steps[{step_idx}]"
@@ -257,11 +257,7 @@ def load_agent_dict(
     try:
         definition = AgentDefinition(
             name=schema.name,
-            persona=RoleSpec(
-                persona=schema.persona.name,
-                allowed_tools=tuple(schema.persona.allowed_tools),
-            ),
-            role_event_type=schema.role_event_type,
+            policy=ToolPolicy(allowed_tools=tuple(schema.policy.allowed_tools)),
             fsm=fsm_cfg,
             sagas=sagas,
             domain_types=domain_types,

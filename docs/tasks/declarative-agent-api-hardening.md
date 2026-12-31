@@ -409,11 +409,10 @@ refusal rule reads the consumer set F5b builds.
 ## Definition of Done
 
 - [x] **D1** — The derived role projection enforces the declared
-  tool policy on an in-scope agent that has no role event, and a
-  role event still overrides the seeded persona and instructions
-  - check: `uv run pytest tests/agents/unit/test_agent_policy_scope.py::test_role_projection_seeds_policy_without_a_role_event`
-  - check: `uv run pytest tests/agents/unit/test_agent_policy_scope.py::test_role_event_still_overrides_the_seeded_persona_and_instructions`
-  - check: `uv run pytest tests/agents/unit/test_agent_policy_scope.py::test_verifier_proves_the_policy_without_a_role_event`
+  tool policy on an in-scope agent view, and the contract verifier
+  proves a projection that fails to seed is a violation
+  - check: `uv run pytest tests/agents/unit/test_agent_policy_scope.py::test_role_projection_seeds_the_policy_on_an_in_scope_view`
+  - check: `uv run pytest tests/agents/unit/test_agent_policy_scope.py::test_verifier_proves_the_seeded_policy`
 - [x] **D2** — Deriving or installing a runtime without an
   explicit scope is refused, and a principal plus extra agent ids
   stays scoped to those ids
@@ -486,7 +485,7 @@ refusal rule reads the consumer set F5b builds.
   are live: ADR-039's status and the normative surface
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_adr_039_does_not_claim_implemented_for_removed_symbols`
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_normative_docs_do_not_present_removed_intent_symbols`
-- [ ] **D16** — The declaration is a tool policy: `ToolPolicy`
+- [x] **D16** — The declaration is a tool policy: `ToolPolicy`
   carries only `allowed_tools`, `AgentDefinition` declares `policy`
   and no `role_event_type`, and the loader accepts `policy` while
   rejecting `persona` and `role_event_type`
@@ -496,13 +495,13 @@ refusal rule reads the consumer set F5b builds.
   - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_the_loader_schema_rejects_a_persona_block`
   - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_the_loader_schema_rejects_a_role_event_type`
   - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_the_loader_schema_accepts_a_policy_block`
-- [ ] **D17** — There is no archetype and no role event: the
+- [x] **D17** — There is no archetype and no role event: the
   derivation refuses `match_persona`, and the projection seeds the
   policy without reading any event
   - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_the_derivation_rejects_the_removed_archetype_keyword`
   - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_the_projection_seeds_the_policy_without_reading_any_event`
   - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_gate_two_honours_the_seeded_policy`
-- [ ] **D18** — `RoleComponent` carries only the allow-list, and an
+- [x] **D18** — `RoleComponent` carries only the allow-list, and an
   old checkpoint restores into it by declared layout
   - check: `uv run pytest tests/unit/test_checkpoint_removal.py::test_role_component_carries_only_the_allow_list`
   - check: `uv run pytest tests/unit/test_checkpoint_removal.py::test_role_component_declares_its_layout_history`
@@ -593,14 +592,16 @@ refusal rule reads the consumer set F5b builds.
   amendment, ADR-093's example and responsibility table no longer show
   the agent-level version, and the guide's dataclass copy dropped the
   field.
-- **F4b is specified, not started.** C19 is settled: `role_systems`
-  is deprecated with a `DeprecationWarning` naming **v0.22.0** as the
-  removal target, and the rename is `RoleSpec` → `ToolPolicy` with
-  `AgentDefinition.persona` → `policy`. The red specs are
-  `tests/agents/unit/test_agent_policy_model.py` and
-  `tests/unit/test_checkpoint_removal.py`; the phase also has to
-  update `tests/unit/test_checkpoint_upgrade.py`, which constructs
-  `RoleComponent(persona=..., instructions=...)`.
+- **F4b step 2 landed (the role becomes a policy).** `RoleSpec` is
+  `ToolPolicy`, `AgentDefinition.persona` is `policy`, and
+  `role_event_type`, `match_persona` and the projection's event path
+  are gone: every derivation names its agents, and the projection
+  seeds the declared policy. `RoleComponent` lost `persona` and
+  `instructions`, which the declared layouts make safe for old
+  checkpoints; the gate-2 denial identifies the agent through the
+  event envelope. ADR-088, ADR-060 and ADR-005 carry dated
+  amendments. The last F4b item is the `role_systems` deprecation
+  (`DeprecationWarning`, removal target **v0.22.0**).
 - **Why C20 is opt-in.** `restore_with_defaults` is durability code
   and eight classes install it as their `__setstate__`. A wrong
   layout declaration would map values silently, so the routine must

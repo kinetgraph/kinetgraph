@@ -22,7 +22,7 @@ from kntgraph.agents import (
     AgentCapabilityRegistry,
     AgentDefinition,
     AgentLoaderError,
-    RoleSpec,
+    ToolPolicy,
     load_agent_dict,
 )
 from kntgraph.concordos.fsm import FSMConfig
@@ -35,7 +35,7 @@ def test_agent_definition_has_no_version_field() -> None:
     names = {field.name for field in dataclasses.fields(AgentDefinition)}
     assert "version" not in names
 
-    definition = AgentDefinition(name="checkout", persona=RoleSpec(persona="checkout"))
+    definition = AgentDefinition(name="checkout", policy=ToolPolicy())
     assert not hasattr(definition, "version")
 
 
@@ -44,7 +44,7 @@ def test_loader_rejects_a_top_level_version_key() -> None:
     payload = {
         "name": "checkout",
         "version": "1.0",
-        "persona": {"name": "checkout"},
+        "policy": {"allowed_tools": []},
     }
 
     with pytest.raises(AgentLoaderError, match="version"):
@@ -66,8 +66,8 @@ def test_fsm_and_saga_configs_keep_their_own_version() -> None:
 
 def test_verify_fleet_still_rejects_duplicate_agent_names() -> None:
     """Guard: without a version, the name is the identity -- and it is checked."""
-    first = AgentDefinition(name="checkout", persona=RoleSpec(persona="checkout"))
-    second = AgentDefinition(name="checkout", persona=RoleSpec(persona="checkout"))
+    first = AgentDefinition(name="checkout", policy=ToolPolicy())
+    second = AgentDefinition(name="checkout", policy=ToolPolicy())
 
     with pytest.raises(AgentContractViolation, match="Duplicate"):
         AgentContractVerifier.verify_fleet((first, second))

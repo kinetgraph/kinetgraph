@@ -579,7 +579,7 @@ def test_move_entity_diff_arch() -> None:
     # the archetype differs from the str-valued one.
     new_components = cast(
         "dict[str | type, object]",
-        {RoleComponent: RoleComponent(persona="new", instructions="x")},
+        {RoleComponent: RoleComponent()},
     )
     old_arch, new_arch = storage.move_entity("a-1", new_components)
 
@@ -1564,7 +1564,7 @@ def test_move_entity_diff_arch_cleans_up_old_archetype() -> None:
     # Move to a different archetype.
     new_components = cast(
         "dict[str | type, object]",
-        {RoleComponent: RoleComponent(persona="x", instructions="x")},
+        {RoleComponent: RoleComponent()},
     )
     storage.move_entity("a-1", new_components)
 
@@ -2022,7 +2022,7 @@ def test_move_entity_diff_arch_with_remaining_entities() -> None:
     # Move a-1 to a different archetype.
     new_components = cast(
         "dict[str | type, object]",
-        {RoleComponent: RoleComponent(persona="x", instructions="x")},
+        {RoleComponent: RoleComponent()},
     )
     storage.move_entity("a-1", new_components)
 
@@ -2048,7 +2048,7 @@ def test_move_entity_diff_arch_old_table_none() -> None:
 
     new_components = cast(
         "dict[str | type, object]",
-        {RoleComponent: RoleComponent(persona="x", instructions="x")},
+        {RoleComponent: RoleComponent()},
     )
     storage.move_entity("a-1", new_components)
 

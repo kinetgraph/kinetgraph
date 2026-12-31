@@ -7,10 +7,8 @@ from typing import Any
 
 @dataclass(frozen=True, slots=True)
 class RoleComponent:
-    """Semantic role for the generated project."""
+    """The agent's tool policy for the generated project."""
 
-    persona: str
-    instructions: str
     allowed_tools: list[str] = field(default_factory=list)
 
 

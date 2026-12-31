@@ -10,7 +10,7 @@ The `knt` CLI is the official scaffolding tool for Kinetgraph. It strictly enfor
 
 In this guide, we will learn how to use the CLI by building a **Weather Platform**. We will scaffold a new project, create a bounded context, generate pure Systems and impure Tools, declare the agent, and run it behind a Reactive Dispatcher.
 
-The CLI follows the **declarative agent model** ([ADR-088](../ADRs/ADR-088-Declarative-Agent-Definition-over-Concordos.md)): an agent is one `AgentDefinition` — persona, capability policy, state machine, workflows — and the framework derives the installable runtime from it. Two of the generated files (the agent declaration and the dispatcher) are *derived* from the context, so the CLI keeps them in sync as you add artifacts.
+The CLI follows the **declarative agent model** ([ADR-088](../ADRs/ADR-088-Declarative-Agent-Definition-over-Concordos.md)): an agent is one `AgentDefinition` — capability policy, state machine, workflows — and the framework derives the installable runtime from it. Two of the generated files (the agent declaration and the dispatcher) are *derived* from the context, so the CLI keeps them in sync as you add artifacts.
 
 ---
 
@@ -328,7 +328,7 @@ Fill in the transitions and the saga steps with your own rules. A guard is a `Sp
 
 ### 6. The Agent Declaration (L2 Security & Orchestration)
 
-The agent is **declared as data**. One frozen dataclass names the persona, the capability policy, the state machine and the workflows; the framework derives the installable runtime from it.
+The agent is **declared as data**. One frozen dataclass names the capability policy, the state machine and the workflows; the framework derives the installable runtime from it.
 
 ```bash
 uv run knt new agent weather.WeatherAgent
@@ -338,7 +338,7 @@ The CLI derives the declaration from what the context already holds — the tool
 
 ```python
 # src/weather_platform/contexts/weather/agents/weather_agent.py
-from kntgraph.agents import AgentDefinition, RoleSpec
+from kntgraph.agents import AgentDefinition, ToolPolicy
 
 from ..components.location_intent import LocationIntent
 from ..concordos.weather_fsm_concordo import WeatherFSMConcordo
@@ -347,11 +347,9 @@ from ..concordos.weather_saga_concordo import WeatherSagaConcordo
 
 WEATHER_AGENT = AgentDefinition(
     name="weather",
-    persona=RoleSpec(
-        persona="weather",
+    policy=ToolPolicy(
         allowed_tools=("open_meteo_api",),
     ),
-    role_event_type="role.assigned",
     fsm=WeatherFSMConcordo,
     sagas=(WeatherSagaConcordo,),
     domain_types=(LocationIntent,),
@@ -461,7 +459,7 @@ You have successfully used the `knt` CLI to build a scalable, production-ready M
 | `knt new event <context>.<name>` | Scaffolds an Event Factory with `TypedDict`. |
 | `knt new tool <context>.<name>` | Scaffolds an Impure Tool class (`@tool_worker`). |
 | `knt new sweep <context>.<name>` | Scaffolds a cyclic sweep (the `Runner`'s work). |
-| `knt new agent <context>.<name>` | Scaffolds the agent declaration (`AgentDefinition` + `RoleSpec`). |
+| `knt new agent <context>.<name>` | Scaffolds the agent declaration (`AgentDefinition` + `ToolPolicy`). |
 | `knt concordo add fsm <context>.<name>` | Scaffolds a `BusinessFSMConcordo` for an existing component. |
 | `knt concordo new saga <context>.<name>` | Scaffolds a `WorkflowSagaConcordo` from `--steps a:tool,b:tool`. |
 | `knt upgrade check` | Reports the generated files that drifted from the current templates. |
@@ -480,8 +478,7 @@ You have successfully used the `knt` CLI to build a scalable, production-ready M
 
 ```yaml
 name: order-fulfilment
-persona:
-  name: fulfilment
+policy:
   allowed_tools: [reserve_inventory, release_inventory, charge_payment, refund_payment]
 interface:
   inbound_events: [order.approved]
@@ -512,7 +509,7 @@ The command loads each file and runs the `AgentContractVerifier` suite: the tool
 | `--initial-state <state>` | The FSM's initial state, for the reachability check. |
 | `--mermaid` | Prints the fleet's event choreography as a Mermaid flowchart. |
 
-A definition whose saga references a tool outside `persona.allowed_tools`, or whose `Specification` argument does not match the declared field type, fails at load time with the dotted path of the offender.
+A definition whose saga references a tool outside `policy.allowed_tools`, or whose `Specification` argument does not match the declared field type, fails at load time with the dotted path of the offender.
 
 ---
 

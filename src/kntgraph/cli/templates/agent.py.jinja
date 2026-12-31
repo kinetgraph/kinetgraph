@@ -16,31 +16,25 @@ The ``Principal`` that authorises the agent's outbound requests
 is supplied by the host at install time.
 """
 
-from kntgraph.agents import AgentDefinition, AgentInterface, RoleSpec
+from kntgraph.agents import AgentDefinition, AgentInterface, ToolPolicy
 {% if local_imports %}
 {{ local_imports }}
 {%- endif %}
 
 {{ constant_name }} = AgentDefinition(
     name="{{ agent_name }}",
-    persona=RoleSpec(
-        persona="{{ persona }}",
+    policy=ToolPolicy(
         # The capability policy (ADR-088 §3.5): the names of the
         # tools this agent may request. It is projected into
         # ``RoleComponent.allowed_tools``, which is what gate 2 of
         # the three-gate model reads. An empty allow-list forbids
-        # every tool -- the role is installed, so the permissive
-        # fallback does not apply.
+        # every tool -- the component is installed, so the
+        # permissive fallback does not apply.
         allowed_tools={{ allowed_tools }},
     ),
     # External contract (ADR-090): intents/events consumed and
     # emitted by this agent across bounded contexts.
     interface=AgentInterface(),
-    # The event type that assigns the role at runtime. The
-    # framework's ``RoleProjection`` reads the persona and the
-    # instructions from the event payload; the capability policy
-    # always comes from the spec above.
-    role_event_type="{{ role_event_type }}",
     # The reactive cycle -- zero-token governance. ``None`` means
     # the agent declares no state machine.
     fsm={% if fsm_import %}{{ fsm_import.class_name }}{% else %}None{% endif %},

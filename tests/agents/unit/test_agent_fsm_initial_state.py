@@ -22,7 +22,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from kntgraph.agents import AgentDefinition, RoleSpec
+from kntgraph.agents import AgentDefinition, ToolPolicy
 from kntgraph.concordos.fsm import FSMConfig, FSMTransition
 from kntgraph.core.world import DomainComponent
 from kntgraph.testing import AgentContractVerifier, ContractViolation
@@ -45,7 +45,7 @@ class NoDefaultComponent(DomainComponent):
 def _definition(fsm: FSMConfig) -> AgentDefinition:
     return AgentDefinition(
         name="checkout",
-        persona=RoleSpec(persona="checkout"),
+        policy=ToolPolicy(),
         fsm=fsm,
     )
 

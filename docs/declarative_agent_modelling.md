@@ -21,25 +21,23 @@ which runs the whole model end to end.
 
 ### Move 1 — Declare the agent as data
 
-One frozen dataclass carries everything the agent *is*: its persona,
-its capability policy, its state machine, its workflows, and the
-domain types its rules read.
+One frozen dataclass carries everything the agent *is*: its capability
+policy, its state machine, its workflows, and the domain types its
+rules read.
 
 ```python
-from kntgraph.agents import AgentDefinition, RoleSpec
+from kntgraph.agents import AgentDefinition, ToolPolicy
 
 
 @dataclass(frozen=True, slots=True)
-class RoleSpec:
-    persona: str
+class ToolPolicy:
     allowed_tools: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class AgentDefinition:
     name: str
-    persona: RoleSpec
-    role_event_type: str = "role.assigned"
+    policy: ToolPolicy
     fsm: BusinessFSMConcordo | FSMConfig | None = None
     sagas: tuple[WorkflowSagaConcordo | SagaConfig, ...] = ()
     domain_types: tuple[type[DomainComponent], ...] = ()
@@ -61,8 +59,7 @@ The runtime is derived from the declaration by a method on it:
 runtime = definition.runtime(agent_ids=("order-1",))
 ```
 
-The scope is **mandatory**: `agent_id`, `agent_ids`, or
-`match_persona=True`. An unscoped role projection would write the
+The scope is **mandatory**: `agent_id` or `agent_ids`. An unscoped role projection would write the
 agent's capability policy onto every agent in the dispatcher, and the
 last projection registered would silently win.
 
@@ -262,16 +259,14 @@ world: that would make every guard an O(N) scan over the fleet.
 
 ## 4. Authorisation — one policy, two gates
 
-The agent's capability policy lives in one place: `RoleSpec.allowed_tools`.
+The agent's capability policy lives in one place: `ToolPolicy.allowed_tools`.
 
 ```python
 definition = AgentDefinition(
     name="order-fulfilment",
-    persona=RoleSpec(
-        persona="fulfilment",
+    policy=ToolPolicy(
         allowed_tools=("reserve_inventory", "charge_payment", "create_shipment"),
     ),
-    role_event_type="role.assigned",
     ...
 )
 ```
@@ -286,40 +281,15 @@ what the framework reads before a tool request leaves the agent
 3. **Gate 3** — the tool's own implementation checks whatever else
    it needs.
 
-### The role event
+### The projection
 
-The runtime's `RoleProjection` materialises `RoleComponent` from the
-role event stream. The definition names the event **type**; the
-schema is the vertical's. The projection reads two payload keys:
-
-| Key | Meaning | When absent |
-|---|---|---|
-| `persona` | the runtime-assigned persona | the declared `RoleSpec.persona` is used |
-| `instructions` | the persona instructions | the empty string |
-
-```python
-await event_log.append(
-    Event.create(
-        event_type="role.assigned",
-        agent_id=agent_id,
-        event_class="domain",
-        data={"persona": "fulfilment", "instructions": "You fulfil orders."},
-        correlation=correlation,
-    )
-)
-```
-
-The capability policy is **never** read from the event. It comes
-from `RoleSpec.allowed_tools`, because dropping it would silently
-disable gate 2 — `has_tool_access` is permissive when no role is
-installed. A vertical that needs a different payload schema
-subclasses the projection rather than forking it.
-
-An instance-scoped projection also seeds that policy onto in-scope
-agents before the first role event, so the window in which gate 2 is
-permissive closes at install time. A persona archetype
-(`match_persona=True`, no instance scope) cannot seed — the runtime
-persona exists only in the event — so it activates on the role event.
+The runtime's `RoleProjection` **seeds** `RoleComponent` onto every
+in-scope agent view and reads no event: the policy is static
+configuration, so no runtime input can change it. That matters because
+`has_tool_access` is permissive when no role is installed — the seed
+is what closes gate 2 from the first fold. A vertical that needs a
+different projection of the policy passes a `RoleProjection` subclass
+through `role_projection_cls`.
 
 ---
 
@@ -333,8 +303,8 @@ persona exists only in the event — so it activates on the role event.
 
 When modelling an agent in this style:
 
-- [ ] The agent is **one** declaration: persona, policy, FSM, sagas,
-      domain types.
+- [ ] The agent is **one** declaration: policy, FSM, sagas, domain
+      types.
 - [ ] The declaration holds **no** runtime handle and **no** derived
       state.
 - [ ] The runtime is **derived**, never hand-wired.
@@ -346,7 +316,7 @@ When modelling an agent in this style:
 - [ ] A rule used in both cycles goes through
       `build_step_context` — no ad-hoc `StepContext` construction
       anywhere in the codebase.
-- [ ] The tool allow-list appears **once**, in `RoleSpec`.
+- [ ] The tool allow-list appears **once**, in `ToolPolicy`.
 
 ---
 

@@ -47,7 +47,7 @@ The Python `AgentDefinition` API remains the **canonical source of truth**; YAML
 
 | Concern | Lives In | Authored & Verified By |
 | :--- | :--- | :--- |
-| Agent identity, `persona`, `allowed_tools` | Agent YAML/JSON | Process / Domain review + Pydantic schema + `AgentContractVerifier` |
+| Agent identity, `policy.allowed_tools` | Agent YAML/JSON | Process / Domain review + Pydantic schema + `AgentContractVerifier` |
 | External interface (`inbound_intents`, `inbound_events`, `outbound_events` — `ADR-090`) | Agent YAML/JSON | Fleet topology check (`verify_fleet`) |
 | FSM states, transitions, guard references, Saga steps, `param_map`, fallbacks (`ADR-091`) | Agent YAML/JSON | `FSMContractVerifier` + `SagaContractVerifier` |
 | `@tool_worker` implementations & `ToolACL` | Python (`tools/`) | Unit/integration tests + `AdapterContractVerifier` |
@@ -77,8 +77,7 @@ AgentContractVerifier.verify_definition(definition, initial_state="draft")
 ```yaml
 name: order-fulfilment
 
-persona:
-  name: fulfilment
+policy:
   allowed_tools:
     - reserve_inventory
     - release_inventory
@@ -86,8 +85,6 @@ persona:
     - refund_payment
     - create_shipment
     - cancel_shipment
-
-role_event_type: role.assigned
 
 interface:
   inbound_intents: [order.submitted]

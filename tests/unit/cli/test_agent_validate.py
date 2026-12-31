@@ -28,7 +28,7 @@ def _valid_agent(
 ) -> dict[str, object]:
     return {
         "name": name,
-        "persona": {"name": name, "allowed_tools": ["reserve_inventory"]},
+        "policy": {"allowed_tools": ["reserve_inventory"]},
         "interface": {
             "inbound_intents": inbound_intents,
             "inbound_events": inbound_events or [],
@@ -125,7 +125,7 @@ def test_agent_validate_fails_on_contract_violation_and_loader_error(
         json.dumps(
             {
                 "name": "checkout",
-                "persona": {"name": "checkout", "allowed_tools": []},
+                "policy": {"allowed_tools": []},
                 "sagas": [
                     {
                         "name": "Fulfilment",
@@ -158,7 +158,7 @@ def test_agent_validate_error_paths(tmp_path: Path) -> None:
 
     valid = tmp_path / "ok.json"
     valid.write_text(
-        json.dumps({"name": "ok", "persona": {"name": "ok"}}), encoding="utf-8"
+        json.dumps({"name": "ok", "policy": {"allowed_tools": []}}), encoding="utf-8"
     )
     for bad_spec in (
         "not_a_colon_spec",
@@ -183,7 +183,7 @@ def test_agent_validate_with_custom_registry_factory(
 
     valid = tmp_path / "ok.json"
     valid.write_text(
-        json.dumps({"name": "ok", "persona": {"name": "ok"}}), encoding="utf-8"
+        json.dumps({"name": "ok", "policy": {"allowed_tools": []}}), encoding="utf-8"
     )
 
     r1 = runner.invoke(

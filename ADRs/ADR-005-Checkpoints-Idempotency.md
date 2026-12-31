@@ -12,6 +12,15 @@ SPDX-License-Identifier: Apache-2.0
 **Autores:** Equipe de Arquitetura FMH
 **Relacionado:** [ADR-001](./ADR-001-Arquitetura.md), [ADR-002](./ADR-002-Replay-Puro.md), [ADR-004](./ADR-004-Memory-Tools-Knowledge.md), [ADR-010](./ADR-010-Memory-Business-Tier.md)
 
+> **Amendment (2026-12-31).** `restore_with_defaults` also handles
+> **declared removals**: a checkpointed class may declare
+> `__checkpoint_layouts__` (its field-name tuples, oldest first), and
+> the routine matches the pickled state by length, drops the names that
+> no longer exist, pads the missing ones, and refuses an unknown or
+> ambiguous length. A class that declares nothing keeps the positional
+> padding. See
+> [`docs/tasks/declarative-agent-api-hardening.md`](../docs/tasks/declarative-agent-api-hardening.md).
+
 ---
 
 ## 1. Contexto

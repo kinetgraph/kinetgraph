@@ -6,7 +6,17 @@ SPDX-License-Identifier: Apache-2.0
 
 # ADR-088: Declarative Agent Definition over Concordos
 
-- **Status:** Accepted (Implemented 2026-11-07)
+> **Amendment (2026-12-31).** The declaration's persona, the role event
+> and the persona archetype are gone. `RoleSpec` is `ToolPolicy`
+> (`allowed_tools` only), `AgentDefinition.persona` is `policy`,
+> `role_event_type` and `match_persona` no longer exist, and
+> `RoleProjection` seeds the declared policy instead of reading an
+> event. Rationale: nothing authorised on the persona, nothing in
+> `src/` read `instructions`, and removing the archetype closed the
+> window in which gate 2 was permissive. See
+> [`docs/tasks/declarative-agent-api-hardening.md`](../docs/tasks/declarative-agent-api-hardening.md).
+
+- **Status:** Accepted (Implemented 2026-11-07; amended 2026-12-31)
 - **Date:** 2026-11-04
 - **Author:** kinetgraph architecture team
 - **Related to:**

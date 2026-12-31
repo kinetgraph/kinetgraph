@@ -26,7 +26,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from kntgraph.agents import AgentDefinition, AgentInterface, RoleSpec
+from kntgraph.agents import AgentDefinition, AgentInterface, ToolPolicy
 from kntgraph.concordos.fsm import FSMConfig, FSMTransition
 from kntgraph.core.event import Event
 from kntgraph.core.event.correlation import CorrelationContext
@@ -63,7 +63,7 @@ def _fsm() -> FSMConfig:
 def _definition(*, with_fsm: bool) -> AgentDefinition:
     return AgentDefinition(
         name="checkout",
-        persona=RoleSpec(persona="checkout"),
+        policy=ToolPolicy(),
         interface=AgentInterface(inbound_events=(FACT,)),
         fsm=_fsm() if with_fsm else None,
     )

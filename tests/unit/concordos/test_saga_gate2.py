@@ -61,8 +61,6 @@ def test_saga_dispatch_blocks_tool_not_in_role_allowed_tools() -> None:
         AgentViewBuilder("order-1")
         .with_component(
             RoleComponent(
-                persona="fulfilment",
-                instructions="",
                 allowed_tools=["charge_payment"],
             )
         )
@@ -89,8 +87,6 @@ def test_saga_dispatch_allows_tool_in_role_allowed_tools() -> None:
         AgentViewBuilder("order-1")
         .with_component(
             RoleComponent(
-                persona="fulfilment",
-                instructions="",
                 allowed_tools=["reserve_inventory"],
             )
         )
@@ -130,8 +126,6 @@ def test_saga_compensation_blocks_compensate_tool_not_in_role_allowed_tools() ->
         AgentViewBuilder("order-1")
         .with_component(
             RoleComponent(
-                persona="fulfilment",
-                instructions="",
                 allowed_tools=["reserve_inventory", "charge_payment"],
             )
         )

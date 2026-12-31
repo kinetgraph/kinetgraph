@@ -18,6 +18,14 @@ SPDX-License-Identifier: Apache-2.0
   - [ADR-059](./ADR-059-Domain-Memory-ECS-Components.md) — `DomainComponent` and the memory decision tree
   - [ADR-046](./ADR-046-CLI-Intent-Routing-Scaffold.md) — routing modes (`external` / `autonomous` / `collaborate`)
 
+> **Amendment (2026-12-31).** `RoleComponent` carries only
+> `allowed_tools`: the `persona` and `instructions` fields were removed,
+> because gate 2 never read them. The removal is safe for old
+> checkpoints because the component declares its layout history
+> (`__checkpoint_layouts__`) and `restore_with_defaults` matches a
+> pickled state by length. See
+> [`docs/tasks/declarative-agent-api-hardening.md`](../docs/tasks/declarative-agent-api-hardening.md).
+
 > **Scope.** ADR-015 §4 introduced four vertical-specific
 > pieces — `Team`, `ProcessModel`, `Step`, `RuleSet`,
 > plus a `Role` class — to support a multi-actor

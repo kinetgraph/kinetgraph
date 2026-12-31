@@ -28,7 +28,7 @@ def _billing_agent() -> dict[str, object]:
     """An agent that consumes an event produced outside the fleet."""
     return {
         "name": "billing",
-        "persona": {"name": "billing", "allowed_tools": []},
+        "policy": {"allowed_tools": []},
         "interface": {
             "inbound_events": ["credit.approved"],
             "outbound_events": ["invoice.issued"],
@@ -43,9 +43,7 @@ def test_agent_validate_reports_malformed_yaml_without_a_traceback(
     """A parse error must be a CLI error line, not a raw exception."""
     yaml = pytest.importorskip("yaml")
     broken = tmp_path / "broken.yaml"
-    broken.write_text(
-        "name: x\npersona:\n  name: p\n  allowed_tools: [\n", encoding="utf-8"
-    )
+    broken.write_text("name: x\npolicy:\n  allowed_tools: [\n", encoding="utf-8")
 
     result = runner.invoke(app, ["agent", "validate", str(broken)])
 

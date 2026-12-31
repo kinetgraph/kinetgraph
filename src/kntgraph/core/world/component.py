@@ -40,22 +40,23 @@ class DataclassInstance(Protocol):
     __dataclass_fields__: ClassVar[dict[str, "dataclasses.Field[object]"]]
 
 
-def _default_of(field: "dataclasses.Field[object]") -> object:
-    """The declared default of a field, or a refusal when it has none.
+def _append_default(values: list[object], field: "dataclasses.Field[object]") -> None:
+    """Append a field's declared default, or refuse when it has none.
 
     Args:
+        values: The value list being assembled.
         field: The field whose default is needed.
 
-    Returns:
-        The field's default, or the result of its default factory.
-
     Raises:
-        ValueError: When the field declares neither.
+        ValueError: When the field declares neither a default nor a
+            default factory.
     """
     if field.default is not dataclasses.MISSING:
-        return field.default
+        values.append(field.default)
+        return
     if field.default_factory is not dataclasses.MISSING:
-        return field.default_factory()
+        values.append(field.default_factory())
+        return
     raise ValueError(
         f"restore_with_defaults: field {field.name!r} has no default "
         "and is missing from the pickled state; a field added without "
@@ -103,10 +104,13 @@ def _values_from_layout(
             "checkpoint cannot be mapped safely."
         )
     by_name = dict(zip(matches[0], values, strict=True))
-    return [
-        by_name[field.name] if field.name in by_name else _default_of(field)
-        for field in declared
-    ]
+    resolved: list[object] = []
+    for field in declared:
+        if field.name in by_name:
+            resolved.append(by_name[field.name])
+        else:
+            _append_default(resolved, field)
+    return resolved
 
 
 def restore_with_defaults(instance: DataclassInstance, state: Sequence[object]) -> None:
@@ -142,7 +146,7 @@ def restore_with_defaults(instance: DataclassInstance, state: Sequence[object]) 
     if layouts is None:
         values = list(state)
         for missing in declared[len(values) :]:
-            values.append(_default_of(missing))
+            _append_default(values, missing)
     else:
         values = _values_from_layout(declared, list(state), layouts)
     # ``strict=False``: a surplus value (a checkpoint written by a newer

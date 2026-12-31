@@ -20,17 +20,15 @@
 
 name: order-fulfilment
 
-persona:
-  name: fulfilment
-  # Gate 2 reads this list (ADR-088 §3.5). The loader rejects a saga
-  # step or a compensation that names a tool outside it.
+policy:
+  # The capability policy (ADR-088 §3.5). Gate 2 reads it through the
+  # projected ``RoleComponent``; the loader rejects a saga step or a
+  # compensation that names a tool outside it.
   allowed_tools:
     - reserve_inventory
     - release_inventory
     - charge_payment
     - refund_payment
-
-role_event_type: role.assigned
 
 interface:
   # A fact this agent reacts to; the saga trigger below consumes it.

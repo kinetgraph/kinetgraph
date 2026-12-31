@@ -31,7 +31,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from kntgraph.agents import AgentDefinition, AgentInterface, RoleSpec
+from kntgraph.agents import AgentDefinition, AgentInterface, ToolPolicy
 from kntgraph.concordos import Specification, StepContext
 from kntgraph.concordos.fsm import FSMConfig, FSMTransition
 from kntgraph.concordos.saga import SagaConfig, SagaStepConfig
@@ -116,7 +116,7 @@ def _definition(
 ) -> AgentDefinition:
     return AgentDefinition(
         name="checkout",
-        persona=RoleSpec(persona="checkout", allowed_tools=("reserve_inventory",)),
+        policy=ToolPolicy(allowed_tools=("reserve_inventory",)),
         interface=interface,
         fsm=fsm,
         sagas=sagas,

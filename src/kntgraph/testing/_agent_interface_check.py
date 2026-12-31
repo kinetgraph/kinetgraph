@@ -45,7 +45,7 @@ def verify_registered_tools(
         available = frozenset(registered)
 
     for definition in definitions:
-        missing = sorted(set(definition.persona.allowed_tools) - available)
+        missing = sorted(set(definition.policy.allowed_tools) - available)
         if missing:
             raise violation_cls(
                 f"Agent {definition.name!r} allows unregistered tools: "

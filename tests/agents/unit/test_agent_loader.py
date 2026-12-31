@@ -78,8 +78,7 @@ def _registry() -> AgentCapabilityRegistry:
 def _full_agent_dict() -> dict[str, JsonValue]:
     return {
         "name": "order-fulfilment",
-        "persona": {
-            "name": "fulfilment",
+        "policy": {
             "allowed_tools": [
                 "reserve_inventory",
                 "release_inventory",
@@ -87,7 +86,6 @@ def _full_agent_dict() -> dict[str, JsonValue]:
                 "refund_payment",
             ],
         },
-        "role_event_type": "role.assigned",
         "interface": {
             "inbound_intents": ["order.submitted", "order.cancelled"],
             "inbound_events": ["credit.approved", "order.approved"],
@@ -220,7 +218,7 @@ def test_load_agent_supports_custom_role_projection_from_registry() -> None:
     """role_projection name resolves to the registered RoleProjection subclass."""
     payload = {
         "name": "custom-proj-agent",
-        "persona": {"name": "custom"},
+        "policy": {"allowed_tools": []},
         "role_projection": "custom_role",
     }
 
@@ -232,7 +230,7 @@ def test_load_agent_rejects_unknown_keys_unregistered_spec_and_bad_args() -> Non
     """Loader fails fast with AgentLoaderError on schema or registry mismatches."""
     with pytest.raises(AgentLoaderError, match="unexpected_field"):
         load_agent_dict(
-            {"name": "x", "persona": {"name": "p"}, "unexpected_field": 1},
+            {"name": "x", "policy": {"allowed_tools": []}, "unexpected_field": 1},
             registry=_registry(),
         )
 
@@ -256,7 +254,7 @@ def test_load_agent_rejects_unknown_component_and_invalid_combinator() -> None:
         load_agent_dict(
             {
                 "name": "x",
-                "persona": {"name": "p"},
+                "policy": {"allowed_tools": []},
                 "domain_types": ["missing_comp"],
             },
             registry=_registry(),

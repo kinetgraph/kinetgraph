@@ -165,7 +165,7 @@ def test_adr_093_illustrative_yaml_loads() -> None:
     documents: list[dict[str, JsonValue]] = []
     for block in _YAML_BLOCK.findall(ADR_093.read_text(encoding="utf-8")):
         loaded = yaml.safe_load(block)
-        if isinstance(loaded, dict) and "persona" in loaded:
+        if isinstance(loaded, dict) and "policy" in loaded:
             documents.append(loaded)
 
     assert documents, "ADR-093 no longer carries an illustrative agent definition"

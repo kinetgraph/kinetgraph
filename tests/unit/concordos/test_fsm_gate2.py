@@ -58,8 +58,6 @@ def _run(allowed_tools: list[str] | None) -> list[Event]:
     if allowed_tools is not None:
         builder = builder.with_component(
             RoleComponent(
-                persona="checkout",
-                instructions="",
                 allowed_tools=allowed_tools,
             )
         )

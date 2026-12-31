@@ -72,7 +72,7 @@ def _payload(
     """A minimal agent definition with one saga and an optional FSM."""
     payload: dict[str, JsonValue] = {
         "name": "order-fulfilment",
-        "persona": {"name": "fulfilment", "allowed_tools": allowed_tools},
+        "policy": {"allowed_tools": allowed_tools},
         "sagas": [{"name": "OrderFulfilment", "steps": saga_steps}],
     }
     if fsm is not None:
@@ -212,7 +212,7 @@ def test_loader_still_raises_file_not_found_for_a_missing_path(
 
 def test_loader_wraps_a_definition_validation_error() -> None:
     """A blank name passes the schema and fails the definition's own rule."""
-    payload = {"name": "  ", "persona": {"name": "p"}}
+    payload = {"name": "  ", "policy": {"allowed_tools": []}}
 
     with pytest.raises(AgentLoaderError, match="name"):
         load_agent_dict(payload, registry=_registry())

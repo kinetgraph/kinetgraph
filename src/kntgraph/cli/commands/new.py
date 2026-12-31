@@ -314,7 +314,6 @@ def agent(
     ctx = agent_context(
         inventory,
         agent_name=declaration_name,
-        persona=declaration_name,
     )
 
     target_file.write_text(tmpl.render(ctx))

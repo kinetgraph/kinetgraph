@@ -14,11 +14,11 @@ Verifies the architectural invariants of a declarative agent
     config checks to ``FSMContractVerifier`` and ``SagaContractVerifier``.
   - Runtime derivation: asserts ``runtime()`` produces the expected
     name, system count, projection count, and ``RoleProjection`` type.
-  - Role round-trip: asserts ``RoleProjection`` materialises
-    ``RoleComponent`` from the declared ``role_event_type`` and that
-    Gate 2 (``has_tool_access``) honours ``RoleSpec.allowed_tools`` --
-    both after a role event and before one, where the projection must
-    have seeded the declared policy.
+  - Policy round-trip: asserts the derived ``RoleProjection`` seeds
+    ``RoleComponent`` on an in-scope agent and that Gate 2
+    (``has_tool_access``) honours ``ToolPolicy.allowed_tools``. The
+    projection reads no event, so a projection that fails to seed
+    leaves the policy unenforced.
   - Fleet uniqueness: asserts no two ``AgentDefinition`` instances
     collide on ``name`` (and therefore on ``agent:<name>``).
 """
@@ -32,8 +32,6 @@ from typing import TYPE_CHECKING
 from kntgraph.concordos.fsm import FSMConfig
 from kntgraph.concordos.saga import SagaConfig, WorkflowSagaConcordo
 from kntgraph.core.components.role import RoleComponent, has_tool_access
-from kntgraph.core.event import Event
-from kntgraph.core.event.correlation import CorrelationContext
 from kntgraph.testing.concordo_harness import (
     ContractViolation,
     FSMContractVerifier,
@@ -194,7 +192,18 @@ class AgentContractVerifier:
         *,
         agent_id: str = "contract-agent",
     ) -> None:
-        """Assert ``RoleProjection`` round-trips ``RoleSpec`` through Gate 2."""
+        """Assert the derived projection seeds ``ToolPolicy`` through Gate 2.
+
+        The projection reads no event: the policy is static
+        configuration, so an in-scope agent must already carry it.
+        ``has_tool_access`` is permissive when no role is installed,
+        which is exactly what a projection that fails to seed leaves
+        behind.
+
+        Args:
+            definition: The declaration under verification.
+            agent_id: The agent identifier the derivation is scoped to.
+        """
         runtime = definition.runtime(agent_id=agent_id)
         role_projection = next(
             (
@@ -210,39 +219,21 @@ class AgentContractVerifier:
                 f"{definition.role_projection_cls.__name__}."
             )
 
-        world = (
-            WorldBuilder()
-            .with_agent(
-                AgentViewBuilder(agent_id)
-                .with_trigger(definition.role_event_type)
-                .build()
-            )
-            .build()
-        )
-        event = Event.create(
-            event_type=definition.role_event_type,
-            agent_id=agent_id,
-            event_class="domain",
-            correlation=CorrelationContext.new(),
-            data={
-                "persona": definition.persona.persona,
-                "instructions": "contract-check",
-            },
-        )
-        projected = role_projection(world, [event])
-        view = projected.get_agent(agent_id)
+        world = WorldBuilder().with_agent(AgentViewBuilder(agent_id).build()).build()
+        view = role_projection(world, []).get_agent(agent_id)
         role = view.get_component(RoleComponent) if view is not None else None
         if role is None:
             raise AgentContractViolation(
-                f"RoleProjection for agent {definition.name!r} did not "
-                f"materialise RoleComponent on {definition.role_event_type!r}."
+                f"RoleProjection for agent {definition.name!r} did not seed "
+                "RoleComponent on an in-scope agent; has_tool_access is "
+                "permissive when no role is installed."
             )
-        if tuple(role.allowed_tools) != definition.persona.allowed_tools:
+        if tuple(role.allowed_tools) != definition.policy.allowed_tools:
             raise AgentContractViolation(
-                f"Projected allowed_tools {tuple(role.allowed_tools)!r} does not "
-                f"match RoleSpec.allowed_tools {definition.persona.allowed_tools!r}."
+                f"Seeded allowed_tools {tuple(role.allowed_tools)!r} does not "
+                f"match ToolPolicy.allowed_tools {definition.policy.allowed_tools!r}."
             )
-        for tool in definition.persona.allowed_tools:
+        for tool in definition.policy.allowed_tools:
             if not has_tool_access(role, tool):
                 raise AgentContractViolation(
                     f"Gate 2 denied declared tool {tool!r} for agent "
@@ -251,39 +242,6 @@ class AgentContractVerifier:
         if has_tool_access(role, _DISALLOWED_TOOL_PROBE):
             raise AgentContractViolation(
                 f"Gate 2 admitted undeclared probe tool for agent {definition.name!r}."
-            )
-
-        # Gate 2 must also be closed *before* any role event arrives:
-        # ``has_tool_access`` is permissive when no role is installed, so
-        # a projection that only reacts to events leaves the declared
-        # policy unenforced for the whole window before the first
-        # ``role.assigned``. An in-scope agent with no role event must
-        # already carry the seeded policy.
-        untriggered = (
-            WorldBuilder().with_agent(AgentViewBuilder(agent_id).build()).build()
-        )
-        seeded_view = role_projection(untriggered, []).get_agent(agent_id)
-        seeded_role = (
-            seeded_view.get_component(RoleComponent)
-            if seeded_view is not None
-            else None
-        )
-        if seeded_role is None:
-            raise AgentContractViolation(
-                f"RoleProjection for agent {definition.name!r} leaves Gate 2 open: "
-                f"no RoleComponent on an in-scope agent without a "
-                f"{definition.role_event_type!r} event, and has_tool_access is "
-                "permissive when no role is installed."
-            )
-        if tuple(seeded_role.allowed_tools) != definition.persona.allowed_tools:
-            raise AgentContractViolation(
-                f"Seeded allowed_tools {tuple(seeded_role.allowed_tools)!r} does not "
-                f"match RoleSpec.allowed_tools {definition.persona.allowed_tools!r}."
-            )
-        if has_tool_access(seeded_role, _DISALLOWED_TOOL_PROBE):
-            raise AgentContractViolation(
-                f"Gate 2 admitted undeclared probe tool on the seeded policy for "
-                f"agent {definition.name!r}."
             )
 
     @staticmethod

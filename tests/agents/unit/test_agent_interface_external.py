@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import pytest
 
-from kntgraph.agents import AgentDefinition, AgentInterface, RoleSpec
+from kntgraph.agents import AgentDefinition, AgentInterface, ToolPolicy
 from kntgraph.testing import AgentContractVerifier, AgentContractViolation
 
 
@@ -35,7 +35,7 @@ def _agent(
 ) -> AgentDefinition:
     return AgentDefinition(
         name=name,
-        persona=RoleSpec(persona=name),
+        policy=ToolPolicy(),
         interface=AgentInterface(
             inbound_intents=inbound_intents,
             inbound_events=inbound_events,

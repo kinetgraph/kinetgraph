@@ -312,7 +312,7 @@ def test_agent_template_renders_a_declarative_agent() -> None:
     ``AgentDefinition`` -- the declarative agent model
     (ADR-088).
 
-    The declaration names the persona, the capability policy,
+    The declaration names the capability policy,
     the role event, the two execution cycles and the domain
     types. The runtime is derived from it; nothing is wired by
     hand.
@@ -322,8 +322,6 @@ def test_agent_template_renders_a_declarative_agent() -> None:
         {
             "agent_name": "checkout",
             "constant_name": "CHECKOUT_AGENT",
-            "persona": "checkout",
-            "role_event_type": "role.assigned",
             "allowed_tools": '("process_payment",)',
             "component_imports": [],
             "domain_types": "()",
@@ -337,15 +335,16 @@ def test_agent_template_renders_a_declarative_agent() -> None:
         },
     )
     assert (
-        "from kntgraph.agents import AgentDefinition, AgentInterface, RoleSpec"
+        "from kntgraph.agents import AgentDefinition, AgentInterface, ToolPolicy"
         in rendered
     )
     assert "CHECKOUT_AGENT = AgentDefinition(" in rendered
     assert 'name="checkout"' in rendered
     assert "version=" not in rendered
-    assert 'persona="checkout"' in rendered
+    assert "policy=ToolPolicy(" in rendered
+    assert "persona=" not in rendered
     assert "interface=AgentInterface()" in rendered
-    assert 'role_event_type="role.assigned"' in rendered
+    assert "role_event_type=" not in rendered
     assert 'allowed_tools=("process_payment",)' in rendered
     # The historical hand-wiring is gone.
     assert "get_checkout_agent_systems" not in rendered
@@ -361,8 +360,6 @@ def test_agent_template_renders_the_two_execution_cycles() -> None:
         {
             "agent_name": "checkout",
             "constant_name": "CHECKOUT_AGENT",
-            "persona": "checkout",
-            "role_event_type": "role.assigned",
             "allowed_tools": "()",
             "component_imports": [
                 {

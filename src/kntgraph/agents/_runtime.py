@@ -21,8 +21,7 @@ The derived ``RoleProjection`` writes the definition's capability
 policy onto agent views. An unscoped projection would write it onto
 every agent in the dispatcher, and the last projection registered
 would silently win, so the derivation refuses to run without an
-explicit scope: ``agent_id``, ``agent_ids``, or
-``match_persona=True``.
+explicit scope: ``agent_id`` or ``agent_ids``.
 """
 
 from __future__ import annotations
@@ -67,7 +66,6 @@ def derive_runtime(
     *,
     agent_id: str | None = None,
     agent_ids: Collection[str] = (),
-    match_persona: bool = False,
     now: Clock | None = None,
 ) -> AgentRuntime:
     """Derive the installable runtime from a declaration.
@@ -78,8 +76,6 @@ def derive_runtime(
             ``RoleProjection`` to one agent instance.
         agent_ids: Additional agent identifiers to scope the derived
             ``RoleProjection`` to.
-        match_persona: When ``True``, scope the derived
-            ``RoleProjection`` to events matching ``persona.persona``.
         now: Optional clock callable injected into derived FSM and
             Saga systems for deterministic testing.
 
@@ -87,15 +83,14 @@ def derive_runtime(
         The runtime's systems and projections, ready to register.
 
     Raises:
-        ValueError: When no scope is declared -- no ``agent_id``, no
-            ``agent_ids``, and not ``match_persona``.
+        ValueError: When no scope is declared -- no ``agent_id`` and no
+            ``agent_ids``.
     """
-    if agent_id is None and not agent_ids and not match_persona:
+    if agent_id is None and not agent_ids:
         raise ValueError(
-            "derive_runtime requires an explicit scope: pass agent_id, "
-            "agent_ids, or match_persona=True. An unscoped role projection "
-            "would write this agent's tool policy onto every agent in the "
-            "dispatcher."
+            "derive_runtime requires an explicit scope: pass agent_id or "
+            "agent_ids. An unscoped role projection would write this agent's "
+            "tool policy onto every agent in the dispatcher."
         )
 
     systems: list[WorldSystem] = []
@@ -118,11 +113,9 @@ def derive_runtime(
         projections.extend(saga_concordo.projections)
     projections.append(
         definition.role_projection_cls(
-            spec=definition.persona,
-            event_type=definition.role_event_type,
+            spec=definition.policy,
             agent_id=agent_id,
             agent_ids=agent_ids,
-            match_persona=match_persona,
         )
     )
     systems.extend(definition.extra_systems)

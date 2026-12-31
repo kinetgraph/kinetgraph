@@ -43,7 +43,7 @@ dataclass and the framework derives the installable runtime from it.
 See ADR-088 and ``docs/declarative_agent_modelling.md``.
 """
 
-from kntgraph.agents._definition import AgentDefinition, AgentInterface, RoleSpec
+from kntgraph.agents._definition import AgentDefinition, AgentInterface, ToolPolicy
 from kntgraph.agents._loader import load_agent_dict, load_agent_json, load_agent_yaml
 from kntgraph.agents._projection import RoleProjection
 from kntgraph.agents._registry import AgentCapabilityRegistry, AgentLoaderError
@@ -56,7 +56,7 @@ __all__ = [
     "AgentLoaderError",
     "AgentRuntime",
     "RoleProjection",
-    "RoleSpec",
+    "ToolPolicy",
     "load_agent_dict",
     "load_agent_json",
     "load_agent_yaml",
