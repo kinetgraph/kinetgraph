@@ -29,6 +29,14 @@ SPDX-License-Identifier: Apache-2.0
 > declaration as the repeatable `--external-event`. See
 > [`docs/tasks/declarative-agent-api-hardening.md`](../docs/tasks/declarative-agent-api-hardening.md).
 
+> **Amendment (2026-12-31, strict topology).** `verify_fleet` gained
+> `strict=True`: every agent must declare a non-empty interface. The empty
+> `AgentInterface()` stays the default, because §3's own mitigation keeps it
+> for backwards compatibility -- which is why the requirement is a mode and
+> not a flip of the default. `knt agent validate` exposes it as `--strict`.
+> See
+> [`docs/tasks/declarative-agent-loose-ends.md`](../docs/tasks/declarative-agent-loose-ends.md).
+
 ## 1. Context and Problem Statement
 
 `ADR-088` introduced `AgentDefinition` as the single declarative model of an agent (persona, tool policy, FSM, sagas, domain types). However, an agent does not live in isolation: complex business and integration processes span multiple **bounded contexts** and interact with external systems (HTTP gateways, messaging channels, webhooks, ERPs).

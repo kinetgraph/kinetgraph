@@ -509,8 +509,11 @@ The command loads each file and runs the `AgentContractVerifier` suite: the tool
 | `--initial-state <state>` | The FSM's initial state, for the reachability check. |
 | `--mermaid` | Prints the fleet's event choreography as a Mermaid flowchart. |
 | `--external-event <type>` | An event type produced or consumed outside the fleet (repeatable). |
+| `--strict` | Requires every agent to declare a non-empty interface (ADR-090). |
 
 Every declared inbound port must have a consumer -- an FSM transition, a saga `trigger_event`, or a system that declares what it consumes. A request port (`inbound_intents`) needs one that can refuse: a guarded FSM transition, or a system that declares the port. A saga trigger cannot refuse, so in YAML a request port needs an FSM whose transition carries a guard, and therefore a registered component. The loader rejects such a file at load time, naming the dotted path of the port.
+
+By default an agent that declares no interface at all passes: the empty `AgentInterface()` is opt-in. `--strict` makes it a failure, so a fleet cannot be verified as an empty choreography.
 
 A definition whose saga references a tool outside `policy.allowed_tools`, or whose `Specification` argument does not match the declared field type, fails at load time with the dotted path of the offender.
 

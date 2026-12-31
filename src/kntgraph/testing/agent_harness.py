@@ -386,6 +386,7 @@ class AgentContractVerifier:
         definitions: Sequence[AgentDefinition],
         *,
         external_events: Collection[str] = (),
+        strict: bool = False,
     ) -> None:
         """Assert fleet-wide invariants across a collection of agents.
 
@@ -408,15 +409,19 @@ class AgentContractVerifier:
                 a host adapter -- produced or consumed outside the fleet.
                 Without them the verifier cannot tell a typo from a
                 legitimately external event.
+            strict: Require every agent to declare a non-empty interface. The
+                default keeps the empty interface opt-in (ADR-090).
         """
         seen: set[str] = set()
         for definition in definitions:
             if definition.name in seen:
                 raise AgentContractViolation(
                     f"Duplicate AgentDefinition name {definition.name!r} in fleet; "
-                    f"ConcordoCatalog deduplicates by 'agent:<name>'."
+                    f"ConcordoCatalog registers by 'agent:<name>'."
                 )
             seen.add(definition.name)
+
+        _require_declared_interfaces(definitions, required=strict)
 
         _verify_fleet_topology(definitions, external_events=frozenset(external_events))
 
@@ -458,6 +463,37 @@ class AgentContractVerifier:
 def _mermaid_id(raw: str) -> str:
     """Convert an arbitrary identifier into a Mermaid-safe node id."""
     return "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in raw)
+
+
+def _require_declared_interfaces(
+    definitions: Sequence[AgentDefinition], *, required: bool
+) -> None:
+    """Reject an agent that declares no port at all (strict topology mode).
+
+    Args:
+        definitions: The fleet under verification.
+        required: Whether the declaration is mandatory. ``False`` keeps the
+            empty interface opt-in (ADR-090).
+
+    Raises:
+        AgentContractViolation: When ``required`` and an agent's interface
+            is empty.
+    """
+    if not required:
+        return
+    for definition in definitions:
+        iface = definition.interface
+        if (
+            iface.inbound_intents
+            or iface.inbound_events
+            or iface.outbound_events
+            or iface.terminal_events
+        ):
+            continue
+        raise AgentContractViolation(
+            f"Agent {definition.name!r} declares no interface: strict topology "
+            f"mode requires every agent to declare its ports (ADR-090)."
+        )
 
 
 def _check_missing_producers(

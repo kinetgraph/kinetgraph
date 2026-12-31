@@ -116,6 +116,7 @@ def _validate_definitions(
     *,
     initial_state: str | None,
     external_events: tuple[str, ...] = (),
+    strict: bool = False,
 ) -> None:
     """Run all AgentContractVerifier checks over the loaded definitions."""
     try:
@@ -127,7 +128,11 @@ def _validate_definitions(
             AgentContractVerifier.verify_runtime_derivation(definition)
             AgentContractVerifier.verify_role_roundtrip(definition)
             AgentContractVerifier.verify_consumption(definition)
-        AgentContractVerifier.verify_fleet(definitions, external_events=external_events)
+        AgentContractVerifier.verify_fleet(
+            definitions,
+            external_events=external_events,
+            strict=strict,
+        )
     except (AgentContractViolation, ContractViolation) as exc:
         raise _fail(str(exc)) from exc
 
@@ -180,6 +185,13 @@ def validate(
             help=("An event type produced or consumed outside the fleet (repeatable)."),
         ),
     ] = None,
+    strict: Annotated[
+        bool,
+        typer.Option(
+            "--strict",
+            help="Require every agent to declare a non-empty interface (ADR-090).",
+        ),
+    ] = False,
 ) -> None:
     """Validate one or more declarative agent definitions."""
     resolved_registry = _resolve_registry(registry)
@@ -189,6 +201,7 @@ def validate(
         definitions,
         initial_state=initial_state,
         external_events=_external_events(external_event),
+        strict=strict,
     )
 
     typer.echo(f"Validated {len(definitions)} agent(s).")
