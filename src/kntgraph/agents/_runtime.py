@@ -15,22 +15,18 @@ The dependency direction is one-way: ``AgentDefinition`` is referred
 to only under ``TYPE_CHECKING``, so importing this module from
 ``_definition`` creates no cycle.
 
-Scope is mandatory
-------------------
-The derived ``RoleProjection`` writes the definition's capability
-policy onto agent views. An unscoped projection would write it onto
-every agent in the dispatcher, and the last projection registered
-would silently win, so the derivation refuses to run without an
-explicit scope: ``agent_id`` or ``agent_ids``.
+Scope is mandatory: an unscoped projection would write this policy
+onto every agent in the dispatcher, where the last one registered
+silently wins. Pass ``agent_id`` or ``agent_ids``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Collection
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from kntgraph.agents._projection import _require_scope
+from kntgraph.agents._runtime_model import AgentRuntime
 from kntgraph.concordos.fsm import BusinessFSMConcordo, FSMConfig
 from kntgraph.concordos.saga import SagaConfig, WorkflowSagaConcordo
 
@@ -39,27 +35,6 @@ if TYPE_CHECKING:
     from kntgraph.core.clock import Clock
     from kntgraph.core.system import WorldSystem
     from kntgraph.runner.reactive_extensions import WorldProjection
-
-
-@dataclass(frozen=True, slots=True)
-class AgentRuntime:
-    """The installable artifact derived from an ``AgentDefinition``.
-
-    Ephemeral: built at install time and discarded. Exists so the
-    derivation has a name and satisfies the ``Concordo`` Protocol
-    without the definition storing derived state.
-
-    Attributes:
-        name: The derived identifier, ``agent:<definition name>``. The
-            catalog dedupes by it, so two agents sharing a name would
-            collide.
-        systems: The ``WorldSystem`` instances to register.
-        projections: The ``WorldProjection`` instances to register.
-    """
-
-    name: str
-    systems: tuple[WorldSystem, ...]
-    projections: tuple[WorldProjection, ...]
 
 
 def derive_runtime(

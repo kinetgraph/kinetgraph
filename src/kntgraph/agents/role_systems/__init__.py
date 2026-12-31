@@ -71,14 +71,8 @@ ADR-049 adds :class:`RuleBasedChatSystem`, the no-LLM
 path that short-circuits ``user.intent`` events with
 deterministic responses (Zero Token Architecture).
 
-Deprecated
-----------
-This package is **not production-ready** and is removed in
-``v0.22.0``. It predates the declarative agent model: its systems
-consume an intent event and emit a tool request directly, bypassing
-the agent's FSM and sagas. The supported path is the LLM as a
-``@tool_worker`` named in ``ToolPolicy.allowed_tools`` and driven by
-saga steps -- see ``docs/declarative_agent_modelling.md``.
+Deprecated: not production-ready, removed in ``v0.22.0``. The import
+warning states why and what replaces it.
 """
 
 from __future__ import annotations
