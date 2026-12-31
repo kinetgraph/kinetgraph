@@ -453,7 +453,7 @@ refusal rule reads the consumer set F5b builds.
 - [x] **D9** — The testing tier imports no private framework
   module
   - check: `uv run pytest tests/agents/unit/test_agent_verifier_coupling.py::test_agent_harness_imports_no_private_framework_module`
-- [ ] **D10** — The guide, the CLI guide, ADR-093 and the
+- [x] **D10** — The guide, the CLI guide, ADR-093 and the
   shipped example match the implementation
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_guide_has_no_duplicated_section_numbers`
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_cli_guide_documents_knt_agent_validate`
@@ -481,7 +481,7 @@ refusal rule reads the consumer set F5b builds.
   derived systems never react to fails `verify_consumption`
   - check: `uv run pytest tests/agents/unit/test_agent_consumption_audit.py::test_verify_consumption_rejects_a_port_nothing_reacts_to`
   - check: `uv run pytest tests/agents/unit/test_agent_consumption_audit.py::test_the_derived_systems_react_to_a_declared_port`
-- [ ] **D15** — The record stops claiming removed intent symbols
+- [x] **D15** — The record stops claiming removed intent symbols
   are live: ADR-039's status and the normative surface
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_adr_039_does_not_claim_implemented_for_removed_symbols`
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_normative_docs_do_not_present_removed_intent_symbols`
@@ -666,6 +666,14 @@ refusal rule reads the consumer set F5b builds.
   system is still caught. The coupling check also caught F5d's own
   `kntgraph.agents._runtime` import, which now goes through the
   package's public surface.
+- **F8 landed (docs and record hygiene).** The guide's duplicated
+  `## 6` is renumbered; ADR-093 no longer names
+  `verify_bundle_derivation` (it is `verify_runtime_derivation`), no
+  longer promises `param_map` -- ADR-091 is Proposed and
+  `SagaStepConfig` has no such field -- and no longer promises
+  decorator helpers that do not exist; ADR-039's status stops claiming
+  its removed symbols are implemented; `REFERENCE.md` no longer
+  presents them as live API and points at `RoleComponent` in core.
 - The red tests are the specification. Each one fails today for
   the reason the audit states, and passes when its phase lands.
   Guard tests (green today) pin behaviour the fix must not

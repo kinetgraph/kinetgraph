@@ -320,7 +320,7 @@ When modelling an agent in this style:
 
 ---
 
-## 6. What this style does not give you
+## 7. What this style does not give you
 
 - **Prompt assembly.** Formatting memory tiers into an LLM prompt is
   a separate concern with its own trust boundaries.
@@ -334,7 +334,7 @@ When modelling an agent in this style:
 
 ---
 
-## 7. Where to read next
+## 8. Where to read next
 
 | Topic | Document |
 | :--- | :--- |

@@ -49,7 +49,7 @@ The Python `AgentDefinition` API remains the **canonical source of truth**; YAML
 | :--- | :--- | :--- |
 | Agent identity, `policy.allowed_tools` | Agent YAML/JSON | Process / Domain review + Pydantic schema + `AgentContractVerifier` |
 | External interface (`inbound_intents`, `inbound_events`, `outbound_events` — `ADR-090`) | Agent YAML/JSON | Fleet topology check (`verify_fleet`) |
-| FSM states, transitions, guard references, Saga steps, `param_map`, fallbacks (`ADR-091`) | Agent YAML/JSON | `FSMContractVerifier` + `SagaContractVerifier` |
+| FSM states, transitions, guard references, Saga steps and their Specification predicates | Agent YAML/JSON | `FSMContractVerifier` + `SagaContractVerifier` |
 | `@tool_worker` implementations & `ToolACL` | Python (`tools/`) | Unit/integration tests + `AdapterContractVerifier` |
 | `DomainComponent` dataclasses | Python (`components/`) | `pyright` + ECS fold tests |
 | `Specification` predicates (with typed params) | Python (`specs/`) | Pure unit tests + `SpecRegistry` |
@@ -136,7 +136,7 @@ sagas:
 
 - **Clear separation of responsibilities.** Engineers build and unit-test reusable, strongly-typed capabilities (`@tool_worker`, `DomainComponent`, `Specification`); agent definitions compose them purely as data.
 - **Security by construction.** No `eval`, no arbitrary `importlib` loading from YAML, and Gate 2 (`RoleSpec.allowed_tools`) + Gate 1 (`ToolACL`) remain strictly enforced.
-- **Uniform verification.** A loaded `AgentDefinition` passes through the exact same `AgentContractVerifier` (`verify_definition`, `verify_bundle_derivation`, `verify_role_roundtrip`, `verify_fleet`) as a Python-authored one.
+- **Uniform verification.** A loaded `AgentDefinition` passes through the exact same `AgentContractVerifier` (`verify_definition`, `verify_runtime_derivation`, `verify_role_roundtrip`, `verify_fleet`) as a Python-authored one.
 - **Single source of truth.** Because `AgentDefinition` already accepts raw `FSMConfig` and `SagaConfig`, the loader builds pure data objects without instantiating live runtime systems until `.bundle()` / `.install()`.
 
 ### Negative & Mitigations
@@ -144,7 +144,7 @@ sagas:
 - **Two-artefact indirection.** Readers must check the Python registry to inspect a `Specification`'s implementation.
   *Mitigation:* Keep `Specification` names descriptive and self-documenting, and expose a CLI command (`knt agent validate`) that validates definitions against the project's registry in CI.
 - **Boilerplate registering specs/components.**
-  *Mitigation:* Ship built-in specs (`profile_tier_is`, `continuity_tool_used`, `domain_state_is`, `step_completed`, `step_failed`, `step_timed_out`, `step_result_equals`) pre-registered in `AgentCapabilityRegistry.default()`, and provide optional decorator helpers (`@register_spec`, `@register_component`).
+  *Mitigation:* Ship built-in specs (`profile_tier_is`, `continuity_tool_used`, `domain_state_is`, `step_completed`, `step_failed`, `step_timed_out`, `step_result_equals`) pre-registered in `AgentCapabilityRegistry.default()`. Decorator helpers are not provided: registration is an explicit call.
 
 ---
 
