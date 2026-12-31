@@ -27,7 +27,7 @@ from kntgraph.agents._loader_schemas import (
 from kntgraph.agents._projection import RoleProjection
 from kntgraph.agents._registry import AgentCapabilityRegistry, AgentLoaderError
 from kntgraph.concordos import AndSpec, NotSpec, OrSpec, Specification
-from kntgraph.concordos.fsm import FSMConfig, FSMTransition
+from kntgraph.concordos.fsm import FSMConfig, FSMTransition, tool_name_from_entry_event
 from kntgraph.concordos.saga import SagaConfig, SagaStepConfig
 from kntgraph.core._typing import JsonValue
 
@@ -174,6 +174,48 @@ def _build_saga(
     )
 
 
+def _assert_policy_coherence(schema: AgentDefinitionSchema) -> None:
+    """Reject a referenced tool the role's allow-list does not admit.
+
+    ADR-093 §2.2 promises that a tool missing from ``allowed_tools``
+    fails fast at load time with a dotted error path. The schema knows
+    *where* each reference sits, so the path comes from it. The three
+    reference kinds are the ones ``AgentDefinition.referenced_tools``
+    derives -- a saga forward step, a saga compensation, and an FSM
+    ``on_entry`` tool request -- and ``AgentContractVerifier`` still
+    checks the definition-level derivation in the test tier.
+
+    Args:
+        schema: The validated definition file.
+
+    Raises:
+        AgentLoaderError: When a referenced tool is not allowed, with
+            the dotted path of the reference.
+    """
+    allowed = frozenset(schema.persona.allowed_tools)
+    for saga_idx, saga in enumerate(schema.sagas):
+        for step_idx, step in enumerate(saga.steps):
+            base = f"sagas[{saga_idx}].steps[{step_idx}]"
+            references = (
+                ("tool", step.tool),
+                ("compensate_tool", step.compensate_tool),
+            )
+            for field_name, tool in references:
+                if tool is not None and tool not in allowed:
+                    raise AgentLoaderError(
+                        f"{base}.{field_name}",
+                        f"tool {tool!r} is not declared in persona.allowed_tools",
+                    )
+    if schema.fsm is not None:
+        for state, entry_type in sorted(schema.fsm.on_entry.items()):
+            tool = tool_name_from_entry_event(entry_type)
+            if tool is not None and tool not in allowed:
+                raise AgentLoaderError(
+                    f"fsm.on_entry.{state}",
+                    f"tool {tool!r} is not declared in persona.allowed_tools",
+                )
+
+
 def load_agent_dict(
     data: Mapping[str, JsonValue],
     *,
@@ -199,7 +241,7 @@ def load_agent_dict(
         _build_saga(saga, registry, idx) for idx, saga in enumerate(schema.sagas)
     )
     try:
-        return AgentDefinition(
+        definition = AgentDefinition(
             name=schema.name,
             version=schema.version,
             persona=RoleSpec(
@@ -221,17 +263,30 @@ def load_agent_dict(
     except ValueError as exc:
         raise AgentLoaderError("<root>", str(exc)) from exc
 
+    _assert_policy_coherence(schema)
+    return definition
+
 
 def load_agent_json(
     path: str | Path,
     *,
     registry: AgentCapabilityRegistry,
 ) -> AgentDefinition:
-    """Read a JSON file and load it as an ``AgentDefinition``."""
+    """Read a JSON file and load it as an ``AgentDefinition``.
+
+    Raises:
+        FileNotFoundError: When the path does not exist.
+        AgentLoaderError: When the document is not valid JSON, is not
+            an object, or does not compile into a definition.
+    """
     file_path = Path(path)
     if not file_path.exists():
         raise FileNotFoundError(f"agent definition file not found: {file_path}")
-    raw = json.loads(file_path.read_text(encoding="utf-8"))
+    text = file_path.read_text(encoding="utf-8")
+    try:
+        raw = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise AgentLoaderError("<root>", f"invalid JSON: {exc}") from exc
     if not isinstance(raw, dict):
         raise AgentLoaderError(
             "<root>", f"top-level JSON must be an object, got {type(raw).__name__}"
@@ -244,7 +299,14 @@ def load_agent_yaml(
     *,
     registry: AgentCapabilityRegistry,
 ) -> AgentDefinition:
-    """Read a YAML file and load it as an ``AgentDefinition``."""
+    """Read a YAML file and load it as an ``AgentDefinition``.
+
+    Raises:
+        FileNotFoundError: When the path does not exist.
+        ImportError: When PyYAML is not installed.
+        AgentLoaderError: When the document is not valid YAML, is not
+            a mapping, or does not compile into a definition.
+    """
     file_path = Path(path)
     if not file_path.exists():
         raise FileNotFoundError(f"agent definition file not found: {file_path}")
@@ -255,7 +317,11 @@ def load_agent_yaml(
             "PyYAML is required for YAML agent loading; "
             "install via `pip install pyyaml`"
         ) from exc
-    raw = yaml.safe_load(file_path.read_text(encoding="utf-8"))
+    text = file_path.read_text(encoding="utf-8")
+    try:
+        raw = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise AgentLoaderError("<root>", f"invalid YAML: {exc}") from exc
     if not isinstance(raw, dict):
         raise AgentLoaderError(
             "<root>", f"top-level YAML must be a mapping, got {type(raw).__name__}"
