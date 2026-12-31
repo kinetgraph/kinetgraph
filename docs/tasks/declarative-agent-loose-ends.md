@@ -8,9 +8,9 @@ SPDX-License-Identifier: Apache-2.0
 
 - **BC:** `agents`
 - **Feature doc:** [`docs/declarative_agent_modelling.md`](../declarative_agent_modelling.md)
-- **Status:** `IN_PROGRESS`
+- **Status:** `DONE`
 - **Criado:** 2026-12-31
-- **Concluído:** —
+- **Concluído:** 2026-12-31
 
 ## Context
 
@@ -109,7 +109,7 @@ quietly start accepting it.
 - [x] **D11** — Complexity sits at the original baseline and pyright is clean.
   - check: `uv run python scripts/ci.py --only complexity`
   - check: `uv run python scripts/ci.py --only pyright`
-- [ ] **D12** — The full gate passes.
+- [x] **D12** — The full gate passes.
   - check: `uv run python scripts/ci.py`
 
 ## Implementation notes
