@@ -450,7 +450,7 @@ refusal rule reads the consumer set F5b builds.
   - check: `uv run pytest tests/agents/unit/test_agent_fsm_initial_state.py::test_verify_definition_detects_an_unreachable_state_without_the_flag`
   - check: `uv run pytest tests/agents/unit/test_agent_fsm_initial_state.py::test_verify_definition_detects_a_dead_end_without_the_flag`
   - check: `uv run pytest tests/agents/unit/test_agent_fsm_initial_state.py::test_verify_definition_refuses_a_component_without_a_state_default`
-- [ ] **D9** — The testing tier imports no private framework
+- [x] **D9** — The testing tier imports no private framework
   module
   - check: `uv run pytest tests/agents/unit/test_agent_verifier_coupling.py::test_agent_harness_imports_no_private_framework_module`
 - [ ] **D10** — The guide, the CLI guide, ADR-093 and the
@@ -657,6 +657,15 @@ refusal rule reads the consumer set F5b builds.
   declares no such field, or gives it no usable default is a
   violation, not a skipped check. No existing definition changed:
   every declared graph was already reachable and dead-end free.
+- **F7 landed (the verifier decoupled).** The expected runtime surface
+  is counted from the Concordos the definition declares, not from
+  arithmetic over saga internals: the `concordos.saga._versioning`
+  import is gone, and a change in what a saga installs no longer looks
+  like an agent contract violation. The count stays independent of how
+  `derive_runtime` aggregates, so a runtime that dropped a Concordo's
+  system is still caught. The coupling check also caught F5d's own
+  `kntgraph.agents._runtime` import, which now goes through the
+  package's public surface.
 - The red tests are the specification. Each one fails today for
   the reason the audit states, and passes when its phase lands.
   Guard tests (green today) pin behaviour the fix must not

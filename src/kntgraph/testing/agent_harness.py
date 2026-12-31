@@ -29,7 +29,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import MISSING, dataclass, fields
 from typing import TYPE_CHECKING
 
-from kntgraph.concordos.fsm import FSMConfig
+from kntgraph.concordos.fsm import BusinessFSMConcordo, FSMConfig
 from kntgraph.concordos.saga import SagaConfig, WorkflowSagaConcordo
 from kntgraph.core.components.role import RoleComponent, has_tool_access
 from kntgraph.core.event.correlation import CorrelationContext
@@ -41,8 +41,7 @@ from kntgraph.testing.concordo_harness import (
 from kntgraph.testing.world_builder import AgentViewBuilder, WorldBuilder, run_system
 
 if TYPE_CHECKING:
-    from kntgraph.agents import AgentDefinition
-    from kntgraph.agents._runtime import AgentRuntime
+    from kntgraph.agents import AgentDefinition, AgentRuntime
     from kntgraph.core.world.component import DomainComponent
     from kntgraph.testing._agent_interface_check import ToolProvider
 
@@ -74,21 +73,37 @@ def _saga_config_of(saga: WorkflowSagaConcordo | SagaConfig) -> SagaConfig:
     return saga.config
 
 
+def _fsm_concordo_of(definition: AgentDefinition) -> BusinessFSMConcordo | None:
+    """The FSM as a Concordo, whether it was declared as one or as a config."""
+    if definition.fsm is None:
+        return None
+    if isinstance(definition.fsm, FSMConfig):
+        return BusinessFSMConcordo(config=definition.fsm)
+    return definition.fsm
+
+
+def _saga_concordo_of(
+    saga: WorkflowSagaConcordo | SagaConfig,
+) -> WorkflowSagaConcordo:
+    """The saga as a Concordo, whether it was declared as one or as a config."""
+    if isinstance(saga, SagaConfig):
+        return WorkflowSagaConcordo(config=saga)
+    return saga
+
+
 def _expected_systems(definition: AgentDefinition) -> int:
     """The number of systems ``definition.runtime()`` must derive.
 
-    One per declared FSM, two per saga (the system and its timeout
-    system) plus one for a declared ``trigger_event``, plus the extras.
+    Counted from the Concordos the definition declares, not from
+    arithmetic over saga internals: what a saga installs is the saga's
+    business, and a change there must not look like an agent contract
+    violation. The count is still independent of how ``derive_runtime``
+    aggregates, so a runtime that dropped a Concordo's system is caught.
     """
-    from kntgraph.concordos.saga._versioning import has_active_trigger
-
-    per_saga = sum(
-        2 + (1 if has_active_trigger(_saga_config_of(saga)) else 0)
-        for saga in definition.sagas
-    )
+    fsm = _fsm_concordo_of(definition)
     return (
-        (1 if definition.fsm is not None else 0)
-        + per_saga
+        (len(fsm.systems) if fsm is not None else 0)
+        + sum(len(_saga_concordo_of(saga).systems) for saga in definition.sagas)
         + len(definition.extra_systems)
     )
 
@@ -96,12 +111,14 @@ def _expected_systems(definition: AgentDefinition) -> int:
 def _expected_projections(definition: AgentDefinition) -> int:
     """The number of projections ``definition.runtime()`` must derive.
 
-    One per declared FSM, one per saga, the role projection, plus the
-    extras.
+    One per declared Concordo's projections, the role projection, plus
+    the extras -- counted from the Concordos for the same reason as
+    :func:`_expected_systems`.
     """
+    fsm = _fsm_concordo_of(definition)
     return (
-        (1 if definition.fsm is not None else 0)
-        + len(definition.sagas)
+        (len(fsm.projections) if fsm is not None else 0)
+        + sum(len(_saga_concordo_of(saga).projections) for saga in definition.sagas)
         + 1
         + len(definition.extra_projections)
     )
