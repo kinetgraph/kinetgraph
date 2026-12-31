@@ -61,6 +61,7 @@ template.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 from kntgraph.core.world.component import DomainComponent, restore_with_defaults
 
@@ -92,6 +93,15 @@ class RoleComponent(DomainComponent):
     persona: str
     instructions: str
     allowed_tools: list[str] = field(default_factory=list)
+
+    #: The field-name layouts this component has been pickled with,
+    #: oldest first. The newest entry must list the current fields in
+    #: declaration order; ``restore_with_defaults`` matches a pickled
+    #: state to a layout by length and refuses an unknown one.
+    __checkpoint_layouts__: ClassVar[tuple[tuple[str, ...], ...]] = (
+        ("persona", "instructions"),
+        ("persona", "instructions", "allowed_tools"),
+    )
 
     # A checkpoint written before a field was added restores with the
     # field's default instead of leaving the slot unset (ADR-005).

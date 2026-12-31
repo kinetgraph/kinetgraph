@@ -52,6 +52,9 @@ until the phases land.
 - ADR amendments for the decisions that change a recorded
   contract (C1, C2, C5, C6, C10, C11, C12) and the record
   corrections of C14.
+- The role becomes a capability policy (F4b): no persona, no
+  archetype, no role event; `kntgraph.agents.role_systems` labelled
+  not production-ready.
 
 **Out of scope:**
 
@@ -76,6 +79,9 @@ until the phases land.
   duplicate `AgentDefinition.name`.
 - **A strict topology mode** requiring every agent to declare a
   non-empty interface. Follow-up, not this task.
+- **The LLM cognitive layer.** Unchanged by F4b: `agents/tools/llm.py`
+  — the LLM as a `@tool_worker` named in `allowed_tools` — stays the
+  supported path and is not labelled.
 
 ## Decisions
 
@@ -95,6 +101,13 @@ until the phases land.
 | C12 | A type is a request or a fact for a given agent, never both. A system declares what it consumes through `consumed_events`, or through the existing role-system `REQUEST_EVENT_TYPE` | The verifier cannot see inside an opaque system, and ADR-096 already established the duck-typed declaration pattern | ADR-090 amendment |
 | C13 | Consumption is auditable in the test tier: `AgentContractVerifier.verify_consumption` requires a caused reaction for every declared port, in some state the agent declares | The causation chain already exists (`fsm.transitioned`, `saga.<name>.started`); silence is the gap | ADR-089 note |
 | C14 | Record hygiene: ADR-039's status stops claiming its removed symbols are implemented, and the normative surface stops presenting them as live API | A status line is a claim about the present, not history | migrate_on_touch |
+| C15 | `RoleSpec` loses `persona`; the archetype (`match_persona`) and the role event (`role_event_type` and the event path of `RoleProjection`) are removed, so the projection only seeds the declared policy | Nothing authorizes on the persona, nothing in `src/` reads `instructions`, and removing the archetype closes F1's documented residual: every derivation becomes instance-scoped, and therefore seeds | ADR-088 amendment |
+| C16 | `RoleComponent` loses `persona` and `instructions`, keeping only `allowed_tools` | Nothing authorizes on them and nothing in `src/` reads `instructions`; the removal is safe because C20 makes the checkpoint restore handle declared removals | ADR-060 amendment |
+| C17 | The gate-2 denial payload identifies the agent instead of the persona | `role_persona` is observability, and `agent_id` is already in the event envelope | — |
+| C18 | `kntgraph.agents.role_systems` is labelled **not production-ready** and deprecated with a `DeprecationWarning` and a removal target | It predates the declarative model and bypasses the agent's FSM/saga governance. The label applies to the prompt-wrapper path only — `agents/tools/llm.py` stays the supported path | ADR-041 precedent |
+| C19 | `kntgraph.agents.role_systems` is deprecated in this phase with a `DeprecationWarning` naming the removal target **v0.22.0**, and the package is removed in that release | The deprecation policy requires one minor cycle of warning before `git rm`; the label applies to the prompt-wrapper path only, since `agents/tools/llm.py` stays the supported path | ADR-041 precedent |
+| C20 | `restore_with_defaults` supports **declared removals**: a checkpointed class may declare `__checkpoint_layouts__` (its field-name tuples, oldest first). The routine matches the incoming positional state by length, drops the names that no longer exist, pads the missing ones, and raises when the length is unknown or ambiguous | The pickled state is positional and nameless, so a removal cannot be inferred — it has to be declared, and it must fail loud instead of guessing. Classes that declare nothing keep today's behaviour | ADR-005 amendment |
+| C21 | `RoleSpec` becomes `ToolPolicy` and `AgentDefinition.persona` becomes `AgentDefinition.policy`; a definition file's `persona:` block becomes `policy:` carrying only `allowed_tools`. `RoleProjection`, `role_projection_cls` and `register_role_projection` keep their names — they install the policy into the framework's `RoleComponent`, whose ADR-060 vocabulary stays | Every definition breaks anyway, so the rename is nearly free; the framework's gate-2 vocabulary is a separate, recorded decision | ADR-088 amendment |
 
 ## Impact analysis
 
@@ -320,6 +333,57 @@ until the phases land.
   inventoried by `scripts/debt.py`, not enforced here.
 - **Risk:** none.
 
+### Fase F4b — a role vira política de capacidade
+
+- **Change:** `RoleSpec` loses `persona`; `match_persona`,
+  `role_event_type` and the event path of `RoleProjection` are
+  removed, so the projection only seeds the declared allow-list onto
+  in-scope views; the gate-2 denial payload identifies the agent;
+  `kntgraph.agents.role_systems` is deprecated and labelled not
+  production-ready.
+- **Blast radius (in-repo):** `agents/_definition.py` (`RoleSpec`,
+  `AgentDefinition.role_event_type`), `agents/_projection.py` (the
+  whole event path and the persona branch), `agents/_runtime.py`,
+  `agents/_loader.py` and `_loader_schemas.py` (`PersonaSchema`),
+  `testing/agent_harness.py` (`verify_role_roundtrip`'s event path),
+  `agents/role_systems/_base.py` (the denial payload),
+  `cli/templates/agent.py.jinja` and `cli/_derive.py`,
+  `examples/30`, `examples/05b`, `examples/05c`, `examples/09b`,
+  `examples/09c`, `examples/knt-cli/weather_platform`,
+  `docs/declarative_agent_modelling.md`, `docs/cli_guide.md`,
+  `docs/zta.md`, `README.md`, `REFERENCE.md`, ADR-088, ADR-060 and
+  ADR-039.
+- **Security impact:** F1's residual disappears. With no archetype,
+  every derivation is instance-scoped and seeds, so there is no
+  window in which gate 2 is permissive for a declarative agent.
+- **Data compatibility:** `RoleComponent` loses two fields, so the
+  restore path must map an old positional state by name. C20 adds
+  declared layout history to `restore_with_defaults`: match by
+  length, drop the removed names, pad the missing ones, raise when
+  the length is unknown or ambiguous. `RoleComponent` declares
+  `(persona, instructions)`, `(persona, instructions, allowed_tools)`
+  and the current `(allowed_tools,)` — lengths 2, 3 and 1, so no
+  ambiguity. Eight classes install the routine and only this one
+  declares layouts; the other seven keep today's behaviour.
+- **Breaking:** yes — every definition loses `RoleSpec.persona` and
+  `role_event_type`, and a YAML definition's `persona.name` becomes
+  invalid.
+- **Risk:** `role_systems` is a public subpackage; deprecating it
+  needs a removal target and one minor cycle, or an ADR exception.
+  Its consumers are five test files, three examples and three
+  documents — no framework module imports it.
+- **Deprecation mechanics:** the project turns a `kntgraph`
+  `DeprecationWarning` into an error (`filterwarnings` in
+  `pyproject.toml`), so the test modules that import `role_systems`
+  at module level need an explicit filter in the same change —
+  otherwise the warning turns them red.
+- **Rename:** `RoleSpec` → `ToolPolicy` and
+  `AgentDefinition.persona` → `policy` touch every definition, the
+  loader schema, the CLI template, `docs/declarative_agent_modelling.md`,
+  `docs/cli_guide.md`, `README.md`, `REFERENCE.md` and ADR-088.
+  `examples/agents/order_fulfilment.yaml` changes its `persona:`
+  block to `policy:`.
+
 ## Phases
 
 | # | Phase | Deliverable | Verified by |
@@ -328,6 +392,7 @@ until the phases land.
 | F2 | Loader coherence and typed parse errors | `agents/_loader.py`, `agents/_registry.py` | `tests/agents/unit/test_agent_loader_coherence.py` |
 | F3 | YAML packaging, CLI and shipped example | `pyproject.toml`, `agents/_loader.py`, `cli/commands/agent.py`, `examples/agents/`, `docs/cli_guide.md` | `tests/unit/cli/test_agent_validate_robustness.py`, `tests/unit/test_packaging_declarations.py` |
 | F4 | Remove the inert agent version | `agents/_definition.py`, `agents/_loader_schemas.py`, ADR-092 | `tests/agents/unit/test_agent_version_field.py` |
+| F4b | The role becomes a capability policy: no persona, no archetype, no role event; `role_systems` deprecated; declared removals in the checkpoint restore | `agents/_definition.py`, `agents/_projection.py`, `agents/_runtime.py`, `agents/_loader*.py`, `testing/agent_harness.py`, `agents/role_systems/`, `core/world/component.py`, `core/components/role.py`, docs, ADRs | `tests/agents/unit/test_agent_policy_model.py`, `tests/unit/test_checkpoint_removal.py` |
 | F5a | External events in the fleet verifier | `testing/agent_harness.py`, `cli/commands/agent.py`, ADR-090 | `tests/agents/unit/test_agent_interface_external.py` |
 | F5b | Bidirectional port contract | `testing/_agent_interface_check.py` | `tests/agents/unit/test_agent_port_contract.py` |
 | F5c | Request ports and the refusal path | `testing/_agent_interface_check.py`, ADR-090 | `tests/agents/unit/test_agent_port_contract.py` |
@@ -421,6 +486,38 @@ refusal rule reads the consumer set F5b builds.
   are live: ADR-039's status and the normative surface
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_adr_039_does_not_claim_implemented_for_removed_symbols`
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_normative_docs_do_not_present_removed_intent_symbols`
+- [ ] **D16** — The declaration is a tool policy: `ToolPolicy`
+  carries only `allowed_tools`, `AgentDefinition` declares `policy`
+  and no `role_event_type`, and the loader accepts `policy` while
+  rejecting `persona` and `role_event_type`
+  - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_the_policy_spec_is_named_tool_policy`
+  - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_the_policy_carries_only_the_allow_list`
+  - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_the_definition_has_no_role_event_type`
+  - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_the_loader_schema_rejects_a_persona_block`
+  - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_the_loader_schema_rejects_a_role_event_type`
+  - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_the_loader_schema_accepts_a_policy_block`
+- [ ] **D17** — There is no archetype and no role event: the
+  derivation refuses `match_persona`, and the projection seeds the
+  policy without reading any event
+  - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_the_derivation_rejects_the_removed_archetype_keyword`
+  - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_the_projection_seeds_the_policy_without_reading_any_event`
+  - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_gate_two_honours_the_seeded_policy`
+- [ ] **D18** — `RoleComponent` carries only the allow-list, and an
+  old checkpoint restores into it by declared layout
+  - check: `uv run pytest tests/unit/test_checkpoint_removal.py::test_role_component_carries_only_the_allow_list`
+  - check: `uv run pytest tests/unit/test_checkpoint_removal.py::test_role_component_declares_its_layout_history`
+  - check: `uv run pytest tests/unit/test_checkpoint_removal.py::test_an_old_state_drops_the_removed_fields`
+  - check: `uv run pytest tests/unit/test_checkpoint_removal.py::test_an_old_two_field_state_pads_the_allow_list`
+  - check: `uv run pytest tests/unit/test_checkpoint_removal.py::test_the_current_state_round_trips`
+- [x] **D19** — The restore routine refuses an unknown or ambiguous
+  state length, and a class that declares no layouts keeps positional
+  padding
+  - check: `uv run pytest tests/unit/test_checkpoint_removal.py::test_an_unknown_state_length_is_refused`
+  - check: `uv run pytest tests/unit/test_checkpoint_removal.py::test_an_ambiguous_layout_set_is_refused`
+  - check: `uv run pytest tests/unit/test_checkpoint_removal.py::test_a_class_without_layouts_keeps_positional_padding`
+- [ ] **D20** — Importing `kntgraph.agents.role_systems` emits a
+  `DeprecationWarning` naming the removal target
+  - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_importing_the_role_systems_package_warns`
 
 ## Implementation notes
 
@@ -496,6 +593,26 @@ refusal rule reads the consumer set F5b builds.
   amendment, ADR-093's example and responsibility table no longer show
   the agent-level version, and the guide's dataclass copy dropped the
   field.
+- **F4b is specified, not started.** C19 is settled: `role_systems`
+  is deprecated with a `DeprecationWarning` naming **v0.22.0** as the
+  removal target, and the rename is `RoleSpec` → `ToolPolicy` with
+  `AgentDefinition.persona` → `policy`. The red specs are
+  `tests/agents/unit/test_agent_policy_model.py` and
+  `tests/unit/test_checkpoint_removal.py`; the phase also has to
+  update `tests/unit/test_checkpoint_upgrade.py`, which constructs
+  `RoleComponent(persona=..., instructions=...)`.
+- **Why C20 is opt-in.** `restore_with_defaults` is durability code
+  and eight classes install it as their `__setstate__`. A wrong
+  layout declaration would map values silently, so the routine must
+  refuse an unknown or ambiguous length, and every declared layout
+  needs a round-trip test.
+- **F4b step 1 landed (checkpoint layouts).** The routine matches a
+  pickled state to a declared layout by length, drops the names that
+  no longer exist, pads the missing ones, and refuses an unknown or
+  ambiguous length. `RoleComponent` declares its two historical
+  layouts while it still carries three fields; the field removal and
+  the third layout land with the model change, which is why D18 stays
+  open.
 - The red tests are the specification. Each one fails today for
   the reason the audit states, and passes when its phase lands.
   Guard tests (green today) pin behaviour the fix must not
