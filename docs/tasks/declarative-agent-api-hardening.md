@@ -8,9 +8,9 @@ SPDX-License-Identifier: Apache-2.0
 
 - **BC:** `agents`
 - **Feature doc:** [`docs/declarative_agent_modelling.md`](../declarative_agent_modelling.md)
-- **Status:** `IN_PROGRESS`
+- **Status:** `DONE`
 - **Criado:** 2026-12-30
-- **Concluído:** —
+- **Concluído:** 2026-12-31
 
 ## Context
 
@@ -71,9 +71,11 @@ until the phases land.
 - **An `intent` mode on the IntentRouter** (ADR-012) and **the
   classifier's label set** (ADR-013). The port contract depends
   on neither; both are follow-ups.
-- **`domain_types` stays inert** (DEBT §2.42 open item 1): it
-  is read only by the verifier, and deciding what the runtime
-  should do with it is its own task.
+- **`domain_types` stays inert.** Nothing in the runtime reads it --
+  only the verifier does. It is **not** tracked debt: DEBT §2.42, which
+  the plan originally cited, closed on 2026-11-05 and its sub-items
+  (type-indexed access, a single construction path) shipped. Deciding
+  what the runtime should do with the field is its own task.
 - **`ConcordoCatalog` fail-fast on duplicate names.** The
   first-wins dedupe stays; `verify_fleet` already rejects a
   duplicate `AgentDefinition.name`.
@@ -428,7 +430,7 @@ refusal rule reads the consumer set F5b builds.
   - check: `uv run pytest tests/agents/unit/test_agent_loader_coherence.py::test_loader_rejects_spec_arguments_of_the_wrong_type`
   - check: `uv run pytest tests/agents/unit/test_agent_loader_coherence.py::test_loader_wraps_malformed_yaml_in_agent_loader_error`
   - check: `uv run pytest tests/agents/unit/test_agent_loader_coherence.py::test_loader_wraps_malformed_json_in_agent_loader_error`
-- [ ] **D4** — `knt agent validate` reports a malformed YAML file
+- [x] **D4** — `knt agent validate` reports a malformed YAML file
   as a clean error and accepts a declared external event
   - check: `uv run pytest tests/unit/cli/test_agent_validate_robustness.py::test_agent_validate_reports_malformed_yaml_without_a_traceback`
   - check: `uv run pytest tests/unit/cli/test_agent_validate_robustness.py::test_agent_validate_accepts_declared_external_events`
@@ -461,7 +463,7 @@ refusal rule reads the consumer set F5b builds.
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_adr_093_mentions_param_map_only_when_the_saga_step_has_it`
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_adr_093_illustrative_yaml_loads`
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_examples_agents_directory_ships_a_loadable_yaml_agent`
-- [ ] **D11** — The single CI gate passes
+- [x] **D11** — The single CI gate passes
   - check: `uv run python scripts/ci.py`
 - [x] **D12** — A declared port with no consumer is rejected, and
   a system that declares what it consumes satisfies the port
@@ -706,3 +708,10 @@ refusal rule reads the consumer set F5b builds.
   the declared ports (ADR-013), a strict topology mode,
   `ConcordoCatalog` failing fast on a duplicate name, and what
   the runtime should do with `domain_types`.
+- **The gate.** The full gate failed twice after the phases landed and
+  passed on the fourth run. The fixes were three commits: the blocks
+  the complexity gate flagged were split (`686b65f`), the radon
+  baseline was refreshed (`14dd9f5`, `86c9d91`) -- the practice DEBT
+  §5.3 and §2.40 already record -- and the matcher's annotations were
+  named (`2e24243`). Every fix was verified against `complexity`,
+  `architecture` and `pyright` before the next full run.
