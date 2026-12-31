@@ -17,18 +17,12 @@ Public surface:
     ``Composable`` / ``AndSpec`` / ``OrSpec`` / ``NotSpec``
     / ``ViewTrigger`` -- the condition language (ADR-069 §2).
   - ``specs.*`` -- the built-in Specifications (ADR-069 §2.3).
-
-The ``Concordo`` Protocol and ``ConcordoCatalog`` (ADR-069
-§1.3.1, §3.2, §4) are the composition mechanism: a Concordo
-is a frozen bundle of ``(name, systems, projections)``;
-the catalog iterates the bundle and registers against the
-dispatcher via ``dispatcher.add_system(...)`` /
-``dispatcher.add_projection(...)`` -- the same API the
-application uses for any custom system (ADR-069 §11.11).
+  - ``Concordo`` / ``ConcordoCatalog`` /
+    ``DuplicateConcordoNameError`` -- the composition mechanism
+    (ADR-069 §1.3.1, §3.2, §4), re-exported from ``_catalog``.
 """
 
-from typing import TYPE_CHECKING, Protocol, runtime_checkable
-
+from ._catalog import Concordo, ConcordoCatalog, DuplicateConcordoNameError
 from ._context import (
     StepContext,
     build_step_context,
@@ -56,12 +50,16 @@ __all__ = [
     # base
     "AndSpec",
     "Composable",
+    # catalog
+    "Concordo",
+    "ConcordoCatalog",
     # context
     "build_step_context",
     "collect_domain_components",
     # specs
     "ContinuityToolUsed",
     "DomainStateIs",
+    "DuplicateConcordoNameError",
     "NotSpec",
     "OrSpec",
     "ProfileTierIs",
@@ -74,78 +72,3 @@ __all__ = [
     "ViewTrigger",
     "find_domain_component",
 ]
-
-if TYPE_CHECKING:
-    from kntgraph.core.system import WorldSystem
-    from kntgraph.runner.reactive import ReactiveDispatcher
-    from kntgraph.runner.reactive_extensions import WorldProjection
-
-
-@runtime_checkable
-class Concordo(Protocol):
-    """
-    The public surface every Concordo exposes (ADR-069 §3.2).
-
-    A Concordo is a frozen bundle of ``(name, systems,
-    projections)``. The Protocol is structural; concrete
-    bundles (``BusinessFSMConcordo``, ``WorkflowSagaConcordo``)
-    are frozen dataclasses that satisfy it without explicit
-    inheritance.
-
-    ``name`` -- stable identifier
-                (``fsm:KnowledgeLifecycle``,
-                ``saga:EntityExtractionSaga``).
-    ``systems`` -- tuple of ``WorldSystem`` instances the
-                   dispatcher should register.
-    ``projections`` -- tuple of ``WorldProjection`` instances
-                       the dispatcher should register.
-
-    The catalog (§4) iterates each bundle and calls the
-    dispatcher's registration API. The application can
-    also iterate ``concordo.systems`` directly when it
-    needs explicit ordering.
-
-    Side effects (DLQ ingestion, metrics, notifications)
-    are wired by the application via
-    ``dispatcher.subscribe`` (§5), not by the Concordo --
-    Concordos stay pure and side-effect-free.
-    """
-
-    name: str
-    systems: tuple["WorldSystem", ...]
-    projections: tuple["WorldProjection", ...]
-
-
-class ConcordoCatalog:
-    """
-    Bag of ``Concordo`` instances with idempotent registration.
-
-    ``install_all`` iterates each Concordo's ``systems`` and
-    ``projections`` and calls
-    ``dispatcher.add_system(...)`` /
-    ``dispatcher.add_projection(...)`` -- the same
-    registration API the framework exposes for any custom
-    system or projection. A duplicate ``name`` is a no-op
-    (the catalog dedupes; first one wins).
-
-    The catalog is sugar, not a required composition root:
-    the application can iterate ``concordo.systems`` directly
-    when it needs explicit ordering.
-    """
-
-    def __init__(self, *concordos: Concordo) -> None:
-        self._concordos: dict[str, Concordo] = {}
-        for c in concordos:
-            if c.name in self._concordos:
-                # Idempotent; first one wins. A vertical that
-                # genuinely needs two different Concordos with
-                # the same name must give them different names.
-                continue
-            self._concordos[c.name] = c
-
-    def install_all(self, dispatcher: "ReactiveDispatcher") -> None:
-        for concordo in self._concordos.values():
-            for system in concordo.systems:
-                dispatcher.add_system(system)
-            for projection in concordo.projections:
-                dispatcher.add_projection(projection)

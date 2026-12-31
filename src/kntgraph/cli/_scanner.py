@@ -160,8 +160,8 @@ class ContextInventory:
         """The context's FSM Concordo, when it declares one.
 
         A context holds at most one FSM: the reactive cycle
-        governs a single state machine. The first one wins,
-        the way the ``ConcordoCatalog`` dedupes by name.
+        governs a single state machine, so the first declared
+        one wins and the rest are ignored.
         """
         for concordo in self.concordos:
             if concordo.kind == "fsm":
