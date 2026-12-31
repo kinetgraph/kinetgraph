@@ -143,7 +143,7 @@ def _matches_scalar(value: JsonValue, annotation: Annotation) -> bool | None:
     return None
 
 
-def _matches_tuple(value: JsonValue, args: tuple[object, ...]) -> bool:
+def _matches_tuple(value: JsonValue, args: tuple[Annotation, ...]) -> bool:
     """Whether a value satisfies a variadic or fixed tuple annotation."""
     if not isinstance(value, list | tuple):
         return False
@@ -154,7 +154,7 @@ def _matches_tuple(value: JsonValue, args: tuple[object, ...]) -> bool:
     return all(_value_matches(item, arg) for item, arg in zip(value, args, strict=True))
 
 
-def _matches_mapping(value: JsonValue, args: tuple[object, ...]) -> bool:
+def _matches_mapping(value: JsonValue, args: tuple[Annotation, ...]) -> bool:
     """Whether a value satisfies a ``dict[K, V]`` / ``Mapping[K, V]`` annotation."""
     return isinstance(value, dict) and all(
         _value_matches(key, args[0]) and _value_matches(item, args[1])
