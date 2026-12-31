@@ -514,7 +514,7 @@ refusal rule reads the consumer set F5b builds.
   - check: `uv run pytest tests/unit/test_checkpoint_removal.py::test_an_unknown_state_length_is_refused`
   - check: `uv run pytest tests/unit/test_checkpoint_removal.py::test_an_ambiguous_layout_set_is_refused`
   - check: `uv run pytest tests/unit/test_checkpoint_removal.py::test_a_class_without_layouts_keeps_positional_padding`
-- [ ] **D20** — Importing `kntgraph.agents.role_systems` emits a
+- [x] **D20** — Importing `kntgraph.agents.role_systems` emits a
   `DeprecationWarning` naming the removal target
   - check: `uv run pytest tests/agents/unit/test_agent_policy_model.py::test_importing_the_role_systems_package_warns`
 
@@ -600,8 +600,16 @@ refusal rule reads the consumer set F5b builds.
   `instructions`, which the declared layouts make safe for old
   checkpoints; the gate-2 denial identifies the agent through the
   event envelope. ADR-088, ADR-060 and ADR-005 carry dated
-  amendments. The last F4b item is the `role_systems` deprecation
-  (`DeprecationWarning`, removal target **v0.22.0**).
+  amendments.
+- **F4b step 3 landed (the deprecation).**
+  `kntgraph.agents.role_systems` emits a `DeprecationWarning` on
+  import, naming **v0.22.0** as the removal target and pointing at the
+  supported path -- the LLM as a `@tool_worker` named in
+  `ToolPolicy.allowed_tools`. The warning uses `stacklevel=2`, so it
+  points at the importer; a module-level `pytestmark` cannot silence a
+  warning raised while a module is imported, so the modules that
+  exercise the package carry no filter and
+  `test_importing_the_role_systems_package_warns` pins the message.
 - **Why C20 is opt-in.** `restore_with_defaults` is durability code
   and eight classes install it as their `__setstate__`. A wrong
   layout declaration would map values silently, so the routine must
