@@ -210,7 +210,7 @@ def test_role_spec_to_component_prefers_the_runtime_persona() -> None:
 
 def test_agent_runtime_satisfies_the_concordo_protocol() -> None:
     """The runtime is installable through the catalog path (ADR-069 §3.2)."""
-    runtime = _definition().runtime()
+    runtime = _definition().runtime(agent_id="agent-1")
 
     assert isinstance(runtime, Concordo)
     assert runtime.name == "agent:checkout"
@@ -223,7 +223,7 @@ def test_runtime_derives_systems_and_projections() -> None:
         sagas=(WorkflowSagaConcordo(config=_saga_config()),),
     )
 
-    runtime = definition.runtime()
+    runtime = definition.runtime(agent_id="agent-1")
 
     system_names = [type(system).__name__ for system in runtime.systems]
     assert system_names == ["FSMSystem", "SagaSystem", "SagaTimeoutSystem"]
@@ -237,7 +237,7 @@ def test_runtime_derives_systems_and_projections() -> None:
 
 def test_runtime_without_fsm_derives_only_the_role_projection() -> None:
     """A declaration with no FSM still derives its role projection."""
-    runtime = _definition().runtime()
+    runtime = _definition().runtime(agent_id="agent-1")
 
     assert runtime.systems == ()
     assert [type(p).__name__ for p in runtime.projections] == ["RoleProjection"]
@@ -247,8 +247,8 @@ def test_runtime_is_ephemeral_and_does_not_mutate_the_definition() -> None:
     """Deriving twice yields equal runtimes; the definition is unchanged."""
     definition = _definition(fsm=BusinessFSMConcordo(config=_fsm_config()))
 
-    first = definition.runtime()
-    second = definition.runtime()
+    first = definition.runtime(agent_id="agent-1")
+    second = definition.runtime(agent_id="agent-1")
 
     assert first.name == second.name
     assert len(first.systems) == len(second.systems)
@@ -270,7 +270,7 @@ def test_install_registers_systems_and_projections() -> None:
 
     definition.install(dispatcher, principal=_principal())
 
-    runtime = definition.runtime()
+    runtime = definition.runtime(agent_id="agent-1")
     assert len(dispatcher.systems) == len(runtime.systems)
     # The role projection is registered after the concordo projections.
     assert isinstance(dispatcher._projections[-1], RoleProjection)
@@ -408,7 +408,7 @@ def test_projected_component_is_what_gate_two_reads() -> None:
 
 def test_agent_runtime_exposes_no_credential() -> None:
     """The runtime holds no runtime credential."""
-    runtime = _definition().runtime()
+    runtime = _definition().runtime(agent_id="agent-1")
 
     assert not hasattr(runtime, "principal")
     assert not hasattr(runtime, "key_id")
@@ -424,7 +424,7 @@ def test_agent_definition_is_frozen() -> None:
 
 def test_agent_runtime_is_frozen() -> None:
     """The derived runtime cannot be mutated after construction."""
-    runtime = _definition().runtime()
+    runtime = _definition().runtime(agent_id="agent-1")
 
     with pytest.raises(FrozenInstanceError):
         runtime.name = "other"  # type: ignore[misc]
@@ -447,12 +447,15 @@ def test_role_projection_exposes_read_only_properties() -> None:
         spec=spec,
         event_type=ROLE_EVENT,
         agent_id="agent-1",
+        agent_ids=("agent-2",),
         match_persona=True,
     )
 
     assert projection.spec is spec
     assert projection.event_type == ROLE_EVENT
     assert projection.agent_id == "agent-1"
+    assert projection.agent_ids == frozenset({"agent-2"})
+    assert projection.scope == frozenset({"agent-1", "agent-2"})
     assert projection.match_persona is True
 
 
@@ -640,7 +643,7 @@ def test_agent_definition_accepts_raw_fsm_and_saga_configs() -> None:
     assert definition.referenced_tools() == frozenset(
         {"reserve_inventory", "release_inventory"}
     )
-    runtime = definition.runtime()
+    runtime = definition.runtime(agent_id="agent-1")
     assert [type(s).__name__ for s in runtime.systems] == [
         "FSMSystem",
         "SagaSystem",
@@ -673,7 +676,7 @@ def test_agent_definition_includes_extra_systems_and_projections() -> None:
         extra_projections=(_custom_projection,),
     )
 
-    runtime = definition.runtime()
+    runtime = definition.runtime(agent_id="agent-1")
     assert runtime.systems == (_custom_system,)
     assert len(runtime.projections) == 2
     assert isinstance(runtime.projections[0], RoleProjection)
@@ -691,7 +694,7 @@ def test_agent_definition_supports_custom_role_projection_subclass() -> None:
             )
 
     definition = _definition(role_projection_cls=_CustomRoleProjection)
-    runtime = definition.runtime()
+    runtime = definition.runtime(agent_id="agent-1")
     projection = runtime.projections[0]
     assert isinstance(projection, _CustomRoleProjection)
 
@@ -710,8 +713,8 @@ def test_agent_definition_supports_custom_role_projection_subclass() -> None:
     assert role.instructions == "Custom instructions."
 
 
-def test_install_without_principal_supports_archetype_and_agent_ids() -> None:
-    """install() works without Principal and can track multiple agent_ids."""
+def test_install_without_principal_scopes_the_policy_to_the_agent_ids() -> None:
+    """install() without a Principal scopes the role policy to the tracked ids."""
     dispatcher = _dispatcher()
     definition = _definition()
 
@@ -720,13 +723,22 @@ def test_install_without_principal_supports_archetype_and_agent_ids() -> None:
     assert dispatcher._tracked_agents == {"order-1", "order-2"}
     role_proj = dispatcher._projections[-1]
     assert isinstance(role_proj, RoleProjection)
-    assert role_proj.agent_id is None
+    assert role_proj.scope == frozenset({"order-1", "order-2"})
 
 
-def test_install_without_principal_or_agent_ids_tracks_nothing() -> None:
-    """Installing an archetype with no targets registers runtime only."""
+def test_install_without_a_scope_is_refused() -> None:
+    """An unscoped install would write this policy onto the whole fleet."""
     dispatcher = _dispatcher()
-    _definition().install(dispatcher)
+
+    with pytest.raises(ValueError, match="scope"):
+        _definition().install(dispatcher)
+
+
+def test_install_as_a_persona_archetype_tracks_nothing() -> None:
+    """A persona archetype registers the runtime and watches no agent."""
+    dispatcher = _dispatcher()
+
+    _definition().install(dispatcher, match_persona=True)
 
     assert dispatcher._tracked_agents == set()
     assert len(dispatcher._projections) == 1

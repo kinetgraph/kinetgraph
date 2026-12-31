@@ -27,7 +27,7 @@ def _definition() -> AgentDefinition:
 
 def test_runtime_is_derived_from_the_definition() -> None:
     """``AgentDefinition.runtime()`` returns the derived ``AgentRuntime``."""
-    runtime = _definition().runtime()
+    runtime = _definition().runtime(agent_id="checkout")
 
     assert isinstance(runtime, AgentRuntime)
     assert runtime.name == "agent:checkout"

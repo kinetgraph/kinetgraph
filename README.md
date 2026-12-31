@@ -219,13 +219,17 @@ Nothing above is registered by hand. The declaration derives the
 systems and projections the dispatcher runs:
 
 ```python
-runtime = ORDER_AGENT.runtime()
+runtime = ORDER_AGENT.runtime(agent_ids=("order-1",))
 # AgentRuntime(
 #     name="agent:order-fulfilment",
 #     systems=(FSMSystem, SagaSystem, SagaTimeoutSystem),
 #     projections=(FSMProjection, SagaProjection, RoleProjection),
 # )
 ```
+
+The scope is mandatory — `agent_id`, `agent_ids` or
+`match_persona=True`. An unscoped role projection would write the
+agent's capability policy onto every agent in the dispatcher.
 
 The runtime repeats **no** field of the declaration, so the two can
 never disagree. Installing it takes the runtime credential the host
@@ -250,7 +254,7 @@ derived runtimes:
 ```python
 from kntgraph.concordos import ConcordoCatalog
 
-catalog = ConcordoCatalog(*(d.runtime() for d in definitions))
+catalog = ConcordoCatalog(*(d.runtime(agent_ids=ids) for d, ids in fleet))
 catalog.install_all(dispatcher)
 ```
 

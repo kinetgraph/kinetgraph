@@ -8,16 +8,26 @@ runtime repeats no field of the definition, so the two cannot disagree.
 Satisfies the ``Concordo`` Protocol (ADR-069 §3.2), so the catalog
 path works::
 
-    catalog = ConcordoCatalog(*(d.runtime() for d in definitions))
+    catalog = ConcordoCatalog(*(d.runtime(agent_ids=ids) for d, ids in fleet))
     catalog.install_all(dispatcher)
 
 The dependency direction is one-way: ``AgentDefinition`` is referred
 to only under ``TYPE_CHECKING``, so importing this module from
 ``_definition`` creates no cycle.
+
+Scope is mandatory
+------------------
+The derived ``RoleProjection`` writes the definition's capability
+policy onto agent views. An unscoped projection would write it onto
+every agent in the dispatcher, and the last projection registered
+would silently win, so the derivation refuses to run without an
+explicit scope: ``agent_id``, ``agent_ids``, or
+``match_persona=True``.
 """
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -56,6 +66,7 @@ def derive_runtime(
     definition: AgentDefinition,
     *,
     agent_id: str | None = None,
+    agent_ids: Collection[str] = (),
     match_persona: bool = False,
     now: Clock | None = None,
 ) -> AgentRuntime:
@@ -63,8 +74,10 @@ def derive_runtime(
 
     Args:
         definition: The agent to derive the runtime from.
-        agent_id: Optional agent identifier scoping the derived
-            ``RoleProjection`` to a single agent instance.
+        agent_id: Optional single agent identifier scoping the derived
+            ``RoleProjection`` to one agent instance.
+        agent_ids: Additional agent identifiers to scope the derived
+            ``RoleProjection`` to.
         match_persona: When ``True``, scope the derived
             ``RoleProjection`` to events matching ``persona.persona``.
         now: Optional clock callable injected into derived FSM and
@@ -72,7 +85,19 @@ def derive_runtime(
 
     Returns:
         The runtime's systems and projections, ready to register.
+
+    Raises:
+        ValueError: When no scope is declared -- no ``agent_id``, no
+            ``agent_ids``, and not ``match_persona``.
     """
+    if agent_id is None and not agent_ids and not match_persona:
+        raise ValueError(
+            "derive_runtime requires an explicit scope: pass agent_id, "
+            "agent_ids, or match_persona=True. An unscoped role projection "
+            "would write this agent's tool policy onto every agent in the "
+            "dispatcher."
+        )
+
     systems: list[WorldSystem] = []
     projections: list[WorldProjection] = []
     if definition.fsm is not None:
@@ -96,6 +121,7 @@ def derive_runtime(
             spec=definition.persona,
             event_type=definition.role_event_type,
             agent_id=agent_id,
+            agent_ids=agent_ids,
             match_persona=match_persona,
         )
     )

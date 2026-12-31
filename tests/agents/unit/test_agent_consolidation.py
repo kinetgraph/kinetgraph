@@ -68,7 +68,7 @@ def _sample_definition() -> AgentDefinition:
 
 def test_agent_definition_runtime_threads_custom_clock() -> None:
     """AgentDefinition.runtime(now=...) injects the clock into FSM and Saga systems."""
-    runtime = _sample_definition().runtime(now=lambda: FIXED_NOW)
+    runtime = _sample_definition().runtime(agent_id="agent-1", now=lambda: FIXED_NOW)
 
     assert len(runtime.systems) == 3
     for system in runtime.systems:

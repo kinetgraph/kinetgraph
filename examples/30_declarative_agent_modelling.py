@@ -301,7 +301,11 @@ def main() -> None:
     print("Declarative agent modelling — one definition, two execution cycles")
     print("=" * 72)
 
-    runtime = ORDER_AGENT.runtime()
+    # The derivation requires an explicit scope: an unscoped role
+    # projection would write this agent's tool policy onto every agent
+    # in the dispatcher. A persona archetype is the right scope for an
+    # agent that serves many instances of the same persona.
+    runtime = ORDER_AGENT.runtime(match_persona=True)
 
     # ------------------------------------------------------------------
     # 1. The declaration derives the runtime.

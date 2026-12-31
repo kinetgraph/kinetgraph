@@ -280,6 +280,7 @@ class AgentDefinition:
         self,
         *,
         agent_id: str | None = None,
+        agent_ids: Sequence[str] = (),
         match_persona: bool = False,
         now: Clock | None = None,
     ) -> AgentRuntime:
@@ -288,17 +289,27 @@ class AgentDefinition:
         Ephemeral: built at install time and discarded. The runtime
         repeats no field of the definition, so the two cannot disagree.
 
+        An explicit scope is mandatory: ``agent_id``, ``agent_ids``, or
+        ``match_persona=True``. An unscoped derivation would write this
+        agent's capability policy onto every agent in the dispatcher.
+
         Args:
             agent_id: Optional agent identifier scoping the derived
                 ``RoleProjection`` to one agent instance.
+            agent_ids: Additional agent identifiers to scope the derived
+                ``RoleProjection`` to.
             match_persona: When ``True``, scope the derived
                 ``RoleProjection`` to events matching ``persona.persona``.
             now: Optional clock callable injected into derived FSM and
                 Saga systems for deterministic testing.
+
+        Raises:
+            ValueError: When no scope is declared.
         """
         return derive_runtime(
             self,
             agent_id=agent_id,
+            agent_ids=agent_ids,
             match_persona=match_persona,
             now=now,
         )
@@ -309,28 +320,32 @@ class AgentDefinition:
         *,
         principal: Principal | None = None,
         agent_ids: Sequence[str] = (),
+        match_persona: bool = False,
     ) -> None:
         """Register the derived systems and projections on the dispatcher.
 
-        When ``principal`` is supplied (single-instance install), the
-        dispatcher watches ``principal.agent_id`` and the derived
-        ``RoleProjection`` is scoped to that agent unless additional
-        ``agent_ids`` are also passed. When neither is supplied, the
-        definition is installed as an archetype for any agent instance.
+        The scope is the union of the ``principal``'s agent and
+        ``agent_ids``: the derived ``RoleProjection`` is scoped to every
+        agent the dispatcher is told to watch, never to the whole fleet.
+        Installing with neither a principal nor ``agent_ids`` requires
+        ``match_persona=True``.
 
         Args:
             dispatcher: The dispatcher that owns the runtime.
             principal: Optional credential of a single agent instance.
-            agent_ids: Optional additional agent identifiers to track.
+            agent_ids: Optional additional agent identifiers to track
+                and to scope the derived ``RoleProjection`` to.
+            match_persona: When ``True``, install as a persona archetype
+                for any agent whose role event declares ``persona.persona``.
+
+        Raises:
+            ValueError: When no scope is declared.
         """
         tracked: list[str] = []
         if principal is not None:
             tracked.append(principal.agent_id)
         tracked.extend(agent_ids)
-        scoped_agent_id = (
-            principal.agent_id if principal is not None and not agent_ids else None
-        )
-        runtime = self.runtime(agent_id=scoped_agent_id)
+        runtime = self.runtime(agent_ids=tuple(tracked), match_persona=match_persona)
         for system in runtime.systems:
             dispatcher.add_system(system)
         for projection in runtime.projections:

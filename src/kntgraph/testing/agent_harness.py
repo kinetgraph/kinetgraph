@@ -16,7 +16,9 @@ Verifies the architectural invariants of a declarative agent
     name, system count, projection count, and ``RoleProjection`` type.
   - Role round-trip: asserts ``RoleProjection`` materialises
     ``RoleComponent`` from the declared ``role_event_type`` and that
-    Gate 2 (``has_tool_access``) honours ``RoleSpec.allowed_tools``.
+    Gate 2 (``has_tool_access``) honours ``RoleSpec.allowed_tools`` --
+    both after a role event and before one, where the projection must
+    have seeded the declared policy.
   - Fleet uniqueness: asserts no two ``AgentDefinition`` instances
     collide on ``name`` (and therefore on ``agent:<name>``).
 """
@@ -144,9 +146,16 @@ class AgentContractVerifier:
         verify_local_interface(definition, AgentContractViolation)
 
     @staticmethod
-    def verify_runtime_derivation(definition: AgentDefinition) -> None:
-        """Assert ``definition.runtime()`` derives the expected runtime surface."""
-        runtime = definition.runtime()
+    def verify_runtime_derivation(
+        definition: AgentDefinition, *, agent_id: str = "contract-agent"
+    ) -> None:
+        """Assert ``definition.runtime()`` derives the expected runtime surface.
+
+        Args:
+            definition: The declaration under verification.
+            agent_id: The agent identifier the derivation is scoped to.
+        """
+        runtime = definition.runtime(agent_id=agent_id)
         expected_name = f"agent:{definition.name}"
         if runtime.name != expected_name:
             raise AgentContractViolation(
@@ -242,6 +251,39 @@ class AgentContractVerifier:
         if has_tool_access(role, _DISALLOWED_TOOL_PROBE):
             raise AgentContractViolation(
                 f"Gate 2 admitted undeclared probe tool for agent {definition.name!r}."
+            )
+
+        # Gate 2 must also be closed *before* any role event arrives:
+        # ``has_tool_access`` is permissive when no role is installed, so
+        # a projection that only reacts to events leaves the declared
+        # policy unenforced for the whole window before the first
+        # ``role.assigned``. An in-scope agent with no role event must
+        # already carry the seeded policy.
+        untriggered = (
+            WorldBuilder().with_agent(AgentViewBuilder(agent_id).build()).build()
+        )
+        seeded_view = role_projection(untriggered, []).get_agent(agent_id)
+        seeded_role = (
+            seeded_view.get_component(RoleComponent)
+            if seeded_view is not None
+            else None
+        )
+        if seeded_role is None:
+            raise AgentContractViolation(
+                f"RoleProjection for agent {definition.name!r} leaves Gate 2 open: "
+                f"no RoleComponent on an in-scope agent without a "
+                f"{definition.role_event_type!r} event, and has_tool_access is "
+                "permissive when no role is installed."
+            )
+        if tuple(seeded_role.allowed_tools) != definition.persona.allowed_tools:
+            raise AgentContractViolation(
+                f"Seeded allowed_tools {tuple(seeded_role.allowed_tools)!r} does not "
+                f"match RoleSpec.allowed_tools {definition.persona.allowed_tools!r}."
+            )
+        if has_tool_access(seeded_role, _DISALLOWED_TOOL_PROBE):
+            raise AgentContractViolation(
+                f"Gate 2 admitted undeclared probe tool on the seeded policy for "
+                f"agent {definition.name!r}."
             )
 
     @staticmethod

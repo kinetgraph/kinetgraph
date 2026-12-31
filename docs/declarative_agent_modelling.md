@@ -59,8 +59,13 @@ principle and reviewable in practice.
 The runtime is derived from the declaration by a method on it:
 
 ```python
-runtime = definition.runtime()
+runtime = definition.runtime(agent_ids=("order-1",))
 ```
+
+The scope is **mandatory**: `agent_id`, `agent_ids`, or
+`match_persona=True`. An unscoped role projection would write the
+agent's capability policy onto every agent in the dispatcher, and the
+last projection registered would silently win.
 
 The runtime carries the live objects the dispatcher registers:
 
@@ -78,13 +83,16 @@ afterwards. Its `name` is derived (`agent:<name>`), which is what
 lets the runtime go through the catalog path:
 
 ```python
-catalog = ConcordoCatalog(*(d.runtime() for d in definitions))
+catalog = ConcordoCatalog(*(d.runtime(agent_ids=ids) for d, ids in fleet))
 catalog.install_all(dispatcher)
 ```
 
 The projection family is where the role becomes a component: the
 runtime always carries a `RoleProjection`, which materialises
-`RoleComponent` from the role event stream.
+`RoleComponent` from the role event stream and **seeds** the declared
+policy onto in-scope agents that carry no `RoleComponent` yet — so
+gate 2 is closed from the first fold, not only after the first role
+event.
 
 ### Move 3 — Install
 
@@ -307,6 +315,12 @@ from `RoleSpec.allowed_tools`, because dropping it would silently
 disable gate 2 — `has_tool_access` is permissive when no role is
 installed. A vertical that needs a different payload schema
 subclasses the projection rather than forking it.
+
+An instance-scoped projection also seeds that policy onto in-scope
+agents before the first role event, so the window in which gate 2 is
+permissive closes at install time. A persona archetype
+(`match_persona=True`, no instance scope) cannot seed — the runtime
+persona exists only in the event — so it activates on the role event.
 
 ---
 
