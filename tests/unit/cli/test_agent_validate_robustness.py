@@ -28,12 +28,20 @@ def _billing_agent() -> dict[str, object]:
     """An agent that consumes an event produced outside the fleet."""
     return {
         "name": "billing",
-        "policy": {"allowed_tools": []},
+        "policy": {"allowed_tools": ["issue_invoice"]},
         "interface": {
             "inbound_events": ["credit.approved"],
             "outbound_events": ["invoice.issued"],
             "terminal_events": ["invoice.issued"],
         },
+        # The saga trigger is what consumes the declared fact port.
+        "sagas": [
+            {
+                "name": "Billing",
+                "trigger_event": "credit.approved",
+                "steps": [{"name": "issue", "tool": "issue_invoice"}],
+            }
+        ],
     }
 
 

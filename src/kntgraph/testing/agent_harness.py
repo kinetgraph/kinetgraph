@@ -245,16 +245,32 @@ class AgentContractVerifier:
             )
 
     @staticmethod
-    def verify_fleet(definitions: Sequence[AgentDefinition]) -> None:
+    def verify_fleet(
+        definitions: Sequence[AgentDefinition],
+        *,
+        external_events: Collection[str] = (),
+    ) -> None:
         """Assert fleet-wide invariants across a collection of agents.
 
         Checks:
           1. No duplicate ``AgentDefinition.name`` (prevents catalog collision).
           2. Every ``interface.inbound_events`` entry has at least one producing
-             agent declaring it in ``interface.outbound_events`` (ADR-090).
+             agent declaring it in ``interface.outbound_events``, or is declared
+             external (ADR-090).
           3. Every non-terminal ``interface.outbound_events`` entry is consumed
-             by at least one agent's ``interface.inbound_events`` (ADR-090).
+             by at least one agent's ``interface.inbound_events``, or is
+             declared external (ADR-090).
           4. No inter-agent event cycle exists without a terminal exit (ADR-090).
+
+        A request port (``interface.inbound_intents``) never needs a producer:
+        it arrives from a driving adapter outside the fleet.
+
+        Args:
+            definitions: The fleet under verification.
+            external_events: Event types that cross the fleet boundary through
+                a host adapter -- produced or consumed outside the fleet.
+                Without them the verifier cannot tell a typo from a
+                legitimately external event.
         """
         seen: set[str] = set()
         for definition in definitions:
@@ -265,7 +281,7 @@ class AgentContractVerifier:
                 )
             seen.add(definition.name)
 
-        _verify_fleet_topology(definitions)
+        _verify_fleet_topology(definitions, external_events=frozenset(external_events))
 
     @staticmethod
     def verify_registered_tools(
@@ -307,7 +323,9 @@ def _mermaid_id(raw: str) -> str:
     return "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in raw)
 
 
-def _verify_fleet_topology(definitions: Sequence[AgentDefinition]) -> None:
+def _verify_fleet_topology(
+    definitions: Sequence[AgentDefinition], *, external_events: frozenset[str]
+) -> None:
     """Validate producer/consumer matching and acyclicity of non-terminal loops."""
     producers: dict[str, list[str]] = {}
     consumers: dict[str, list[str]] = {}
@@ -319,17 +337,23 @@ def _verify_fleet_topology(definitions: Sequence[AgentDefinition]) -> None:
 
     for d in definitions:
         for ev in d.interface.inbound_events:
-            if ev not in producers:
+            if ev not in producers and ev not in external_events:
                 raise AgentContractViolation(
                     f"Agent {d.name!r} declares inbound_event {ev!r} with no "
-                    f"producing agent in fleet (ADR-090)."
+                    f"producing agent in fleet and no external declaration "
+                    f"(ADR-090)."
                 )
         terminals = frozenset(d.interface.terminal_events)
         for ev in d.interface.outbound_events:
-            if ev not in terminals and ev not in consumers:
+            if (
+                ev not in terminals
+                and ev not in consumers
+                and ev not in external_events
+            ):
                 raise AgentContractViolation(
                     f"Agent {d.name!r} emits non-terminal outbound_event {ev!r} "
-                    f"with no consuming agent in fleet (ADR-090)."
+                    f"with no consuming agent in fleet and no external "
+                    f"declaration (ADR-090)."
                 )
 
     _assert_no_non_terminal_cycles(definitions, consumers)

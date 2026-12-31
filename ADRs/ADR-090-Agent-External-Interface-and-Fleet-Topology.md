@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # ADR-090: Agent External Interface and Fleet Topology Verification
 
-- **Status:** Accepted (Implemented 2026-12-24)
+- **Status:** Accepted (Implemented 2026-12-24; amended 2026-12-31)
 - **Date:** 2026-12-24
 - **Author:** kinetgraph architecture team
 - **Related to:**
@@ -19,6 +19,15 @@ SPDX-License-Identifier: Apache-2.0
   - [ADR-093](./ADR-093-Declarative-Agent-Loader-Definition-Implementation-Split.md) — Declarative Agent Loader
 
 ---
+
+> **Amendment (2026-12-31).** `verify_fleet` gained `external_events`: the
+> event types the host's adapters produce or consume outside the fleet.
+> Without them the verifier could not tell a typo from a legitimately
+> external event, and ADR-090 §3's own mitigation -- "explicitly bound to
+> an outbound adapter in the host manifest" -- had no code behind it. A
+> request port never needs a producer. `knt agent validate` exposes the
+> declaration as the repeatable `--external-event`. See
+> [`docs/tasks/declarative-agent-api-hardening.md`](../docs/tasks/declarative-agent-api-hardening.md).
 
 ## 1. Context and Problem Statement
 

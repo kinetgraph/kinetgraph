@@ -115,6 +115,7 @@ def _validate_definitions(
     definitions: list[AgentDefinition],
     *,
     initial_state: str | None,
+    external_events: tuple[str, ...] = (),
 ) -> None:
     """Run all AgentContractVerifier checks over the loaded definitions."""
     try:
@@ -125,7 +126,7 @@ def _validate_definitions(
             )
             AgentContractVerifier.verify_runtime_derivation(definition)
             AgentContractVerifier.verify_role_roundtrip(definition)
-        AgentContractVerifier.verify_fleet(definitions)
+        AgentContractVerifier.verify_fleet(definitions, external_events=external_events)
     except (AgentContractViolation, ContractViolation) as exc:
         raise _fail(str(exc)) from exc
 
@@ -159,12 +160,23 @@ def validate(
             help="Optional 'module:attr' providing an AgentCapabilityRegistry.",
         ),
     ] = None,
+    external_event: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--external-event",
+            help=("An event type produced or consumed outside the fleet (repeatable)."),
+        ),
+    ] = None,
 ) -> None:
     """Validate one or more declarative agent definitions."""
     resolved_registry = _resolve_registry(registry)
     files = _collect_agent_files(target)
     definitions = [_load_agent_file(path, resolved_registry) for path in files]
-    _validate_definitions(definitions, initial_state=initial_state)
+    _validate_definitions(
+        definitions,
+        initial_state=initial_state,
+        external_events=tuple(external_event or ()),
+    )
 
     typer.echo(f"Validated {len(definitions)} agent(s).")
     if mermaid:

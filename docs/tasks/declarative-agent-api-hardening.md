@@ -439,7 +439,7 @@ refusal rule reads the consumer set F5b builds.
   - check: `uv run pytest tests/agents/unit/test_agent_version_field.py::test_agent_definition_has_no_version_field`
   - check: `uv run pytest tests/agents/unit/test_agent_version_field.py::test_loader_rejects_a_top_level_version_key`
   - check: `uv run pytest tests/agents/unit/test_agent_version_field.py::test_fsm_and_saga_configs_keep_their_own_version`
-- [ ] **D7** — `verify_fleet` accepts a host-declared external
+- [x] **D7** — `verify_fleet` accepts a host-declared external
   producer and consumer, and still rejects an undeclared event
   - check: `uv run pytest tests/agents/unit/test_agent_interface_external.py::test_verify_fleet_accepts_an_external_producer`
   - check: `uv run pytest tests/agents/unit/test_agent_interface_external.py::test_verify_fleet_accepts_an_external_consumer`
@@ -622,6 +622,11 @@ refusal rule reads the consumer set F5b builds.
   layouts while it still carries three fields; the field removal and
   the third layout land with the model change, which is why D18 stays
   open.
+- **F5a landed (external events).** `verify_fleet` takes
+  `external_events`, and `knt agent validate` exposes the repeatable
+  `--external-event`. A fact port may now be produced or consumed by
+  a host adapter outside the fleet, which is ADR-090 §3's own
+  mitigation turned into code; a request port never needs a producer.
 - The red tests are the specification. Each one fails today for
   the reason the audit states, and passes when its phase lands.
   Guard tests (green today) pin behaviour the fix must not

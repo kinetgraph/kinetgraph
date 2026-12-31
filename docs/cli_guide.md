@@ -508,6 +508,7 @@ The command loads each file and runs the `AgentContractVerifier` suite: the tool
 | `--registry module:attr` | The project's `AgentCapabilityRegistry` — an instance, or a zero-argument factory. Defaults to the built-in Specifications. |
 | `--initial-state <state>` | The FSM's initial state, for the reachability check. |
 | `--mermaid` | Prints the fleet's event choreography as a Mermaid flowchart. |
+| `--external-event <type>` | An event type produced or consumed outside the fleet (repeatable). |
 
 A definition whose saga references a tool outside `policy.allowed_tools`, or whose `Specification` argument does not match the declared field type, fails at load time with the dotted path of the offender.
 
