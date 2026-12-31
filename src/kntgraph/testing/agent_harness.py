@@ -26,7 +26,7 @@ Verifies the architectural invariants of a declarative agent
 from __future__ import annotations
 
 from collections.abc import Collection, Sequence
-from dataclasses import dataclass
+from dataclasses import MISSING, dataclass, fields
 from typing import TYPE_CHECKING
 
 from kntgraph.concordos.fsm import FSMConfig
@@ -105,6 +105,61 @@ def _expected_projections(definition: AgentDefinition) -> int:
         + 1
         + len(definition.extra_projections)
     )
+
+
+def _inferred_initial_state(definition: AgentDefinition, fsm_cfg: FSMConfig) -> str:
+    """The state a fresh agent starts in: the component's own default.
+
+    The runtime reads the state from the component's ``state_field``,
+    so its default *is* the initial state. No new declaration is
+    needed, and an explicit ``initial_state`` still overrides it.
+
+    Args:
+        definition: The declaration under verification.
+        fsm_cfg: The FSM whose component holds the state.
+
+    Returns:
+        The default value of the FSM's ``state_field``.
+
+    Raises:
+        AgentContractViolation: When the component is not a dataclass,
+            declares no such field, or the field has no usable default.
+    """
+    component = fsm_cfg.component_type
+    try:
+        declared = {field.name: field for field in fields(component)}
+    except TypeError as exc:
+        raise AgentContractViolation(
+            f"Agent {definition.name!r}: the initial FSM state cannot be "
+            f"inferred because {component.__name__} is not a dataclass; pass "
+            f"initial_state explicitly."
+        ) from exc
+
+    state_field = declared.get(fsm_cfg.state_field)
+    if state_field is None:
+        raise AgentContractViolation(
+            f"Agent {definition.name!r}: the FSM reads state field "
+            f"{fsm_cfg.state_field!r}, which {component.__name__} does not "
+            f"declare; pass initial_state explicitly."
+        )
+    if state_field.default is not MISSING:
+        value = state_field.default
+    elif state_field.default_factory is not MISSING:
+        value = state_field.default_factory()
+    else:
+        raise AgentContractViolation(
+            f"Agent {definition.name!r}: the initial FSM state cannot be "
+            f"inferred because {component.__name__}.{fsm_cfg.state_field} has "
+            f"no default, so a fresh agent would have no state; give the field "
+            f"a default or pass initial_state."
+        )
+    if not isinstance(value, str):
+        raise AgentContractViolation(
+            f"Agent {definition.name!r}: the default of "
+            f"{component.__name__}.{fsm_cfg.state_field} is {value!r}, which is "
+            f"not a state name."
+        )
+    return value
 
 
 def _declared_states(definition: AgentDefinition) -> tuple[str, ...]:
@@ -203,13 +258,28 @@ class AgentContractVerifier:
         *,
         initial_state: str | None = None,
     ) -> None:
-        """Verify policy coherence, domain types, and sub-concordo contracts."""
+        """Verify policy coherence, domain types, and sub-concordo contracts.
+
+        The FSM graph is always verified: when ``initial_state`` is not
+        given it is inferred from the component's own default for the
+        FSM's ``state_field``, which is where the runtime reads the
+        state from.
+
+        Args:
+            definition: The declaration under verification.
+            initial_state: The FSM's initial state, overriding the
+                inferred one.
+
+        Raises:
+            AgentContractViolation: On a policy, domain-type, interface
+                or initial-state violation.
+        """
         missing = definition.missing_allowed_tools()
         if missing:
             missing_list = ", ".join(sorted(missing))
             raise AgentContractViolation(
                 f"Agent {definition.name!r} references saga tools not in "
-                f"RoleSpec.allowed_tools: {missing_list}."
+                f"ToolPolicy.allowed_tools: {missing_list}."
             )
 
         fsm_cfg = _fsm_config_of(definition)
@@ -222,8 +292,12 @@ class AgentContractVerifier:
                     f"Agent {definition.name!r} declares domain_types without "
                     f"its FSM component_type {fsm_cfg.component_type.__name__!r}."
                 )
-            if initial_state is not None:
-                FSMContractVerifier.verify_graph(fsm_cfg, initial_state)
+            FSMContractVerifier.verify_graph(
+                fsm_cfg,
+                initial_state
+                if initial_state is not None
+                else _inferred_initial_state(definition, fsm_cfg),
+            )
 
         for saga in definition.sagas:
             SagaContractVerifier.verify_step_configs(_saga_config_of(saga))

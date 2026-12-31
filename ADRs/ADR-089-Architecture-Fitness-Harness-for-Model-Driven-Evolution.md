@@ -28,6 +28,14 @@ SPDX-License-Identifier: Apache-2.0
 
 ---
 
+> **Amendment (2026-12-31).** `AgentContractVerifier.verify_definition`
+> always verifies the FSM graph: when `initial_state` is not given it is
+> inferred from the component's default for the FSM's `state_field`,
+> which is where the runtime reads the state from. A component that
+> cannot yield an initial state is a violation, not a skipped check.
+> See
+> [`docs/tasks/declarative-agent-api-hardening.md`](../docs/tasks/declarative-agent-api-hardening.md).
+
 ## 1. Context and Problem Statement
 
 ### 1.1 The Shift from Human to Agentic Engineering

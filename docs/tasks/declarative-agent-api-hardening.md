@@ -444,7 +444,7 @@ refusal rule reads the consumer set F5b builds.
   - check: `uv run pytest tests/agents/unit/test_agent_interface_external.py::test_verify_fleet_accepts_an_external_producer`
   - check: `uv run pytest tests/agents/unit/test_agent_interface_external.py::test_verify_fleet_accepts_an_external_consumer`
   - check: `uv run pytest tests/agents/unit/test_agent_interface_external.py::test_verify_fleet_still_rejects_an_undeclared_event`
-- [ ] **D8** — `verify_definition` detects an unreachable state
+- [x] **D8** — `verify_definition` detects an unreachable state
   and a dead end without an explicit initial state, and refuses a
   component whose state field has no default
   - check: `uv run pytest tests/agents/unit/test_agent_fsm_initial_state.py::test_verify_definition_detects_an_unreachable_state_without_the_flag`
@@ -650,6 +650,13 @@ refusal rule reads the consumer set F5b builds.
   is the trigger. A refusal counts; silence does not. A component
   whose fields have no defaults cannot be audited, and the audit says
   so instead of guessing. `knt agent validate` calls it.
+- **F6 landed (the inferred initial state).** `verify_definition`
+  always verifies the FSM graph: without an explicit
+  `initial_state` it infers the state from the component's default
+  for the FSM's `state_field`. A component that is not a dataclass,
+  declares no such field, or gives it no usable default is a
+  violation, not a skipped check. No existing definition changed:
+  every declared graph was already reachable and dead-end free.
 - The red tests are the specification. Each one fails today for
   the reason the audit states, and passes when its phase lands.
   Guard tests (green today) pin behaviour the fix must not
