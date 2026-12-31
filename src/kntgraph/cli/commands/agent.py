@@ -132,6 +132,18 @@ def _validate_definitions(
         raise _fail(str(exc)) from exc
 
 
+def _external_events(option: list[str] | None) -> tuple[str, ...]:
+    """The declared external events, as a tuple.
+
+    Args:
+        option: The repeatable option's values, if any.
+
+    Returns:
+        The declared event types.
+    """
+    return tuple(option or ())
+
+
 @app.command()
 def validate(
     target: Annotated[
@@ -176,7 +188,7 @@ def validate(
     _validate_definitions(
         definitions,
         initial_state=initial_state,
-        external_events=tuple(external_event or ()),
+        external_events=_external_events(external_event),
     )
 
     typer.echo(f"Validated {len(definitions)} agent(s).")

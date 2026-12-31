@@ -244,6 +244,21 @@ def _system_consumed_events(system: WorldSystem) -> frozenset[str]:
     return frozenset(events)
 
 
+def _system_consumers_of(definition: AgentDefinition) -> set[str]:
+    """The event types the definition's custom systems declare.
+
+    Args:
+        definition: The declaration under verification.
+
+    Returns:
+        The union of every custom system's declared events.
+    """
+    consumers: set[str] = set()
+    for system in definition.extra_systems:
+        consumers |= _system_consumed_events(system)
+    return consumers
+
+
 def _check_ports_have_consumers(
     name: str,
     declared_ports: set[str],
@@ -283,9 +298,7 @@ def verify_local_interface(
     fsm_transitions, fsm_on_entry = _fsm_events(definition)
     saga_triggers = _saga_triggers(definition)
 
-    system_consumers: set[str] = set()
-    for system in definition.extra_systems:
-        system_consumers |= _system_consumed_events(system)
+    system_consumers = _system_consumers_of(definition)
     consumers = set(fsm_transitions) | set(saga_triggers) | system_consumers
 
     _check_one_kind_per_type(

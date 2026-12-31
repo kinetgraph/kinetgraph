@@ -30,6 +30,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from kntgraph.agents._projection import _require_scope
 from kntgraph.concordos.fsm import BusinessFSMConcordo, FSMConfig
 from kntgraph.concordos.saga import SagaConfig, WorkflowSagaConcordo
 
@@ -86,12 +87,7 @@ def derive_runtime(
         ValueError: When no scope is declared -- no ``agent_id`` and no
             ``agent_ids``.
     """
-    if agent_id is None and not agent_ids:
-        raise ValueError(
-            "derive_runtime requires an explicit scope: pass agent_id or "
-            "agent_ids. An unscoped role projection would write this agent's "
-            "tool policy onto every agent in the dispatcher."
-        )
+    _require_scope("derive_runtime", agent_id, agent_ids)
 
     systems: list[WorldSystem] = []
     projections: list[WorldProjection] = []

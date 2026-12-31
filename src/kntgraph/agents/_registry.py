@@ -117,7 +117,77 @@ def _annotation_name(annotation: Annotation) -> str:
     return getattr(annotation, "__name__", None) or str(annotation)
 
 
-def _value_matches(value: JsonValue, annotation: Annotation) -> bool:
+def _matches_scalar(value: JsonValue, annotation: object) -> bool | None:
+    """Whether a JSON scalar satisfies a scalar annotation.
+
+    Args:
+        value: The value the definition file supplied.
+        annotation: The declared field annotation.
+
+    Returns:
+        The verdict, or ``None`` when the annotation is not a scalar
+        type this checker knows.
+    """
+    if annotation is type(None):
+        return value is None
+    if annotation is bool:
+        return isinstance(value, bool)
+    if annotation is int:
+        return isinstance(value, int) and not isinstance(value, bool)
+    if annotation is float:
+        # A JSON number without a fraction is an ``int``; both are
+        # acceptable for a float field. A bool is not a number here.
+        return isinstance(value, int | float) and not isinstance(value, bool)
+    if annotation is str:
+        return isinstance(value, str)
+    return None
+
+
+def _matches_tuple(value: JsonValue, args: tuple[object, ...]) -> bool:
+    """Whether a value satisfies a variadic or fixed tuple annotation."""
+    if not isinstance(value, list | tuple):
+        return False
+    if len(args) == 2 and args[1] is Ellipsis:
+        return all(_value_matches(item, args[0]) for item in value)
+    if len(value) != len(args):
+        return False
+    return all(_value_matches(item, arg) for item, arg in zip(value, args, strict=True))
+
+
+def _matches_mapping(value: JsonValue, args: tuple[object, ...]) -> bool:
+    """Whether a value satisfies a ``dict[K, V]`` / ``Mapping[K, V]`` annotation."""
+    return isinstance(value, dict) and all(
+        _value_matches(key, args[0]) and _value_matches(item, args[1])
+        for key, item in value.items()
+    )
+
+
+def _matches_container(
+    value: JsonValue, origin: object, args: tuple[object, ...]
+) -> bool | None:
+    """Whether a value satisfies a container annotation.
+
+    Args:
+        value: The value the definition file supplied.
+        origin: The annotation's generic origin, if any.
+        args: The annotation's type arguments.
+
+    Returns:
+        The verdict, or ``None`` when the annotation is not a container
+        this checker knows.
+    """
+    if origin is list and args:
+        return isinstance(value, list) and all(
+            _value_matches(item, args[0]) for item in value
+        )
+    if origin is tuple and args:
+        return _matches_tuple(value, args)
+    if (origin is dict or origin is Mapping) and len(args) == 2:
+        return _matches_mapping(value, args)
+    return None
+
+
+def _value_matches(value: JsonValue, annotation: object) -> bool:
     """Whether a JSON value satisfies a declared field annotation.
 
     The checker validates what it understands -- the JSON scalars,
@@ -137,37 +207,12 @@ def _value_matches(value: JsonValue, annotation: Annotation) -> bool:
     args = get_args(annotation)
     if origin is types.UnionType or origin is Union:
         return any(_value_matches(value, arg) for arg in args)
-    if annotation is type(None):
-        return value is None
-    if annotation is bool:
-        return isinstance(value, bool)
-    if annotation is int:
-        return isinstance(value, int) and not isinstance(value, bool)
-    if annotation is float:
-        # A JSON number without a fraction is an ``int``; both are
-        # acceptable for a float field. A bool is not a number here.
-        return isinstance(value, int | float) and not isinstance(value, bool)
-    if annotation is str:
-        return isinstance(value, str)
-    if origin is list and args:
-        return isinstance(value, list) and all(
-            _value_matches(item, args[0]) for item in value
-        )
-    if origin is tuple and args:
-        if not isinstance(value, list | tuple):
-            return False
-        if len(args) == 2 and args[1] is Ellipsis:
-            return all(_value_matches(item, args[0]) for item in value)
-        if len(value) != len(args):
-            return False
-        return all(
-            _value_matches(item, arg) for item, arg in zip(value, args, strict=True)
-        )
-    if (origin is dict or origin is Mapping) and len(args) == 2:
-        return isinstance(value, dict) and all(
-            _value_matches(key, args[0]) and _value_matches(item, args[1])
-            for key, item in value.items()
-        )
+    scalar = _matches_scalar(value, annotation)
+    if scalar is not None:
+        return scalar
+    container = _matches_container(value, origin, args)
+    if container is not None:
+        return container
     return True
 
 

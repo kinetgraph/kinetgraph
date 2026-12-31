@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Sequence
 from dataclasses import MISSING, dataclass, fields
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from kntgraph.concordos.fsm import BusinessFSMConcordo, FSMConfig
 from kntgraph.concordos.saga import SagaConfig, WorkflowSagaConcordo
@@ -42,7 +42,7 @@ from kntgraph.testing.world_builder import AgentViewBuilder, WorldBuilder, run_s
 
 if TYPE_CHECKING:
     from kntgraph.agents import AgentDefinition, AgentRuntime
-    from kntgraph.core.world.component import DomainComponent
+    from kntgraph.core.world.component import DataclassInstance, DomainComponent
     from kntgraph.testing._agent_interface_check import ToolProvider
 
 __all__ = [
@@ -91,6 +91,27 @@ def _saga_concordo_of(
     return saga
 
 
+def _concordos_of(
+    definition: AgentDefinition,
+) -> tuple[BusinessFSMConcordo | WorkflowSagaConcordo, ...]:
+    """The Concordos the definition declares, as Concordo instances.
+
+    Args:
+        definition: The declaration under verification.
+
+    Returns:
+        One entry per declared FSM and saga, whatever form it was
+        declared in.
+    """
+    concordos: list[BusinessFSMConcordo | WorkflowSagaConcordo] = []
+    for saga in definition.sagas:
+        concordos.append(_saga_concordo_of(saga))
+    fsm = _fsm_concordo_of(definition)
+    if fsm is not None:
+        concordos.append(fsm)
+    return tuple(concordos)
+
+
 def _expected_systems(definition: AgentDefinition) -> int:
     """The number of systems ``definition.runtime()`` must derive.
 
@@ -100,12 +121,8 @@ def _expected_systems(definition: AgentDefinition) -> int:
     violation. The count is still independent of how ``derive_runtime``
     aggregates, so a runtime that dropped a Concordo's system is caught.
     """
-    fsm = _fsm_concordo_of(definition)
-    return (
-        (len(fsm.systems) if fsm is not None else 0)
-        + sum(len(_saga_concordo_of(saga).systems) for saga in definition.sagas)
-        + len(definition.extra_systems)
-    )
+    concordos = _concordos_of(definition)
+    return sum(len(c.systems) for c in concordos) + len(definition.extra_systems)
 
 
 def _expected_projections(definition: AgentDefinition) -> int:
@@ -115,13 +132,10 @@ def _expected_projections(definition: AgentDefinition) -> int:
     the extras -- counted from the Concordos for the same reason as
     :func:`_expected_systems`.
     """
-    fsm = _fsm_concordo_of(definition)
-    return (
-        (len(fsm.projections) if fsm is not None else 0)
-        + sum(len(_saga_concordo_of(saga).projections) for saga in definition.sagas)
-        + 1
-        + len(definition.extra_projections)
-    )
+    total = len(definition.extra_projections) + 1
+    for concordo in _concordos_of(definition):
+        total += len(concordo.projections)
+    return total
 
 
 def _inferred_initial_state(definition: AgentDefinition, fsm_cfg: FSMConfig) -> str:
@@ -144,7 +158,10 @@ def _inferred_initial_state(definition: AgentDefinition, fsm_cfg: FSMConfig) -> 
     """
     component = fsm_cfg.component_type
     try:
-        declared = {field.name: field for field in fields(component)}
+        declared = {
+            field.name: field
+            for field in fields(cast("type[DataclassInstance]", component))
+        }
     except TypeError as exc:
         raise AgentContractViolation(
             f"Agent {definition.name!r}: the initial FSM state cannot be "
@@ -545,18 +562,12 @@ def _mermaid_id(raw: str) -> str:
     return "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in raw)
 
 
-def _verify_fleet_topology(
-    definitions: Sequence[AgentDefinition], *, external_events: frozenset[str]
+def _check_missing_producers(
+    definitions: Sequence[AgentDefinition],
+    producers: dict[str, list[str]],
+    external_events: frozenset[str],
 ) -> None:
-    """Validate producer/consumer matching and acyclicity of non-terminal loops."""
-    producers: dict[str, list[str]] = {}
-    consumers: dict[str, list[str]] = {}
-    for d in definitions:
-        for ev in d.interface.outbound_events:
-            producers.setdefault(ev, []).append(d.name)
-        for ev in d.interface.inbound_events:
-            consumers.setdefault(ev, []).append(d.name)
-
+    """Reject a declared fact port nothing in the fleet produces."""
     for d in definitions:
         for ev in d.interface.inbound_events:
             if ev not in producers and ev not in external_events:
@@ -565,6 +576,15 @@ def _verify_fleet_topology(
                     f"producing agent in fleet and no external declaration "
                     f"(ADR-090)."
                 )
+
+
+def _check_unconsumed_outbound(
+    definitions: Sequence[AgentDefinition],
+    consumers: dict[str, list[str]],
+    external_events: frozenset[str],
+) -> None:
+    """Reject a non-terminal outbound event nothing in the fleet consumes."""
+    for d in definitions:
         terminals = frozenset(d.interface.terminal_events)
         for ev in d.interface.outbound_events:
             if (
@@ -578,6 +598,21 @@ def _verify_fleet_topology(
                     f"declaration (ADR-090)."
                 )
 
+
+def _verify_fleet_topology(
+    definitions: Sequence[AgentDefinition], *, external_events: frozenset[str]
+) -> None:
+    """Validate producer/consumer matching and acyclicity of non-terminal loops."""
+    producers: dict[str, list[str]] = {}
+    consumers: dict[str, list[str]] = {}
+    for d in definitions:
+        for ev in d.interface.outbound_events:
+            producers.setdefault(ev, []).append(d.name)
+        for ev in d.interface.inbound_events:
+            consumers.setdefault(ev, []).append(d.name)
+
+    _check_missing_producers(definitions, producers, external_events)
+    _check_unconsumed_outbound(definitions, consumers, external_events)
     _assert_no_non_terminal_cycles(definitions, consumers)
 
 

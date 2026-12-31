@@ -34,6 +34,27 @@ if TYPE_CHECKING:
     from kntgraph.core.event import Event
 
 
+def _require_scope(
+    subject: str, agent_id: str | None, agent_ids: Collection[str]
+) -> None:
+    """Refuse an unscoped projection or derivation.
+
+    Args:
+        subject: What is being derived, for the message.
+        agent_id: An optional single agent identifier.
+        agent_ids: Additional agent identifiers.
+
+    Raises:
+        ValueError: When neither is supplied.
+    """
+    if agent_id is None and not agent_ids:
+        raise ValueError(
+            f"{subject} requires an explicit scope: pass agent_id or agent_ids. "
+            "An unscoped role projection would write this agent's tool policy "
+            "onto every agent in the dispatcher."
+        )
+
+
 def _instance_scope(agent_id: str | None, agent_ids: Collection[str]) -> frozenset[str]:
     """The effective instance scope: ``agent_id`` union ``agent_ids``.
 
@@ -78,13 +99,8 @@ class RoleProjection:
         agent_id: str | None = None,
         agent_ids: Collection[str] = (),
     ) -> None:
+        _require_scope("RoleProjection", agent_id, agent_ids)
         scope = _instance_scope(agent_id, agent_ids)
-        if not scope:
-            raise ValueError(
-                "RoleProjection requires an explicit scope: pass agent_id or "
-                "agent_ids. An unscoped projection would write this agent's "
-                "tool policy onto every agent in the dispatcher."
-            )
         self._spec = spec
         self._agent_id = agent_id
         self._agent_ids = frozenset(agent_ids)

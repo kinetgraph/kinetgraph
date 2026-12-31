@@ -217,6 +217,23 @@ def _assert_policy_coherence(schema: AgentDefinitionSchema) -> None:
                 )
 
 
+def _reject_agent_version(data: Mapping[str, JsonValue]) -> None:
+    """Refuse a top-level ``version`` key: the model has none.
+
+    Args:
+        data: The raw definition mapping.
+
+    Raises:
+        AgentLoaderError: When the key is present.
+    """
+    if "version" in data:
+        raise AgentLoaderError(
+            "<root>",
+            "an agent definition carries no version: version the state machine "
+            "and the workflows instead (fsm.version, sagas[].version)",
+        )
+
+
 def load_agent_dict(
     data: Mapping[str, JsonValue],
     *,
@@ -230,12 +247,7 @@ def load_agent_dict(
             a tool the role does not allow, or carries a key the
             definition no longer has.
     """
-    if "version" in data:
-        raise AgentLoaderError(
-            "<root>",
-            "an agent definition carries no version: version the state machine "
-            "and the workflows instead (fsm.version, sagas[].version)",
-        )
+    _reject_agent_version(data)
     try:
         schema = AgentDefinitionSchema.model_validate(data)
     except ValidationError as exc:
@@ -276,6 +288,24 @@ def load_agent_dict(
     return definition
 
 
+def _parse_json(text: str) -> JsonValue:
+    """Parse a JSON document, or raise the loader's typed error.
+
+    Args:
+        text: The document's text.
+
+    Returns:
+        The parsed document.
+
+    Raises:
+        AgentLoaderError: When the document is not valid JSON.
+    """
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise AgentLoaderError("<root>", f"invalid JSON: {exc}") from exc
+
+
 def load_agent_json(
     path: str | Path,
     *,
@@ -291,11 +321,7 @@ def load_agent_json(
     file_path = Path(path)
     if not file_path.exists():
         raise FileNotFoundError(f"agent definition file not found: {file_path}")
-    text = file_path.read_text(encoding="utf-8")
-    try:
-        raw = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise AgentLoaderError("<root>", f"invalid JSON: {exc}") from exc
+    raw = _parse_json(file_path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise AgentLoaderError(
             "<root>", f"top-level JSON must be an object, got {type(raw).__name__}"
