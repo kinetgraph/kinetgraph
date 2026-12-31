@@ -1,0 +1,227 @@
+# SPDX-FileCopyrightText: 2026 kinetgraph
+# SPDX-License-Identifier: Apache-2.0
+"""Red tests for items 3 and 8: the normative surface must match the code.
+
+The guide carries two ``## 6`` sections and a stale copy of the
+dataclasses; the CLI guide never mentions ``knt agent validate``;
+ADR-093 names a verifier method that does not exist
+(``verify_bundle_derivation``), promises a ``param_map`` field that
+``SagaStepConfig`` does not have, and its illustrative YAML is the
+only agent definition file in the repository.
+
+The test named ``*_illustrative_yaml_loads`` is a guard: green
+today, and it turns red the moment the loader and the ADR disagree
+-- which is exactly what removing the agent-level ``version`` will
+cause until the ADR example is updated.
+
+The last two tests cover the framework's intent concept: ADR-039
+still claims its central symbols are implemented, and the
+normative surface still presents them as live API, although the
+v0.9.0 break removed both.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import pytest
+
+from kntgraph.agents import (
+    AgentCapabilityRegistry,
+    load_agent_dict,
+    load_agent_yaml,
+)
+from kntgraph.concordos import Specification, StepContext
+from kntgraph.concordos.saga import SagaStepConfig
+from kntgraph.core._typing import JsonValue
+from kntgraph.core.world import DomainComponent
+from kntgraph.testing import AgentContractVerifier
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+GUIDE = PROJECT_ROOT / "docs" / "declarative_agent_modelling.md"
+CLI_GUIDE = PROJECT_ROOT / "docs" / "cli_guide.md"
+ADR_093 = (
+    PROJECT_ROOT
+    / "ADRs"
+    / "ADR-093-Declarative-Agent-Loader-Definition-Implementation-Split.md"
+)
+EXAMPLES_AGENTS = PROJECT_ROOT / "examples" / "agents"
+
+_YAML_BLOCK = re.compile(r"```yaml\n(.*?)```", re.DOTALL)
+
+ADR_039 = PROJECT_ROOT / "ADRs" / "ADR-039-Role-rethinking-and-intentions-routing.md"
+
+#: The symbols ADR-039 introduced and the v0.9.0 break removed.
+_REMOVED_INTENT_SYMBOLS = ("IntentComponent", "IntentResolutionSystem")
+
+#: The normative root documents, as ``tests/architecture/_collectors.py`` lists them.
+_NORMATIVE_ROOT_DOCS = (
+    "README.md",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "GETTING_STARTED.md",
+    "REFERENCE.md",
+    "ROADMAP.md",
+    "SECURITY.md",
+)
+
+_SRC_ROOT = PROJECT_ROOT / "src" / "kntgraph"
+
+
+@dataclass(frozen=True, slots=True)
+class OrderComponent(DomainComponent):
+    """The component ADR-093's example registers as ``order``."""
+
+    status: str = "draft"
+    amount: float = 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class AmountWithinLimit(Specification):
+    """The guard ADR-093's example references."""
+
+    min_amount: float
+    max_amount: float
+
+    def is_satisfied_by(self, ctx: StepContext) -> bool:
+        order = ctx.get_component(OrderComponent)
+        return order is not None and self.min_amount <= order.amount <= self.max_amount
+
+
+@dataclass(frozen=True, slots=True)
+class OrderIsFree(Specification):
+    """The zero-argument spec ADR-093's example references."""
+
+    def is_satisfied_by(self, ctx: StepContext) -> bool:
+        order = ctx.get_component(OrderComponent)
+        return order is not None and order.amount == 0.0
+
+
+def _registry() -> AgentCapabilityRegistry:
+    return (
+        AgentCapabilityRegistry.default()
+        .register_component("order", OrderComponent)
+        .register_spec("amount_within_limit", AmountWithinLimit)
+        .register_spec("order_is_free", OrderIsFree)
+    )
+
+
+def _src_defines(symbol: str) -> bool:
+    """True when ``src/kntgraph`` defines a class or function named ``symbol``."""
+    pattern = re.compile(rf"^\s*(?:class|def|async def)\s+{re.escape(symbol)}\b", re.M)
+    return any(
+        pattern.search(path.read_text(encoding="utf-8"))
+        for path in _SRC_ROOT.rglob("*.py")
+    )
+
+
+def test_guide_has_no_duplicated_section_numbers() -> None:
+    """Two ``## 6`` sections mean the guide is nobody's source of truth."""
+    numbers: list[str] = []
+    for line in GUIDE.read_text(encoding="utf-8").splitlines():
+        match = re.match(r"^##\s+(\d+)\.", line)
+        if match:
+            numbers.append(match.group(1))
+
+    duplicates = sorted({number for number in numbers if numbers.count(number) > 1})
+    assert not duplicates, f"duplicated section numbers in the guide: {duplicates}"
+
+
+def test_cli_guide_documents_knt_agent_validate() -> None:
+    """The only command that validates a definition must be documented."""
+    assert "knt agent validate" in CLI_GUIDE.read_text(encoding="utf-8")
+
+
+def test_adr_093_names_only_existing_verifier_methods() -> None:
+    """An ADR that names a method the verifier lacks is drift, not history."""
+    named = set(re.findall(r"\bverify_[a-z_]+\b", ADR_093.read_text(encoding="utf-8")))
+    available = {
+        name for name in dir(AgentContractVerifier) if name.startswith("verify_")
+    }
+
+    unknown = sorted(named - available)
+    assert not unknown, f"ADR-093 names verifier methods that do not exist: {unknown}"
+
+
+def test_adr_093_mentions_param_map_only_when_the_saga_step_has_it() -> None:
+    """The YAML surface cannot promise a field ADR-091 has not landed."""
+    text = ADR_093.read_text(encoding="utf-8")
+    if "param_map" not in text:
+        pytest.skip("ADR-093 no longer mentions param_map")
+
+    step_fields = {field.name for field in dataclasses.fields(SagaStepConfig)}
+    assert "param_map" in step_fields, (
+        "ADR-093 lists param_map in the YAML surface, but SagaStepConfig has "
+        "no such field (ADR-091 is still Proposed)"
+    )
+
+
+def test_adr_093_illustrative_yaml_loads() -> None:
+    """Guard: the ADR's own example must compile through the loader."""
+    yaml = pytest.importorskip("yaml")
+    documents: list[dict[str, JsonValue]] = []
+    for block in _YAML_BLOCK.findall(ADR_093.read_text(encoding="utf-8")):
+        loaded = yaml.safe_load(block)
+        if isinstance(loaded, dict) and "persona" in loaded:
+            documents.append(loaded)
+
+    assert documents, "ADR-093 no longer carries an illustrative agent definition"
+    for document in documents:
+        definition = load_agent_dict(document, registry=_registry())
+        assert definition.name
+
+
+def test_examples_agents_directory_ships_a_loadable_yaml_agent() -> None:
+    """The loader needs a runnable artefact, and it must need no custom registry."""
+    pytest.importorskip("yaml")
+    files = sorted(EXAMPLES_AGENTS.glob("*.yaml")) + sorted(
+        EXAMPLES_AGENTS.glob("*.yml")
+    )
+
+    assert files, (
+        "no YAML agent definition under examples/agents/: the declarative "
+        "path ships without a single runnable example"
+    )
+    for path in files:
+        definition = load_agent_yaml(path, registry=AgentCapabilityRegistry.default())
+        assert definition.name
+
+
+def test_adr_039_does_not_claim_implemented_for_removed_symbols() -> None:
+    """An ADR's status is a claim about the present, not history."""
+    text = ADR_039.read_text(encoding="utf-8")
+    status = re.search(r"\*\*Status:\*\*\s*(.+)", text)
+    assert status is not None, "ADR-039 has no Status line"
+
+    missing = [
+        symbol
+        for symbol in _REMOVED_INTENT_SYMBOLS
+        if symbol in text and not _src_defines(symbol)
+    ]
+    if not missing:
+        pytest.skip("ADR-039 no longer names the removed symbols")
+
+    assert "implemented" not in status.group(1).lower(), (
+        f"ADR-039 claims {status.group(1).strip()!r} while these symbols do not "
+        f"exist in src/: {missing}"
+    )
+
+
+def test_normative_docs_do_not_present_removed_intent_symbols() -> None:
+    """The normative surface must not present a removed symbol as live API."""
+    offenders: list[str] = []
+    for name in _NORMATIVE_ROOT_DOCS:
+        path = PROJECT_ROOT / name
+        if not path.exists():
+            continue
+        text = path.read_text(encoding="utf-8")
+        offenders.extend(
+            f"{name}: {symbol}" for symbol in _REMOVED_INTENT_SYMBOLS if symbol in text
+        )
+
+    assert not offenders, (
+        f"normative documents present symbols the v0.9.0 break removed: {offenders}"
+    )
