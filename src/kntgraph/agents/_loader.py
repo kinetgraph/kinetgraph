@@ -176,7 +176,7 @@ def _build_saga(
 
 
 def _assert_policy_coherence(schema: AgentDefinitionSchema) -> None:
-    """Reject a referenced tool the role's allow-list does not admit.
+    """Reject a referenced tool the policy's allow-list does not admit.
 
     ADR-093 §2.2 promises that a tool missing from ``allowed_tools``
     fails fast at load time with a dotted error path. The schema knows
@@ -205,7 +205,7 @@ def _assert_policy_coherence(schema: AgentDefinitionSchema) -> None:
                 if tool is not None and tool not in allowed:
                     raise AgentLoaderError(
                         f"{base}.{field_name}",
-                        f"tool {tool!r} is not declared in persona.allowed_tools",
+                        f"tool {tool!r} is not declared in policy.allowed_tools",
                     )
     if schema.fsm is not None:
         for state, entry_type in sorted(schema.fsm.on_entry.items()):
@@ -213,8 +213,40 @@ def _assert_policy_coherence(schema: AgentDefinitionSchema) -> None:
             if tool is not None and tool not in allowed:
                 raise AgentLoaderError(
                     f"fsm.on_entry.{state}",
-                    f"tool {tool!r} is not declared in persona.allowed_tools",
+                    f"tool {tool!r} is not declared in policy.allowed_tools",
                 )
+
+
+def _assert_request_ports_refusable(schema: AgentDefinitionSchema) -> None:
+    """Reject a request port this definition file cannot refuse.
+
+    A request is a solicitation: the agent must be able to say no. A
+    guarded FSM transition refuses through ``fsm.transition_rejected``,
+    and a saga trigger cannot refuse at all. A definition file cannot
+    declare systems, so a guarded transition is the only refusal path
+    it has.
+
+    Args:
+        schema: The validated definition file.
+
+    Raises:
+        AgentLoaderError: When a declared request port has no guarded
+            transition, with the dotted path of the port.
+    """
+    guarded: set[str] = set()
+    if schema.fsm is not None:
+        for state_map in schema.fsm.transitions.values():
+            for event_type, transition in state_map.items():
+                if transition.guard is not None:
+                    guarded.add(event_type)
+    for idx, port in enumerate(schema.interface.inbound_intents):
+        if port not in guarded:
+            raise AgentLoaderError(
+                f"interface.inbound_intents[{idx}]",
+                f"request port {port!r} has no guarded FSM transition: a "
+                f"definition file cannot declare systems, so a transition guard "
+                f"is the only way it can refuse a request (ADR-090)",
+            )
 
 
 def _reject_agent_version(data: Mapping[str, JsonValue]) -> None:
@@ -285,6 +317,7 @@ def load_agent_dict(
         raise AgentLoaderError("<root>", str(exc)) from exc
 
     _assert_policy_coherence(schema)
+    _assert_request_ports_refusable(schema)
     return definition
 
 

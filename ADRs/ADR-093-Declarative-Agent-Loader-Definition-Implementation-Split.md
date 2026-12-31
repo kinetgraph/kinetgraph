@@ -71,6 +71,7 @@ AgentContractVerifier.verify_definition(definition, initial_state="draft")
 - **Combinators in data:** the YAML schema supports declarative boolean composition (`all_of`, `any_of`, `not`) over registered `Specification` names, compiling directly to `AndSpec` / `OrSpec` / `NotSpec` (`ADR-069 §2`).
 - **Strict Pydantic validation:** unknown keys, unregistered spec/component names, invalid spec constructor arguments, or tools missing from `allowed_tools` fail fast at load time with a dotted error path (matching `ConcordoBundleError` in `ADR-073`).
 - **No arbitrary dynamic imports by default:** unlike dotted-path `importlib` lookups, an explicit registry prevents a configuration file from importing arbitrary Python symbols at runtime.
+- **Request ports must be refusable:** a declared `inbound_intents` entry needs an FSM transition carrying a guard. A definition file cannot declare systems, so a guarded transition is its only refusal path, and a saga trigger cannot refuse (`ADR-090`). The loader rejects the file with the dotted path of the port.
 
 ### 2.3 Illustrative Agent Definition File
 
@@ -100,7 +101,11 @@ fsm:
   terminal: [cancelled]
   transitions:
     draft:
-      order.submitted: { to: validating }
+      order.submitted:
+        to: validating
+        guard:
+          spec: amount_within_limit
+          args: { min_amount: 1.0, max_amount: 100000.0 }
     validating:
       order.approved:
         to: approved

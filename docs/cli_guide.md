@@ -510,7 +510,7 @@ The command loads each file and runs the `AgentContractVerifier` suite: the tool
 | `--mermaid` | Prints the fleet's event choreography as a Mermaid flowchart. |
 | `--external-event <type>` | An event type produced or consumed outside the fleet (repeatable). |
 
-Every declared inbound port must have a consumer -- an FSM transition, a saga `trigger_event`, or a system that declares what it consumes. A request port (`inbound_intents`) needs one that can refuse: a guarded FSM transition, or a system that declares the port. A saga trigger cannot refuse, so in YAML a request port needs an FSM whose transition carries a guard, and therefore a registered component.
+Every declared inbound port must have a consumer -- an FSM transition, a saga `trigger_event`, or a system that declares what it consumes. A request port (`inbound_intents`) needs one that can refuse: a guarded FSM transition, or a system that declares the port. A saga trigger cannot refuse, so in YAML a request port needs an FSM whose transition carries a guard, and therefore a registered component. The loader rejects such a file at load time, naming the dotted path of the port.
 
 A definition whose saga references a tool outside `policy.allowed_tools`, or whose `Specification` argument does not match the declared field type, fails at load time with the dotted path of the offender.
 
