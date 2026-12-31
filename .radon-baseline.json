@@ -257,7 +257,7 @@
     },
     "src/kntgraph/agents/_registry.py:class:AgentCapabilityRegistry": {
       "complexity": 3,
-      "lineno": 258,
+      "lineno": 257,
       "rank": "A"
     },
     "src/kntgraph/agents/_registry.py:class:AgentLoaderError": {
@@ -302,57 +302,57 @@
     },
     "src/kntgraph/agents/_registry.py:function:_validate_reg_name": {
       "complexity": 4,
-      "lineno": 251,
+      "lineno": 250,
       "rank": "A"
     },
     "src/kntgraph/agents/_registry.py:function:_validate_spec_args": {
       "complexity": 4,
-      "lineno": 219,
+      "lineno": 218,
       "rank": "A"
     },
     "src/kntgraph/agents/_registry.py:function:_value_matches": {
       "complexity": 6,
-      "lineno": 190,
+      "lineno": 189,
       "rank": "B"
     },
     "src/kntgraph/agents/_registry.py:method:__init__": {
       "complexity": 1,
-      "lineno": 263,
+      "lineno": 262,
       "rank": "A"
     },
     "src/kntgraph/agents/_registry.py:method:default": {
       "complexity": 2,
-      "lineno": 269,
+      "lineno": 268,
       "rank": "A"
     },
     "src/kntgraph/agents/_registry.py:method:register_component": {
       "complexity": 2,
-      "lineno": 292,
+      "lineno": 291,
       "rank": "A"
     },
     "src/kntgraph/agents/_registry.py:method:register_role_projection": {
       "complexity": 2,
-      "lineno": 305,
+      "lineno": 304,
       "rank": "A"
     },
     "src/kntgraph/agents/_registry.py:method:register_spec": {
       "complexity": 1,
-      "lineno": 284,
+      "lineno": 283,
       "rank": "A"
     },
     "src/kntgraph/agents/_registry.py:method:resolve_component": {
       "complexity": 2,
-      "lineno": 351,
+      "lineno": 350,
       "rank": "A"
     },
     "src/kntgraph/agents/_registry.py:method:resolve_role_projection": {
       "complexity": 2,
-      "lineno": 362,
+      "lineno": 361,
       "rank": "A"
     },
     "src/kntgraph/agents/_registry.py:method:resolve_spec": {
       "complexity": 4,
-      "lineno": 315,
+      "lineno": 314,
       "rank": "A"
     },
     "src/kntgraph/agents/_runtime.py:class:AgentRuntime": {
@@ -9839,7 +9839,7 @@
       "rank": "A"
     },
     "src/kntgraph/agents/_registry.py": {
-      "mi": 51.70246836708691,
+      "mi": 51.533190961822186,
       "rank": "A"
     },
     "src/kntgraph/agents/_runtime.py": {

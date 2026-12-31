@@ -117,7 +117,7 @@ def _annotation_name(annotation: Annotation) -> str:
     return getattr(annotation, "__name__", None) or str(annotation)
 
 
-def _matches_scalar(value: JsonValue, annotation: object) -> bool | None:
+def _matches_scalar(value: JsonValue, annotation: Annotation) -> bool | None:
     """Whether a JSON scalar satisfies a scalar annotation.
 
     Args:
@@ -162,20 +162,19 @@ def _matches_mapping(value: JsonValue, args: tuple[object, ...]) -> bool:
     )
 
 
-def _matches_container(
-    value: JsonValue, origin: object, args: tuple[object, ...]
-) -> bool | None:
+def _matches_container(value: JsonValue, annotation: Annotation) -> bool | None:
     """Whether a value satisfies a container annotation.
 
     Args:
         value: The value the definition file supplied.
-        origin: The annotation's generic origin, if any.
-        args: The annotation's type arguments.
+        annotation: The declared field annotation.
 
     Returns:
         The verdict, or ``None`` when the annotation is not a container
         this checker knows.
     """
+    origin = get_origin(annotation)
+    args = get_args(annotation)
     if origin is list and args:
         return isinstance(value, list) and all(
             _value_matches(item, args[0]) for item in value
@@ -187,7 +186,7 @@ def _matches_container(
     return None
 
 
-def _value_matches(value: JsonValue, annotation: object) -> bool:
+def _value_matches(value: JsonValue, annotation: Annotation) -> bool:
     """Whether a JSON value satisfies a declared field annotation.
 
     The checker validates what it understands -- the JSON scalars,
@@ -210,7 +209,7 @@ def _value_matches(value: JsonValue, annotation: object) -> bool:
     scalar = _matches_scalar(value, annotation)
     if scalar is not None:
         return scalar
-    container = _matches_container(value, origin, args)
+    container = _matches_container(value, annotation)
     if container is not None:
         return container
     return True
