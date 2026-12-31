@@ -87,3 +87,38 @@ def test_agent_validate_still_fails_on_an_undeclared_inbound_event(
 
     assert result.exit_code == 1
     assert "credit.approved" in result.output
+
+
+def test_agent_validate_strict_rejects_an_undeclared_interface(
+    tmp_path: Path,
+) -> None:
+    """``--strict`` must fail a fleet whose agent declares no port at all."""
+    silent = {"name": "silent", "policy": {"allowed_tools": []}}
+    agent_file = tmp_path / "silent.json"
+    agent_file.write_text(json.dumps(silent), encoding="utf-8")
+
+    result = runner.invoke(app, ["agent", "validate", str(agent_file), "--strict"])
+
+    assert result.exit_code == 1
+    assert "silent" in result.output
+
+
+def test_agent_validate_strict_accepts_a_declared_fleet(tmp_path: Path) -> None:
+    """A fleet whose agents declare their ports passes ``--strict``."""
+    agent_file = tmp_path / "billing.json"
+    agent_file.write_text(json.dumps(_billing_agent()), encoding="utf-8")
+
+    result = runner.invoke(
+        app,
+        [
+            "agent",
+            "validate",
+            str(agent_file),
+            "--strict",
+            "--external-event",
+            "credit.approved",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "Validated 1 agent(s)" in result.output

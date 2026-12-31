@@ -48,6 +48,13 @@ ADR_093 = (
     / "ADRs"
     / "ADR-093-Declarative-Agent-Loader-Definition-Implementation-Split.md"
 )
+ADR_069 = PROJECT_ROOT / "ADRs" / "ADR-069-Agent-Concordo-Foundation.md"
+ADR_088 = (
+    PROJECT_ROOT / "ADRs" / "ADR-088-Declarative-Agent-Definition-over-Concordos.md"
+)
+ADR_090 = (
+    PROJECT_ROOT / "ADRs" / "ADR-090-Agent-External-Interface-and-Fleet-Topology.md"
+)
 EXAMPLES_AGENTS = PROJECT_ROOT / "examples" / "agents"
 
 _YAML_BLOCK = re.compile(r"```yaml\n(.*?)```", re.DOTALL)
@@ -226,3 +233,44 @@ def test_normative_docs_do_not_present_removed_intent_symbols() -> None:
     assert not offenders, (
         f"normative documents present symbols the v0.9.0 break removed: {offenders}"
     )
+
+
+def test_adr_088_records_the_domain_surface_enforcement_point() -> None:
+    """The declared surface's enforcement point must be recorded, not implied."""
+    text = ADR_088.read_text(encoding="utf-8")
+
+    assert "enforced at derivation" in text, (
+        "ADR-088 does not say where domain_types is enforced; the declaration "
+        "was read by the verifier alone and nothing recorded that"
+    )
+    assert "read boundary" in text, (
+        "ADR-088 does not record that the surface is not a read boundary, so a "
+        "future reader cannot tell enforcement from a StepContext restriction"
+    )
+
+
+def test_adr_069_records_the_catalog_fail_fast() -> None:
+    """The catalog's duplicate-name contract must match the code."""
+    text = ADR_069.read_text(encoding="utf-8")
+
+    assert "DuplicateConcordoNameError" in text, (
+        "ADR-069 does not name the error the catalog raises on a duplicate name"
+    )
+    assert "dedupes by name" not in text, (
+        "ADR-069 still presents the catalog as a bag that dedupes by name"
+    )
+
+
+def test_adr_090_records_the_strict_topology_mode() -> None:
+    """The strict mode must be recorded where the empty interface is justified."""
+    text = ADR_090.read_text(encoding="utf-8")
+
+    assert "strict=True" in text, (
+        "ADR-090 does not record verify_fleet(strict=True); the empty interface "
+        "stays opt-in and nothing says how to require a declared one"
+    )
+
+
+def test_cli_guide_documents_the_strict_flag() -> None:
+    """A flag the command accepts must be in the guide that documents it."""
+    assert "--strict" in CLI_GUIDE.read_text(encoding="utf-8")
