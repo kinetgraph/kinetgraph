@@ -21,23 +21,30 @@ runner = CliRunner()
 def _valid_agent(
     name: str,
     *,
-    inbound_intents: list[str],
+    inbound_events: list[str],
     outbound_events: list[str],
     terminal_events: list[str] | None = None,
-    inbound_events: list[str] | None = None,
 ) -> dict[str, object]:
+    """A minimal agent whose declared fact ports are consumed by its saga.
+
+    A request port needs a consumer that can refuse -- a guarded FSM
+    transition or a system that declares what it consumes -- and
+    neither is expressible in a YAML definition without a registered
+    component, so these fixtures declare facts only.
+    """
     return {
         "name": name,
         "policy": {"allowed_tools": ["reserve_inventory"]},
         "interface": {
-            "inbound_intents": inbound_intents,
-            "inbound_events": inbound_events or [],
+            "inbound_intents": [],
+            "inbound_events": inbound_events,
             "outbound_events": outbound_events,
             "terminal_events": terminal_events or [],
         },
         "sagas": [
             {
                 "name": f"{name.capitalize()}Saga",
+                "trigger_event": inbound_events[0] if inbound_events else None,
                 "steps": [{"name": "reserve", "tool": "reserve_inventory"}],
             }
         ],
@@ -51,7 +58,7 @@ def test_agent_validate_single_json_file_and_mermaid(tmp_path: Path) -> None:
         json.dumps(
             _valid_agent(
                 "checkout",
-                inbound_intents=["order.submitted"],
+                inbound_events=["order.submitted"],
                 outbound_events=["order.done"],
                 terminal_events=["order.done"],
             )
@@ -59,11 +66,21 @@ def test_agent_validate_single_json_file_and_mermaid(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    result = runner.invoke(app, ["agent", "validate", str(agent_file), "--mermaid"])
+    result = runner.invoke(
+        app,
+        [
+            "agent",
+            "validate",
+            str(agent_file),
+            "--mermaid",
+            "--external-event",
+            "order.submitted",
+        ],
+    )
     assert result.exit_code == 0, result.output
     assert "Validated 1 agent(s)" in result.output
     assert "flowchart LR" in result.output
-    assert "order.submitted" in result.output
+    assert "order.done" in result.output
 
 
 def test_agent_validate_directory_checks_fleet_topology(tmp_path: Path) -> None:
@@ -72,7 +89,7 @@ def test_agent_validate_directory_checks_fleet_topology(tmp_path: Path) -> None:
         json.dumps(
             _valid_agent(
                 "antifraud",
-                inbound_intents=["order.submitted"],
+                inbound_events=["order.submitted"],
                 outbound_events=["credit.approved"],
             )
         ),
@@ -82,7 +99,6 @@ def test_agent_validate_directory_checks_fleet_topology(tmp_path: Path) -> None:
         json.dumps(
             _valid_agent(
                 "billing",
-                inbound_intents=[],
                 inbound_events=["credit.approved"],
                 outbound_events=["invoice.issued"],
                 terminal_events=["invoice.issued"],
@@ -91,7 +107,16 @@ def test_agent_validate_directory_checks_fleet_topology(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    result = runner.invoke(app, ["agent", "validate", str(tmp_path)])
+    result = runner.invoke(
+        app,
+        [
+            "agent",
+            "validate",
+            str(tmp_path),
+            "--external-event",
+            "order.submitted",
+        ],
+    )
     assert result.exit_code == 0, result.output
     assert "Validated 2 agent(s)" in result.output
 
@@ -104,7 +129,7 @@ def test_agent_validate_yaml_file(tmp_path: Path) -> None:
         yaml.safe_dump(
             _valid_agent(
                 "checkout",
-                inbound_intents=["order.submitted"],
+                inbound_events=["order.submitted"],
                 outbound_events=["order.done"],
                 terminal_events=["order.done"],
             )
@@ -112,7 +137,16 @@ def test_agent_validate_yaml_file(tmp_path: Path) -> None:
         encoding="utf-8",
     )
 
-    result = runner.invoke(app, ["agent", "validate", str(yaml_file)])
+    result = runner.invoke(
+        app,
+        [
+            "agent",
+            "validate",
+            str(yaml_file),
+            "--external-event",
+            "order.submitted",
+        ],
+    )
     assert result.exit_code == 0, result.output
 
 

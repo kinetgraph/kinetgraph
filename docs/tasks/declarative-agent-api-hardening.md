@@ -463,7 +463,7 @@ refusal rule reads the consumer set F5b builds.
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_examples_agents_directory_ships_a_loadable_yaml_agent`
 - [ ] **D11** — The single CI gate passes
   - check: `uv run python scripts/ci.py`
-- [ ] **D12** — A declared port with no consumer is rejected, and
+- [x] **D12** — A declared port with no consumer is rejected, and
   a system that declares what it consumes satisfies the port
   - check: `uv run pytest tests/agents/unit/test_agent_port_contract.py::test_a_declared_event_port_without_a_consumer_is_rejected`
   - check: `uv run pytest tests/agents/unit/test_agent_port_contract.py::test_a_custom_system_without_a_declaration_does_not_count_as_a_consumer`
@@ -627,6 +627,14 @@ refusal rule reads the consumer set F5b builds.
   `--external-event`. A fact port may now be produced or consumed by
   a host adapter outside the fleet, which is ADR-090 §3's own
   mitigation turned into code; a request port never needs a producer.
+- **F5b landed (bidirectional consumption).** Every declared inbound
+  port must have a consumer: an FSM transition, a saga
+  ``trigger_event``, or a system that declares what it consumes --
+  ``consumed_events`` or the role-system ``REQUEST_EVENT_TYPE``, read
+  duck-typed per ADR-096. A port nothing consumes is a dead
+  declaration: the event lands in the log and the agent silently does
+  nothing. The fixtures that declared dead ports moved in the same
+  change (`_full_agent_dict`, `_valid_agent`).
 - The red tests are the specification. Each one fails today for
   the reason the audit states, and passes when its phase lands.
   Guard tests (green today) pin behaviour the fix must not

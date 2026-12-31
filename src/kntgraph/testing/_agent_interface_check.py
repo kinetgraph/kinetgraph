@@ -7,6 +7,11 @@ Cross-checks an agent's declared ``AgentInterface`` against its local
 FSM transitions, FSM ``on_entry`` events, and Saga ``trigger_event``s
 when ``interface`` is populated. An empty ``AgentInterface()`` is
 opt-in and passes without requiring explicit event declarations.
+
+The check runs in both directions: every consumer the agent owns must
+be declared, and every declared inbound port must have a consumer. A
+port nothing consumes is a dead declaration -- the event lands in the
+log and the agent silently does nothing.
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ from kntgraph.concordos.saga import SagaConfig
 
 if TYPE_CHECKING:
     from kntgraph.agents import AgentDefinition
+    from kntgraph.core.system import WorldSystem
     from kntgraph.testing.agent_harness import AgentContractViolation
     from kntgraph.tools.descriptors import ToolDescriptor
 
@@ -127,6 +133,56 @@ def _check_outbound(
             )
 
 
+def _system_consumed_events(system: WorldSystem) -> frozenset[str]:
+    """The event types a custom system declares it consumes.
+
+    Duck-typed on purpose (ADR-096 §2.2): a system may expose
+    ``consumed_events`` -- a collection of event types -- or
+    ``REQUEST_EVENT_TYPE``, the role-system convention. A system that
+    declares neither consumes nothing the verifier can see, so it
+    cannot satisfy a declared port.
+
+    Args:
+        system: One of the definition's ``extra_systems``.
+
+    Returns:
+        The event types the system declares.
+    """
+    events: set[str] = set()
+    declared = getattr(system, "consumed_events", ())
+    if isinstance(declared, str):
+        events.add(declared)
+    elif isinstance(declared, Collection):
+        events.update(event for event in declared if isinstance(event, str))
+    request_event = getattr(system, "REQUEST_EVENT_TYPE", "")
+    if isinstance(request_event, str) and request_event:
+        events.add(request_event)
+    return frozenset(events)
+
+
+def _check_ports_have_consumers(
+    name: str,
+    declared_ports: set[str],
+    consumers: set[str],
+    violation_cls: type[AgentContractViolation],
+) -> None:
+    """Reject a declared inbound port nothing in the agent consumes.
+
+    Args:
+        name: The agent's name, for the message.
+        declared_ports: The declared inbound intents and events.
+        consumers: The event types the agent's own parts react to.
+        violation_cls: The violation type to raise.
+    """
+    for port in sorted(declared_ports):
+        if port not in consumers:
+            raise violation_cls(
+                f"Agent {name!r} declares inbound port {port!r} that nothing "
+                f"consumes: no FSM transition, no saga trigger and no system "
+                f"declaring it (ADR-090)."
+            )
+
+
 def verify_local_interface(
     definition: AgentDefinition,
     violation_cls: type[AgentContractViolation],
@@ -140,6 +196,10 @@ def verify_local_interface(
     declared_outbound = set(iface.outbound_events)
     fsm_transitions, fsm_on_entry = _fsm_events(definition)
     saga_triggers = _saga_triggers(definition)
+
+    consumers = set(fsm_transitions) | set(saga_triggers)
+    for system in definition.extra_systems:
+        consumers |= _system_consumed_events(system)
 
     _check_inbound(
         definition.name,
@@ -155,4 +215,7 @@ def verify_local_interface(
         saga_triggers,
         declared_outbound,
         violation_cls,
+    )
+    _check_ports_have_consumers(
+        definition.name, declared_inbound, consumers, violation_cls
     )

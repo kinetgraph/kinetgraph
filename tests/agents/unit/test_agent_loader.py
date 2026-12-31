@@ -88,7 +88,7 @@ def _full_agent_dict() -> dict[str, JsonValue]:
         },
         "interface": {
             "inbound_intents": ["order.submitted", "order.cancelled"],
-            "inbound_events": ["credit.approved", "order.approved"],
+            "inbound_events": ["order.approved"],
             "outbound_events": ["order.approval_confirmed", "order.fulfilled"],
             "terminal_events": ["order.fulfilled"],
         },
@@ -166,7 +166,7 @@ def test_load_agent_dict_builds_verified_definition_with_wired_specs() -> None:
     assert definition.name == "order-fulfilment"
     assert definition.interface == AgentInterface(
         inbound_intents=("order.submitted", "order.cancelled"),
-        inbound_events=("credit.approved", "order.approved"),
+        inbound_events=("order.approved",),
         outbound_events=("order.approval_confirmed", "order.fulfilled"),
         terminal_events=("order.fulfilled",),
     )
