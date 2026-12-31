@@ -55,7 +55,7 @@ def test_knt_new_agent(tmp_path: Path):
         )
         assert "CHECKOUT_AGENT = AgentDefinition(" in content
         assert 'name="checkout"' in content
-        assert 'version="1.0"' in content
+        assert "version=" not in content
         assert 'persona="checkout"' in content
         assert "interface=AgentInterface()" in content
         assert 'role_event_type="role.assigned"' in content

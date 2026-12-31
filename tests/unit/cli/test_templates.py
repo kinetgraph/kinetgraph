@@ -342,7 +342,7 @@ def test_agent_template_renders_a_declarative_agent() -> None:
     )
     assert "CHECKOUT_AGENT = AgentDefinition(" in rendered
     assert 'name="checkout"' in rendered
-    assert 'version="1.0"' in rendered
+    assert "version=" not in rendered
     assert 'persona="checkout"' in rendered
     assert "interface=AgentInterface()" in rendered
     assert 'role_event_type="role.assigned"' in rendered

@@ -10,7 +10,6 @@ from typing import cast
 
 import pytest
 
-from kntgraph.agents import AgentDefinition, RoleSpec
 from kntgraph.concordos import Concordo, ConcordoCatalog
 from kntgraph.concordos.fsm import FSMConfig, FSMTransition
 from kntgraph.concordos.saga import (
@@ -52,7 +51,7 @@ def _saga_cfg(
 
 
 def test_version_defaults_and_rejects_blank_on_configs() -> None:
-    """AgentDefinition, FSMConfig, and SagaConfig default to '1.0' and reject blanks."""
+    """FSMConfig and SagaConfig default to '1.0' and reject blanks."""
     fsm = FSMConfig(
         component_type=OrderComponent,
         state_field="status",
@@ -60,11 +59,9 @@ def test_version_defaults_and_rejects_blank_on_configs() -> None:
         terminal=frozenset({"done"}),
     )
     saga = _saga_cfg()
-    agent = AgentDefinition(name="checkout", persona=RoleSpec(persona="fulfilment"))
 
     assert fsm.version == "1.0"
     assert saga.version == "1.0"
-    assert agent.version == "1.0"
 
     with pytest.raises(ValueError, match="version"):
         FSMConfig(
@@ -75,12 +72,6 @@ def test_version_defaults_and_rejects_blank_on_configs() -> None:
         )
     with pytest.raises(ValueError, match="version"):
         _saga_cfg(version="")
-    with pytest.raises(ValueError, match="version"):
-        AgentDefinition(
-            name="checkout",
-            persona=RoleSpec(persona="fulfilment"),
-            version="",
-        )
 
 
 def test_saga_projection_pins_definition_version_from_started_event() -> None:

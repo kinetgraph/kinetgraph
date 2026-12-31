@@ -222,7 +222,20 @@ def load_agent_dict(
     *,
     registry: AgentCapabilityRegistry,
 ) -> AgentDefinition:
-    """Validate a raw mapping and build a frozen ``AgentDefinition`` (ADR-093)."""
+    """Validate a raw mapping and build a frozen ``AgentDefinition`` (ADR-093).
+
+    Raises:
+        AgentLoaderError: When the mapping is not a valid definition,
+            names a capability the registry does not hold, references
+            a tool the role does not allow, or carries a key the
+            definition no longer has.
+    """
+    if "version" in data:
+        raise AgentLoaderError(
+            "<root>",
+            "an agent definition carries no version: version the state machine "
+            "and the workflows instead (fsm.version, sagas[].version)",
+        )
     try:
         schema = AgentDefinitionSchema.model_validate(data)
     except ValidationError as exc:
@@ -244,7 +257,6 @@ def load_agent_dict(
     try:
         definition = AgentDefinition(
             name=schema.name,
-            version=schema.version,
             persona=RoleSpec(
                 persona=schema.persona.name,
                 allowed_tools=tuple(schema.persona.allowed_tools),

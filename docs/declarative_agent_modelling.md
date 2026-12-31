@@ -47,7 +47,6 @@ class AgentDefinition:
     extra_projections: tuple[WorldProjection, ...] = ()
     role_projection_cls: type[RoleProjection] = RoleProjection
     interface: AgentInterface = AgentInterface()
-    version: str = "1.0"
 ```
 
 The definition holds **no runtime handles** — no dispatcher, no
@@ -327,7 +326,7 @@ persona exists only in the event — so it activates on the role event.
 ## 5. External interface, versioning, YAML loading, and contract verification
 
 - **External interface (`ADR-090`):** declare `AgentInterface(inbound_intents=..., inbound_events=..., outbound_events=..., terminal_events=...)` on `AgentDefinition`. `AgentContractVerifier.verify_definition` verifies local alignment with FSM transitions, FSM `on_entry`, and `SagaConfig.trigger_event`; `AgentContractVerifier.verify_fleet` verifies inter-agent choreography and exports Mermaid diagrams via `render_fleet_mermaid`.
-- **Definition versioning (`ADR-092`):** set `version` on `AgentDefinition`, `FSMConfig`, and `SagaConfig`. `SagaTriggerSystem` pins `definition_version` at start; retired versions can drain side-by-side (`drain_only=True` + `draining_versions`).
+- **Definition versioning (`ADR-092`):** set `version` on `FSMConfig` and `SagaConfig`. `SagaTriggerSystem` pins `definition_version` at start; retired versions can drain side-by-side (`drain_only=True` + `draining_versions`). The agent declaration itself carries no version — the drain machinery lives where the in-flight state lives.
 - **YAML/JSON loading (`ADR-093`):** separate agent definitions (YAML/JSON) from typed capability implementations using `AgentCapabilityRegistry` + `load_agent_yaml` / `load_agent_json` / `load_agent_dict`.
 
 ## 6. The checklist

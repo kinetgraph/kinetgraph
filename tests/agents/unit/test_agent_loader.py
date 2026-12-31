@@ -78,7 +78,6 @@ def _registry() -> AgentCapabilityRegistry:
 def _full_agent_dict() -> dict[str, JsonValue]:
     return {
         "name": "order-fulfilment",
-        "version": "1.2",
         "persona": {
             "name": "fulfilment",
             "allowed_tools": [
@@ -167,7 +166,6 @@ def test_load_agent_dict_builds_verified_definition_with_wired_specs() -> None:
 
     assert isinstance(definition, AgentDefinition)
     assert definition.name == "order-fulfilment"
-    assert definition.version == "1.2"
     assert definition.interface == AgentInterface(
         inbound_intents=("order.submitted", "order.cancelled"),
         inbound_events=("credit.approved", "order.approved"),

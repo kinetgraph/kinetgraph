@@ -370,7 +370,7 @@ refusal rule reads the consumer set F5b builds.
   - check: `uv run pytest tests/unit/cli/test_agent_validate_robustness.py::test_agent_validate_accepts_declared_external_events`
 - [x] **D5** — PyYAML is a declared dependency of the project
   - check: `uv run pytest tests/unit/test_packaging_declarations.py::test_pyyaml_is_a_declared_dependency`
-- [ ] **D6** — `AgentDefinition` and the loader schema no longer
+- [x] **D6** — `AgentDefinition` and the loader schema no longer
   carry a version, while the FSM and saga versions remain
   - check: `uv run pytest tests/agents/unit/test_agent_version_field.py::test_agent_definition_has_no_version_field`
   - check: `uv run pytest tests/agents/unit/test_agent_version_field.py::test_loader_rejects_a_top_level_version_key`
@@ -482,6 +482,20 @@ refusal rule reads the consumer set F5b builds.
   options and what the verifier suite checks. The CLI itself needed
   no change: F2's typed parse errors already made the malformed-YAML
   case a clean error, which is why half of D4 landed in F2.
+- **F4 landed.** `AgentDefinition.version` and
+  `AgentDefinitionSchema.version` are gone, and `load_agent_dict`
+  rejects a top-level `version` key with a message pointing at
+  `fsm.version` / `sagas[].version` — a definition file cannot
+  silently carry a field the model no longer has. `FSMConfig.version`
+  and `SagaConfig.version` are untouched, so the pin-at-start and
+  drain machinery is unchanged. Call sites moved in the same change:
+  the `agent.py.jinja` template (a generated declaration no longer
+  emits `version=`), the loader tests, the CLI validate fixture, the
+  template tests, and `tests/unit/concordos/test_definition_versioning.py`
+  (its agent assertions moved out). ADR-092 carries a dated
+  amendment, ADR-093's example and responsibility table no longer show
+  the agent-level version, and the guide's dataclass copy dropped the
+  field.
 - The red tests are the specification. Each one fails today for
   the reason the audit states, and passes when its phase lands.
   Guard tests (green today) pin behaviour the fix must not

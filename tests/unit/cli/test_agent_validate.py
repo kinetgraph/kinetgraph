@@ -28,7 +28,6 @@ def _valid_agent(
 ) -> dict[str, object]:
     return {
         "name": name,
-        "version": "1.0",
         "persona": {"name": name, "allowed_tools": ["reserve_inventory"]},
         "interface": {
             "inbound_intents": inbound_intents,

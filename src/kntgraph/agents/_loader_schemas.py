@@ -93,7 +93,6 @@ class AgentDefinitionSchema(_StrictModel):
 
     name: str
     persona: PersonaSchema
-    version: str = "1.0"
     role_event_type: str = DEFAULT_ROLE_EVENT_TYPE
     role_projection: str | None = None
     interface: InterfaceSchema = Field(default_factory=InterfaceSchema)

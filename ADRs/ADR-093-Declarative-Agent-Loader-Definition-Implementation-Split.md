@@ -47,7 +47,7 @@ The Python `AgentDefinition` API remains the **canonical source of truth**; YAML
 
 | Concern | Lives In | Authored & Verified By |
 | :--- | :--- | :--- |
-| Agent identity, `version` (`ADR-092`), `persona`, `allowed_tools` | Agent YAML/JSON | Process / Domain review + Pydantic schema + `AgentContractVerifier` |
+| Agent identity, `persona`, `allowed_tools` | Agent YAML/JSON | Process / Domain review + Pydantic schema + `AgentContractVerifier` |
 | External interface (`inbound_intents`, `inbound_events`, `outbound_events` — `ADR-090`) | Agent YAML/JSON | Fleet topology check (`verify_fleet`) |
 | FSM states, transitions, guard references, Saga steps, `param_map`, fallbacks (`ADR-091`) | Agent YAML/JSON | `FSMContractVerifier` + `SagaContractVerifier` |
 | `@tool_worker` implementations & `ToolACL` | Python (`tools/`) | Unit/integration tests + `AdapterContractVerifier` |
@@ -76,7 +76,6 @@ AgentContractVerifier.verify_definition(definition, initial_state="draft")
 
 ```yaml
 name: order-fulfilment
-version: "1.0"
 
 persona:
   name: fulfilment
