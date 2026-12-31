@@ -188,6 +188,7 @@ def test_examples_agents_directory_ships_a_loadable_yaml_agent() -> None:
     for path in files:
         definition = load_agent_yaml(path, registry=AgentCapabilityRegistry.default())
         assert definition.name
+        AgentContractVerifier.verify_definition(definition)
 
 
 def test_adr_039_does_not_claim_implemented_for_removed_symbols() -> None:

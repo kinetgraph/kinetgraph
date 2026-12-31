@@ -468,6 +468,51 @@ You have successfully used the `knt` CLI to build a scalable, production-ready M
 | `knt upgrade apply <path>` | Regenerates one generated file (`--force` overwrites local edits). |
 | `knt upgrade apply-all` | Regenerates every generated file. |
 | `knt keys generate` | Generates Ed25519 L1 Security Keys for an agent. |
+| `knt agent validate <path>` | Validates a JSON/YAML agent definition, or a directory of them. |
+
+---
+
+## Validating a Declarative Agent File
+
+`knt new agent` emits an `AgentDefinition` in Python. The same declaration can live in a JSON or YAML file (ADR-093): the file carries **data only**, and every capability it names — a `Specification`, a `DomainComponent`, a `RoleProjection` subclass — is resolved by symbolic name through an `AgentCapabilityRegistry` the host builds. The file never carries code and never triggers an import.
+
+[`examples/agents/order_fulfilment.yaml`](../examples/agents/order_fulfilment.yaml) is a complete definition that needs no custom registry:
+
+```yaml
+name: order-fulfilment
+persona:
+  name: fulfilment
+  allowed_tools: [reserve_inventory, release_inventory, charge_payment, refund_payment]
+interface:
+  inbound_events: [order.approved]
+  outbound_events: [order.fulfilled]
+  terminal_events: [order.fulfilled]
+sagas:
+  - name: OrderFulfilment
+    trigger_event: order.approved
+    steps:
+      - name: reserve
+        tool: reserve_inventory
+        compensate_tool: release_inventory
+        skip_when: { spec: profile_tier_is, args: { tier: vip } }
+```
+
+Validate one file, or a directory holding a fleet:
+
+```bash
+knt agent validate examples/agents/order_fulfilment.yaml
+knt agent validate agents/ --mermaid
+```
+
+The command loads each file and runs the `AgentContractVerifier` suite: the tool policy covers every tool the sagas and the FSM reference, the FSM graph is verified from its initial state, the derived runtime has the expected surface, the role projection round-trips through gate 2, and a directory is verified as a fleet — no duplicate names, every declared inbound event has a producer, no non-terminal cycle.
+
+| Option | Effect |
+|---|---|
+| `--registry module:attr` | The project's `AgentCapabilityRegistry` — an instance, or a zero-argument factory. Defaults to the built-in Specifications. |
+| `--initial-state <state>` | The FSM's initial state, for the reachability check. |
+| `--mermaid` | Prints the fleet's event choreography as a Mermaid flowchart. |
+
+A definition whose saga references a tool outside `persona.allowed_tools`, or whose `Specification` argument does not match the declared field type, fails at load time with the dotted path of the offender.
 
 ---
 

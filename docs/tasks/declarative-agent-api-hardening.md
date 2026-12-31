@@ -368,7 +368,7 @@ refusal rule reads the consumer set F5b builds.
   as a clean error and accepts a declared external event
   - check: `uv run pytest tests/unit/cli/test_agent_validate_robustness.py::test_agent_validate_reports_malformed_yaml_without_a_traceback`
   - check: `uv run pytest tests/unit/cli/test_agent_validate_robustness.py::test_agent_validate_accepts_declared_external_events`
-- [ ] **D5** — PyYAML is a declared dependency of the project
+- [x] **D5** — PyYAML is a declared dependency of the project
   - check: `uv run pytest tests/unit/test_packaging_declarations.py::test_pyyaml_is_a_declared_dependency`
 - [ ] **D6** — `AgentDefinition` and the loader schema no longer
   carry a version, while the FSM and saga versions remain
@@ -470,6 +470,18 @@ refusal rule reads the consumer set F5b builds.
   uncovered — F3 deletes it. F2 also turned
   `test_agent_validate_reports_malformed_yaml_without_a_traceback`
   green: the CLI needed no new `except`, so half of D4 landed early.
+- **F3 landed.** `pyyaml>=6.0.3` is a core dependency and `uv.lock`
+  records it; `load_agent_yaml` imports `yaml` at module level, so
+  the lazy import and its uncovered `ImportError` branch are gone
+  (`agents/_loader.py` is at 100% branch coverage).
+  `examples/agents/order_fulfilment.yaml` ships a definition that
+  loads with `AgentCapabilityRegistry.default()` — its only
+  Specification is a built-in — and the test asserts it also passes
+  `AgentContractVerifier.verify_definition`, so the example cannot
+  rot. `docs/cli_guide.md` documents `knt agent validate`, its
+  options and what the verifier suite checks. The CLI itself needed
+  no change: F2's typed parse errors already made the malformed-YAML
+  case a clean error, which is why half of D4 landed in F2.
 - The red tests are the specification. Each one fails today for
   the reason the audit states, and passes when its phase lands.
   Guard tests (green today) pin behaviour the fix must not

@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from functools import reduce
 from pathlib import Path
 
+import yaml
 from pydantic import ValidationError
 
 from kntgraph.agents._definition import AgentDefinition, AgentInterface, RoleSpec
@@ -303,20 +304,12 @@ def load_agent_yaml(
 
     Raises:
         FileNotFoundError: When the path does not exist.
-        ImportError: When PyYAML is not installed.
         AgentLoaderError: When the document is not valid YAML, is not
             a mapping, or does not compile into a definition.
     """
     file_path = Path(path)
     if not file_path.exists():
         raise FileNotFoundError(f"agent definition file not found: {file_path}")
-    try:
-        import yaml
-    except ImportError as exc:
-        raise ImportError(
-            "PyYAML is required for YAML agent loading; "
-            "install via `pip install pyyaml`"
-        ) from exc
     text = file_path.read_text(encoding="utf-8")
     try:
         raw = yaml.safe_load(text)
