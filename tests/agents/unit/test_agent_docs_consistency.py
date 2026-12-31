@@ -125,6 +125,19 @@ def _src_defines(symbol: str) -> bool:
     )
 
 
+def _prose(path: Path) -> str:
+    """The document's prose as one line: blockquote markers and breaks removed.
+
+    A phrase assertion must survive a paragraph being re-wrapped, so the
+    markers and the line breaks are flattened before the comparison.
+    """
+    lines = [
+        line.lstrip("> ").strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+    ]
+    return re.sub(r"\s+", " ", " ".join(lines))
+
+
 def test_guide_has_no_duplicated_section_numbers() -> None:
     """Two ``## 6`` sections mean the guide is nobody's source of truth."""
     numbers: list[str] = []
@@ -237,7 +250,7 @@ def test_normative_docs_do_not_present_removed_intent_symbols() -> None:
 
 def test_adr_088_records_the_domain_surface_enforcement_point() -> None:
     """The declared surface's enforcement point must be recorded, not implied."""
-    text = ADR_088.read_text(encoding="utf-8")
+    text = _prose(ADR_088)
 
     assert "enforced at derivation" in text, (
         "ADR-088 does not say where domain_types is enforced; the declaration "
@@ -251,7 +264,7 @@ def test_adr_088_records_the_domain_surface_enforcement_point() -> None:
 
 def test_adr_069_records_the_catalog_fail_fast() -> None:
     """The catalog's duplicate-name contract must match the code."""
-    text = ADR_069.read_text(encoding="utf-8")
+    text = _prose(ADR_069)
 
     assert "DuplicateConcordoNameError" in text, (
         "ADR-069 does not name the error the catalog raises on a duplicate name"
@@ -263,7 +276,7 @@ def test_adr_069_records_the_catalog_fail_fast() -> None:
 
 def test_adr_090_records_the_strict_topology_mode() -> None:
     """The strict mode must be recorded where the empty interface is justified."""
-    text = ADR_090.read_text(encoding="utf-8")
+    text = _prose(ADR_090)
 
     assert "strict=True" in text, (
         "ADR-090 does not record verify_fleet(strict=True); the empty interface "
@@ -273,4 +286,4 @@ def test_adr_090_records_the_strict_topology_mode() -> None:
 
 def test_cli_guide_documents_the_strict_flag() -> None:
     """A flag the command accepts must be in the guide that documents it."""
-    assert "--strict" in CLI_GUIDE.read_text(encoding="utf-8")
+    assert "--strict" in _prose(CLI_GUIDE)

@@ -16,6 +16,17 @@ SPDX-License-Identifier: Apache-2.0
 > window in which gate 2 was permissive. See
 > [`docs/tasks/declarative-agent-api-hardening.md`](../docs/tasks/declarative-agent-api-hardening.md).
 
+> **Amendment (2026-12-31, domain surface).** `domain_types` is
+> enforced at derivation: `derive_runtime` refuses a declared surface that
+> excludes the component the agent's own FSM governs, so `runtime()`,
+> `install()` and the catalog path fail fast instead of installing an agent
+> whose declaration contradicts its state machine. It is **not** a read
+> boundary: `StepContext.get_component` still resolves any component the view
+> carries, so a Specification may read a class the agent did not declare.
+> Enforcing the read side would add a field to `FSMConfig` and `SagaConfig`
+> and change every Concordos call site. See
+> [`docs/tasks/declarative-agent-loose-ends.md`](../docs/tasks/declarative-agent-loose-ends.md).
+
 - **Status:** Accepted (Implemented 2026-11-07; amended 2026-12-31)
 - **Date:** 2026-11-04
 - **Author:** kinetgraph architecture team

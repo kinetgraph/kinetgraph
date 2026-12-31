@@ -25,6 +25,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from typing import TYPE_CHECKING
 
+from kntgraph.agents._domain_surface import require_declared_domain_surface
 from kntgraph.agents._projection import _require_scope
 from kntgraph.agents._runtime_model import AgentRuntime
 from kntgraph.concordos.fsm import BusinessFSMConcordo, FSMConfig
@@ -60,9 +61,11 @@ def derive_runtime(
 
     Raises:
         ValueError: When no scope is declared -- no ``agent_id`` and no
-            ``agent_ids``.
+            ``agent_ids`` -- or when the declared domain surface excludes
+            the component the agent's FSM governs.
     """
     _require_scope("derive_runtime", agent_id, agent_ids)
+    require_declared_domain_surface(definition)
 
     systems: list[WorldSystem] = []
     projections: list[WorldProjection] = []
