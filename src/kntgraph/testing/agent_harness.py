@@ -32,15 +32,18 @@ from typing import TYPE_CHECKING
 from kntgraph.concordos.fsm import FSMConfig
 from kntgraph.concordos.saga import SagaConfig, WorkflowSagaConcordo
 from kntgraph.core.components.role import RoleComponent, has_tool_access
+from kntgraph.core.event.correlation import CorrelationContext
 from kntgraph.testing.concordo_harness import (
     ContractViolation,
     FSMContractVerifier,
     SagaContractVerifier,
 )
-from kntgraph.testing.world_builder import AgentViewBuilder, WorldBuilder
+from kntgraph.testing.world_builder import AgentViewBuilder, WorldBuilder, run_system
 
 if TYPE_CHECKING:
     from kntgraph.agents import AgentDefinition
+    from kntgraph.agents._runtime import AgentRuntime
+    from kntgraph.core.world.component import DomainComponent
     from kntgraph.testing._agent_interface_check import ToolProvider
 
 __all__ = [
@@ -102,6 +105,92 @@ def _expected_projections(definition: AgentDefinition) -> int:
         + 1
         + len(definition.extra_projections)
     )
+
+
+def _declared_states(definition: AgentDefinition) -> tuple[str, ...]:
+    """Every state the agent's FSM declares, as a transition source or target.
+
+    Args:
+        definition: The declaration under verification.
+
+    Returns:
+        The declared states, sorted. Empty when no FSM is declared.
+    """
+    fsm_cfg = _fsm_config_of(definition)
+    if fsm_cfg is None:
+        return ()
+    states = set(fsm_cfg.transitions)
+    for state_map in fsm_cfg.transitions.values():
+        states.update(transition.to for transition in state_map.values())
+    return tuple(sorted(states))
+
+
+def _component_in_state(
+    definition: AgentDefinition, fsm_cfg: FSMConfig, state: str
+) -> DomainComponent:
+    """Build the FSM's domain component in ``state``.
+
+    Args:
+        definition: The declaration under verification.
+        fsm_cfg: The FSM configuration the component belongs to.
+        state: The state to put the component in.
+
+    Returns:
+        The component instance.
+
+    Raises:
+        AgentContractViolation: When the component cannot be built with
+            its defaults plus the state -- a component whose fields have
+            no defaults cannot be audited.
+    """
+    try:
+        return fsm_cfg.component_type(**{fsm_cfg.state_field: state})
+    except TypeError as exc:
+        raise AgentContractViolation(
+            f"Agent {definition.name!r}: the consumption audit cannot build "
+            f"{fsm_cfg.component_type.__name__} in state {state!r}: {exc}. A "
+            "component whose fields have no defaults cannot be audited; give "
+            "them defaults."
+        ) from exc
+
+
+def _reacts_to_port(
+    runtime: AgentRuntime,
+    definition: AgentDefinition,
+    agent_id: str,
+    port: str,
+    state: str | None,
+) -> bool:
+    """Whether a derived system emits an event caused by ``port``.
+
+    Args:
+        runtime: The derived runtime whose systems run.
+        definition: The declaration under verification.
+        agent_id: The agent the runtime is scoped to.
+        port: The declared inbound port to trigger.
+        state: The state to put the view's domain component in, or
+            ``None`` when no FSM is declared.
+
+    Returns:
+        ``True`` when at least one emitted event references the trigger
+        through ``causation_id``. A refusal counts: ``fsm.transition_rejected``
+        is a reaction. Silence does not.
+    """
+    builder = AgentViewBuilder(agent_id).with_trigger(port)
+    if state is not None:
+        fsm_cfg = _fsm_config_of(definition)
+        if fsm_cfg is not None:
+            builder = builder.with_component(
+                _component_in_state(definition, fsm_cfg, state)
+            )
+    view = builder.build()
+    world = WorldBuilder().with_agent(view).build()
+
+    for system in runtime.systems:
+        for event in run_system(system, world, correlation=CorrelationContext.new()):
+            if str(event.causation_id) == str(view.last_event_id):
+                return True
+    return False
 
 
 @dataclass(frozen=True, slots=True)
@@ -243,6 +332,48 @@ class AgentContractVerifier:
             raise AgentContractViolation(
                 f"Gate 2 admitted undeclared probe tool for agent {definition.name!r}."
             )
+
+    @staticmethod
+    def verify_consumption(
+        definition: AgentDefinition, *, agent_id: str = "contract-agent"
+    ) -> None:
+        """Assert every declared inbound port produces a caused reaction.
+
+        The static contract (``verify_definition``) proves a port has a
+        consumer; this proves the derived systems actually react when
+        the port's event arrives. For each declared port, and for each
+        state the agent declares, the runtime's systems run against a
+        view whose trigger is that port, and at least one emitted event
+        must reference the trigger through ``causation_id``. A refusal
+        counts as a reaction; silence does not.
+
+        Args:
+            definition: The declaration under verification.
+            agent_id: The agent the runtime is scoped to.
+
+        Raises:
+            AgentContractViolation: When a declared port produces no
+                reaction in any declared state, or when the audit cannot
+                build the component a state needs.
+        """
+        ports = sorted(
+            set(definition.interface.inbound_intents)
+            | set(definition.interface.inbound_events)
+        )
+        if not ports:
+            return
+        runtime = definition.runtime(agent_id=agent_id)
+        states: tuple[str | None, ...] = _declared_states(definition) or (None,)
+        for port in ports:
+            if not any(
+                _reacts_to_port(runtime, definition, agent_id, port, state)
+                for state in states
+            ):
+                raise AgentContractViolation(
+                    f"Agent {definition.name!r} declares port {port!r} that no "
+                    f"derived system reacts to in any declared state: the event "
+                    f"would land in the log and the agent would do nothing."
+                )
 
     @staticmethod
     def verify_fleet(

@@ -126,6 +126,7 @@ def _validate_definitions(
             )
             AgentContractVerifier.verify_runtime_derivation(definition)
             AgentContractVerifier.verify_role_roundtrip(definition)
+            AgentContractVerifier.verify_consumption(definition)
         AgentContractVerifier.verify_fleet(definitions, external_events=external_events)
     except (AgentContractViolation, ContractViolation) as exc:
         raise _fail(str(exc)) from exc

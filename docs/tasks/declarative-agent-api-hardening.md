@@ -477,7 +477,7 @@ refusal rule reads the consumer set F5b builds.
   - check: `uv run pytest tests/agents/unit/test_agent_port_contract.py::test_a_type_declared_as_both_request_and_fact_is_rejected`
   - check: `uv run pytest tests/agents/unit/test_agent_port_contract.py::test_a_request_port_consumed_by_a_guarded_transition_is_accepted`
   - check: `uv run pytest tests/agents/unit/test_agent_port_contract.py::test_a_fact_port_consumed_by_an_unguarded_transition_is_accepted`
-- [ ] **D14** — Consumption is auditable: a declared port the
+- [x] **D14** — Consumption is auditable: a declared port the
   derived systems never react to fails `verify_consumption`
   - check: `uv run pytest tests/agents/unit/test_agent_consumption_audit.py::test_verify_consumption_rejects_a_port_nothing_reacts_to`
   - check: `uv run pytest tests/agents/unit/test_agent_consumption_audit.py::test_the_derived_systems_react_to_a_declared_port`
@@ -643,6 +643,13 @@ refusal rule reads the consumer set F5b builds.
   not a request. A type declared as both a request and a fact is
   refused as well. Consequence for YAML: a request port needs an FSM
   whose transition carries a guard, hence a registered component.
+- **F5d landed (the consumption audit).**
+  `AgentContractVerifier.verify_consumption` runs the derived systems
+  against a view triggered by each declared port, in each state the
+  agent declares, and requires an emitted event whose `causation_id`
+  is the trigger. A refusal counts; silence does not. A component
+  whose fields have no defaults cannot be audited, and the audit says
+  so instead of guessing. `knt agent validate` calls it.
 - The red tests are the specification. Each one fails today for
   the reason the audit states, and passes when its phase lands.
   Guard tests (green today) pin behaviour the fix must not
