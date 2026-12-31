@@ -93,6 +93,90 @@ def _saga_triggers(definition: AgentDefinition) -> set[str]:
     return triggers
 
 
+def _guarded_transitions(definition: AgentDefinition) -> set[str]:
+    """The event types the FSM can refuse: a transition carrying a guard.
+
+    A guard is the acceptance decision: when it is not satisfied the FSM
+    emits ``fsm.transition_rejected`` instead of moving, which is how a
+    request is refused.
+
+    Args:
+        definition: The declaration under verification.
+
+    Returns:
+        The event types at least one transition guards.
+    """
+    if definition.fsm is None:
+        return set()
+    fsm_cfg = (
+        definition.fsm
+        if isinstance(definition.fsm, FSMConfig)
+        else definition.fsm.config
+    )
+    return {
+        event_type
+        for state_map in fsm_cfg.transitions.values()
+        for event_type, transition in state_map.items()
+        if transition.guard is not None
+    }
+
+
+def _check_request_ports_can_be_refused(
+    name: str,
+    declared_intents: set[str],
+    guarded_transitions: set[str],
+    system_consumers: set[str],
+    violation_cls: type[AgentContractViolation],
+) -> None:
+    """Reject a request port no consumer can refuse.
+
+    A request is a solicitation: the agent must be able to say no. A
+    guarded FSM transition refuses through ``fsm.transition_rejected``,
+    and a system that declares the port can emit
+    ``intent.validation_failed``. A saga ``trigger_event`` cannot refuse
+    -- ``SagaTriggerSystem`` has no guard and no rejection path -- so a
+    request routed only to a saga is a command, not a request.
+
+    Args:
+        name: The agent's name, for the message.
+        declared_intents: The declared request ports.
+        guarded_transitions: Event types a transition guards.
+        system_consumers: Event types a custom system declares.
+        violation_cls: The violation type to raise.
+    """
+    for port in sorted(declared_intents):
+        if port in guarded_transitions or port in system_consumers:
+            continue
+        raise violation_cls(
+            f"Agent {name!r} declares request port {port!r} with no consumer "
+            f"that can refuse it: a guarded FSM transition or a system that "
+            f"declares the port. A saga trigger cannot refuse (ADR-090)."
+        )
+
+
+def _check_one_kind_per_type(
+    name: str,
+    declared_intents: set[str],
+    declared_events: set[str],
+    violation_cls: type[AgentContractViolation],
+) -> None:
+    """Reject a type declared as both a request and a fact.
+
+    Args:
+        name: The agent's name, for the message.
+        declared_intents: The declared request ports.
+        declared_events: The declared fact ports.
+        violation_cls: The violation type to raise.
+    """
+    both = sorted(declared_intents & declared_events)
+    if both:
+        raise violation_cls(
+            f"Agent {name!r} declares {', '.join(repr(port) for port in both)} "
+            f"as both a request and a fact; for a given agent a type is one "
+            f"or the other (ADR-090)."
+        )
+
+
 def _check_inbound(
     name: str,
     fsm_transitions: set[str],
@@ -192,15 +276,21 @@ def verify_local_interface(
         return
 
     iface = definition.interface
-    declared_inbound = set(iface.inbound_intents) | set(iface.inbound_events)
+    declared_intents = set(iface.inbound_intents)
+    declared_events = set(iface.inbound_events)
+    declared_inbound = declared_intents | declared_events
     declared_outbound = set(iface.outbound_events)
     fsm_transitions, fsm_on_entry = _fsm_events(definition)
     saga_triggers = _saga_triggers(definition)
 
-    consumers = set(fsm_transitions) | set(saga_triggers)
+    system_consumers: set[str] = set()
     for system in definition.extra_systems:
-        consumers |= _system_consumed_events(system)
+        system_consumers |= _system_consumed_events(system)
+    consumers = set(fsm_transitions) | set(saga_triggers) | system_consumers
 
+    _check_one_kind_per_type(
+        definition.name, declared_intents, declared_events, violation_cls
+    )
     _check_inbound(
         definition.name,
         fsm_transitions,
@@ -218,4 +308,11 @@ def verify_local_interface(
     )
     _check_ports_have_consumers(
         definition.name, declared_inbound, consumers, violation_cls
+    )
+    _check_request_ports_can_be_refused(
+        definition.name,
+        declared_intents,
+        _guarded_transitions(definition),
+        system_consumers,
+        violation_cls,
     )

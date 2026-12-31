@@ -469,7 +469,7 @@ refusal rule reads the consumer set F5b builds.
   - check: `uv run pytest tests/agents/unit/test_agent_port_contract.py::test_a_custom_system_without_a_declaration_does_not_count_as_a_consumer`
   - check: `uv run pytest tests/agents/unit/test_agent_port_contract.py::test_a_custom_system_declaring_consumed_events_counts_as_a_consumer`
   - check: `uv run pytest tests/agents/unit/test_agent_port_contract.py::test_a_role_system_request_event_type_counts_as_a_consumer`
-- [ ] **D13** — A request port needs a refusal path, and a type
+- [x] **D13** — A request port needs a refusal path, and a type
   cannot be both a request and a fact for the same agent
   - check: `uv run pytest tests/agents/unit/test_agent_port_contract.py::test_a_request_port_without_a_consumer_is_rejected`
   - check: `uv run pytest tests/agents/unit/test_agent_port_contract.py::test_a_request_port_consumed_only_by_a_saga_trigger_is_rejected`
@@ -635,6 +635,14 @@ refusal rule reads the consumer set F5b builds.
   declaration: the event lands in the log and the agent silently does
   nothing. The fixtures that declared dead ports moved in the same
   change (`_full_agent_dict`, `_valid_agent`).
+- **F5c landed (request ports and the refusal path).** A declared
+  `inbound_intents` entry must have a consumer that can refuse: a
+  guarded FSM transition, or a system that declares the port. A saga
+  trigger cannot refuse -- `SagaTriggerSystem` has no guard and no
+  rejection path -- so a request routed only to a saga is a command,
+  not a request. A type declared as both a request and a fact is
+  refused as well. Consequence for YAML: a request port needs an FSM
+  whose transition carries a guard, hence a registered component.
 - The red tests are the specification. Each one fails today for
   the reason the audit states, and passes when its phase lands.
   Guard tests (green today) pin behaviour the fix must not

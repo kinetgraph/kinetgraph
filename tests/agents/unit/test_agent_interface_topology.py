@@ -9,6 +9,7 @@ from dataclasses import FrozenInstanceError, dataclass
 import pytest
 
 from kntgraph.agents import AgentDefinition, AgentInterface, ToolPolicy
+from kntgraph.concordos import ProfileTierIs, Specification
 from kntgraph.concordos.fsm import FSMConfig, FSMTransition
 from kntgraph.concordos.saga import SagaConfig, SagaStepConfig
 from kntgraph.core.world import DomainComponent
@@ -214,12 +215,18 @@ def test_render_fleet_mermaid_produces_valid_flowchart() -> None:
 # ---------------------------------------------------------------------------
 
 
-def _local_fsm(*, on_entry: dict[str, str] | None = None) -> FSMConfig:
+def _local_fsm(
+    *,
+    on_entry: dict[str, str] | None = None,
+    submitted_guard: Specification | None = None,
+) -> FSMConfig:
     return FSMConfig(
         component_type=_OrderState,
         state_field="status",
         transitions={
-            "draft": {"order.submitted": FSMTransition(to="approved")},
+            "draft": {
+                "order.submitted": FSMTransition(to="approved", guard=submitted_guard)
+            },
             "approved": {"order.cancelled": FSMTransition(to="cancelled")},
         },
         on_entry=on_entry or {},
@@ -240,7 +247,10 @@ def test_verify_definition_accepts_coherent_local_interface() -> None:
     definition = AgentDefinition(
         name="checkout",
         policy=ToolPolicy(allowed_tools=("reserve_inventory",)),
-        fsm=_local_fsm(on_entry={"approved": "order.approval_confirmed"}),
+        fsm=_local_fsm(
+            on_entry={"approved": "order.approval_confirmed"},
+            submitted_guard=ProfileTierIs(tier="vip"),
+        ),
         sagas=(_local_saga(trigger_event="order.approval_confirmed"),),
         domain_types=(_OrderState,),
         interface=AgentInterface(

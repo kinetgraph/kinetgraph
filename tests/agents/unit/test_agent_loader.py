@@ -100,7 +100,15 @@ def _full_agent_dict() -> dict[str, JsonValue]:
             "terminal": ["cancelled"],
             "on_entry": {"approved": "order.approval_confirmed"},
             "transitions": {
-                "draft": {"order.submitted": {"to": "validating"}},
+                "draft": {
+                    "order.submitted": {
+                        "to": "validating",
+                        "guard": {
+                            "spec": "amount_within_limit",
+                            "args": {"min_amount": 1.0, "max_amount": 100000.0},
+                        },
+                    }
+                },
                 "validating": {
                     "order.approved": {
                         "to": "approved",
@@ -110,7 +118,15 @@ def _full_agent_dict() -> dict[str, JsonValue]:
                         },
                     }
                 },
-                "approved": {"order.cancelled": {"to": "cancelled"}},
+                "approved": {
+                    "order.cancelled": {
+                        "to": "cancelled",
+                        "guard": {
+                            "spec": "amount_within_limit",
+                            "args": {"min_amount": 1.0, "max_amount": 100000.0},
+                        },
+                    }
+                },
             },
         },
         "sagas": [
