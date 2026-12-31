@@ -288,6 +288,14 @@ class SolutionLookupSystem(ToolAwareSystem):
         # returns them as part of the event list.
         self._pending_results: list[Event] = []
 
+    def has_pending_work(self) -> bool:
+        """True when a queued lookup result has not been surfaced yet.
+
+        The dispatcher reads this to decide whether an idle tick (no new
+        events) still has to invoke this system (ADR-096 §2.3).
+        """
+        return bool(self._pending_results)
+
     def __call__(self, world: World) -> list[Event]:
         """
         Walk every agent's ``tool_requests`` slot,

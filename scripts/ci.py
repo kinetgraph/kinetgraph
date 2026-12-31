@@ -309,6 +309,8 @@ def step_integration() -> Step:
             "tests/integration/test_event_log.py",
             "tests/integration/test_reactive_dispatcher.py",
             "tests/integration/test_runner.py",
+            "tests/integration/runner/test_system_triggers_e2e.py",
+            "tests/integration/runner/test_saga_timeout_e2e.py",
             "-q",
         ),
     )

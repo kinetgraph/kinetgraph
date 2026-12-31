@@ -3,36 +3,17 @@
 # SPDX-License-Identifier: Apache-2.0
 
 """
-Pure dispatch for ``WorkerManager`` (ADR-069).
+Pure dispatch for ``WorkerManager`` (ADR-069, ADR-078).
 
-The ``dispatch_to_tool`` free function encapsulates the
-three-strategy decision tree that ``WorkerManager`` uses
-to route a single tool message to a runner:
+``dispatch_to_tool`` routes one tool message to a runner through two
+branches: the ``executor_factory`` the host registered for the tool, or
+the default pick (``_default_dispatch``). A registered factory lets a
+caller route heavy tools (ML models, sidecars, GPU pins) to dedicated
+pools without forking the framework.
 
-  1. Per-tool ``executor_factory`` registered via
-     ``register(executor_factory=...)``: opaque async
-     callable that receives the sync ``_invoke_tool_sync``
-     plus the idempotency key and tool params. Lets the
-     caller route heavy tools (ML models, sidecars, GPU
-     pins) to dedicated pools without forking the
-     framework.
-  2. CPU-bound tool (legacy): ``loop.run_in_executor`` into
-     the internal ``ProcessPoolExecutor``.
-  3. Async tool (default): direct ``await tool.invoke()``
-     in the Manager's event loop.
-
-Extracted from ``WorkerManager._dispatch_to_tool`` so the
-decision tree is testable WITHOUT instantiating a Manager
-(``_dispatch_helpers.is_cpu_bound`` already moved to a free
-function; this completes the extraction). The Manager's
-``_dispatch_to_tool`` becomes a thin wrapper that gathers
-state and calls ``dispatch_to_tool``.
-
-The function is **pure in its decisions**: it reads from
-the ``executors`` and ``pool`` parameters and writes to
-its return value. The Manager's ACL, observability, XACK
-side effects stay on the Manager side (they are not
-dispatch concerns).
+The function is pure in its decisions: it reads the ``executors`` and
+``pool`` parameters and writes its return value. ACL, observability and
+Redis XACK stay on the Manager side.
 """
 
 from __future__ import annotations
@@ -73,21 +54,14 @@ async def dispatch_to_tool(
 ) -> ToolResult:
     """The dispatch decision tree (ADR-078).
 
-    Two strategies: the per-tool ``executor_factory`` registered
-    at ``register(executor_factory=...)``, else
-    ``default_factory_for(tool_cls)`` — ``AsyncInProcFactory``
-    for async tools, ``ProcessPoolFactory`` (caller-owned pool)
-    for sync / cpu-bound ones.
+    Two branches: the per-tool ``executor_factory`` registered at
+    ``register(executor_factory=...)``, else the default pick --
+    ``AsyncInProcFactory`` for async tools, ``ProcessPoolFactory``
+    (caller-owned pool) for sync / cpu-bound ones.
 
-    The pre-v0.18 branch that routed cpu-bound tools through
-    ``loop.run_in_executor(self._pool, ...)`` is gone: it let
-    ``pool=None`` fall back to the event loop's default *thread*
-    executor, so a blocking tool stalled the Manager's loop
-    instead of erroring. ``pool`` is the Manager's deprecated
-    internal executor, present only under ``legacy_pool=True``.
-
-    Does NOT perform ACL checks, observability updates, or
-    Redis XACK — those stay on the Manager side.
+    ``pool`` is the Manager's deprecated internal executor, present only
+    under ``legacy_pool=True``. ACL, observability and Redis XACK stay on
+    the Manager side.
     """
     # 1. Per-tool ``executor_factory`` override (preferred).
     factory: ExecutorFactory | None = executors.get(tool_name)
@@ -98,17 +72,12 @@ async def dispatch_to_tool(
             _params_for_factory(factory, tool_cls, tool_params),
         )
 
-    # 2. v0.18.0 default switch. Inject ``__tool_cls__`` into
-    # the params dict so the factory can extract the class: the
-    # contract is ``__call__(sync_fn, idempotency_key, params)``
-    # and the helper reads tool_cls from that dict.
-    from kntgraph.tools.executors import default_factory_for as _default_factory_for
+    # 2. Default pick. Imported here because ``_default_dispatch``
+    # imports this module for ``_params_for_factory``.
+    from kntgraph.tools._default_dispatch import dispatch_with_default_factory
 
-    default_factory = _default_factory_for(tool_cls, pool=pool)
-    return await default_factory(
-        _invoke_tool_sync,
-        idempotency_key,
-        _params_for_factory(default_factory, tool_cls, tool_params),
+    return await dispatch_with_default_factory(
+        tool_cls, idempotency_key, tool_params, pool=pool
     )
 
 

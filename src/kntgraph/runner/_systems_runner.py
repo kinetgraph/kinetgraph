@@ -25,9 +25,10 @@ dispatcher passes ``self`` so the functions can read its
 
 from __future__ import annotations
 
-from collections.abc import Awaitable
+import time
+from collections.abc import Awaitable, Sequence
 from dataclasses import replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from kntgraph.core.event import Event
 from kntgraph.core.system import WorldSystem
@@ -127,6 +128,8 @@ async def run_systems_and_persist(
     last_stream_id: str,
     new_event_count: int,
     new_events: list[Event],
+    *,
+    systems: Sequence[WorldSystem] | None = None,
 ) -> None:
     """Run the systems, append the resulting events,
     re-fold the World with the emitted events (the
@@ -186,8 +189,9 @@ async def run_systems_and_persist(
     if dispatcher._tool_router is not None and new_events:
         await dispatcher._tool_router.route_batch(new_events)
     system_events = await append_system_outgoing(
-        dispatcher, world, agent_id, return_events=True
+        dispatcher, world, agent_id, return_events=True, systems=systems
     )
+    dispatcher._next_check_at[agent_id] = _next_check_at(dispatcher, world, agent_id)
     # ADR-074: advance the per-system cursors BEFORE the
     # ``fold_with_systems`` re-fold so each cursor points
     # at the last event the world has SEEN at the moment
@@ -218,12 +222,49 @@ async def run_systems_and_persist(
         await save_checkpoint(dispatcher, agent_id, world, last_stream_id)
 
 
+def _next_check_at(
+    dispatcher: ReactiveDispatcher, world: World, agent_id: str
+) -> float:
+    """The monotonic time of the earliest deadline any system reports.
+
+    ``inf`` when no system has a deadline for this agent, which lets the
+    dispatcher skip it on the next idle tick without loading its World
+    (ADR-096 §5).
+    """
+    soonest: float | None = None
+    for system in dispatcher._systems:
+        probe = getattr(system, "seconds_until_next_deadline", None)
+        if not callable(probe):
+            continue
+        seconds = cast("float | None", probe(world, agent_id))
+        if seconds is None:
+            continue
+        soonest = seconds if soonest is None else min(soonest, seconds)
+    if soonest is None:
+        return float("inf")
+    return time.monotonic() + max(soonest, 0.0)
+
+
+def _selected_systems(
+    dispatcher: ReactiveDispatcher,
+    systems: Sequence[WorldSystem] | None,
+) -> Sequence[WorldSystem]:
+    """The systems to run: the caller's selection, or every registered one.
+
+    The legacy / test path calls ``append_system_outgoing`` without a
+    selection and expects every system to run; the dispatcher's per-agent
+    path (ADR-096) passes only the systems its trigger selected.
+    """
+    return dispatcher._systems if systems is None else systems
+
+
 async def append_system_outgoing(
     dispatcher: ReactiveDispatcher,
     world: World,
     agent_id: str,
     *,
     return_events: bool = False,
+    systems: Sequence[WorldSystem] | None = None,
 ) -> list[Event] | None:
     """Invoke every system with the post-fold World and
     append the resulting events to the log.
@@ -271,7 +312,7 @@ async def append_system_outgoing(
     # one with a fresh ``uuid4()`` (the bug the dispatcher
     # fix closes). Systems that need to emit events
     # during their tick MUST read the middleware as-is.
-    for system in dispatcher._systems:
+    for system in _selected_systems(dispatcher, systems):
         sys_name = _system_name(system)
         # Record the (system, agent) pair as a runner for
         # cursor advancement. We track the agent the

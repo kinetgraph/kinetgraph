@@ -24,7 +24,6 @@ ratchet).
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -141,54 +140,24 @@ class TestAsyncInProcFactory:
         assert result.status == "ok"
         assert result.value == {"echo": "k-1"}
 
-    def test_warning_fires_once_per_tool_across_instances(self) -> None:
-        """ADR-078 §7.4: the ``PoolDeprecationWarning`` fires
-        once per (tool, process), NOT once per factory
-        instance.
+    def test_the_factory_itself_never_warns(self) -> None:
+        """The auto-promotion warning is not the factory's to raise.
 
-        The dedup used to live on the instance, and
-        ``default_factory_for`` builds a fresh
-        ``AsyncInProcFactory`` on every dispatch — so the
-        warning fired on every single message. The dedup is
-        now module-level, keyed by tool class.
+        A host that registers ``AsyncInProcFactory`` explicitly has
+        already pinned the strategy the warning asks for, so the factory
+        stays silent. The warning belongs to the default branch of
+        ``dispatch_to_tool``; ``test_dispatch_auto_promotion.py`` pins it
+        there (ADR-078 §7.4).
         """
-        from kntgraph.tools import executors as executors_mod
-
-        executors_mod._WARNED_AUTO_PROMOTION.discard(AsyncEcho)
-
         with warnings.catch_warnings(record=True) as caught:
             warnings.simplefilter("always")
-            # A fresh factory per call, mirroring the default
-            # dispatch path.
-            for _ in range(3):
-                factory = AsyncInProcFactory()
-                params: dict[str, Any] = {"__tool_cls__": AsyncEcho}
-                asyncio.run(factory(_ok_sync_fn, "k", params))
+            params: dict[str, Any] = {"__tool_cls__": AsyncEcho}
+            asyncio.run(AsyncInProcFactory()(_ok_sync_fn, "k", params))
 
         pool_warns = [
             w for w in caught if issubclass(w.category, PoolDeprecationWarning)
         ]
-        assert len(pool_warns) == 1
-
-    def test_warning_fires_once_per_distinct_tool(self) -> None:
-        """Two distinct tools each warn once; a repeat of one
-        tool does not warn again."""
-        from kntgraph.tools import executors as executors_mod
-
-        executors_mod._WARNED_AUTO_PROMOTION.discard(AsyncEcho)
-        executors_mod._WARNED_AUTO_PROMOTION.discard(AsyncFailingEcho)
-
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            for cls in (AsyncEcho, AsyncFailingEcho, AsyncEcho):
-                params: dict[str, Any] = {"__tool_cls__": cls}
-                with contextlib.suppress(RuntimeError):
-                    asyncio.run(AsyncInProcFactory()(_ok_sync_fn, "k", params))
-
-        pool_warns = [
-            w for w in caught if issubclass(w.category, PoolDeprecationWarning)
-        ]
-        assert len(pool_warns) == 2
+        assert pool_warns == []
 
     def test_propagates_exceptions_from_invoke(self) -> None:
         """If the tool's ``invoke`` raises, the exception

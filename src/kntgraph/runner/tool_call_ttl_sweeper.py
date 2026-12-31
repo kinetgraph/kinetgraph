@@ -108,11 +108,12 @@ from uuid import UUID
 
 import structlog
 
+from kntgraph.core.cadence import CADENCE_CEILING_S, derive_interval_s
 from kntgraph.core.clock import utcnow
 from kntgraph.core.event import CorrelationContext, Event
 from kntgraph.core.event.id_helpers import generate_deterministic_event_id
 from kntgraph.core.world import World
-from kntgraph.core.world.components import ToolCallRequest
+from kntgraph.core.world.components import ToolCallRequest, ToolCallTTL
 from kntgraph.core.world.view import AgentView
 
 logger = structlog.get_logger()
@@ -180,6 +181,7 @@ class ToolCallTTLSweeperSystem:
         now: datetime | None = None,
         error_message: str = _TTL_EXPIRED_ERROR,
         dlq: DeadLetterQueue | None = None,
+        ttl: ToolCallTTL | None = None,
     ) -> None:
         """
         ``now``: optional wall-clock injection. Defaults
@@ -201,10 +203,54 @@ class ToolCallTTLSweeperSystem:
         self._now = now
         self._error_message = error_message
         self._dlq = dlq
+        self._ttl = ttl
         # ``request_event_id`` -> True (one set
         # membership per failure emitted). The set
         # is in-memory; it is reset on process restart.
         self._emitted_failures: set[str] = set()
+
+    @property
+    def interval_s(self) -> float:
+        """How often the dispatcher has to invoke this system (ADR-096 §2.4).
+
+        Derived from the TTLs the sweeper enforces. A sweeper built
+        without a ``ttl`` (the host did not hand one over) keeps the
+        conservative ceiling, so it stays time-driven.
+        """
+        if self._ttl is None:
+            return CADENCE_CEILING_S
+        return derive_interval_s(
+            [self._ttl.default_ttl_seconds, *self._ttl.per_tool_ttls.values()]
+        )
+
+    def seconds_until_next_deadline(
+        self,
+        world: World | Mapping[str, AgentView],
+        agent_id: str,
+    ) -> float | None:
+        """Seconds until this agent's next request expires (ADR-096 §5).
+
+        ``None`` when the agent has no unresolved request, so the
+        dispatcher can keep it out of the sweep without loading its World.
+        """
+        if isinstance(world, World):
+            view = world.get_agent(agent_id)
+        else:
+            view = world.get(agent_id)
+        if view is None:
+            return None
+        requests = view.tool_requests
+        if not requests:
+            return None
+        completions = view.tool_completions
+        now = self._now or utcnow()
+        soonest: float | None = None
+        for request_id, request in requests.items():
+            if request.expires_at is None or request_id in completions:
+                continue
+            delta = (request.expires_at - now).total_seconds()
+            soonest = delta if soonest is None else min(soonest, delta)
+        return soonest
 
     def __call__(
         self,
