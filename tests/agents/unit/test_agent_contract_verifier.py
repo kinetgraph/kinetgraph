@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from kntgraph.agents import AgentDefinition, RoleSpec
+from kntgraph.agents import AgentDefinition, ToolPolicy
 from kntgraph.concordos.fsm import FSMConfig, FSMTransition
 from kntgraph.concordos.saga import SagaConfig, SagaStepConfig
 from kntgraph.core.event import Event
@@ -65,8 +65,7 @@ def _saga_config() -> SagaConfig:
 def _valid_definition(name: str = "checkout") -> AgentDefinition:
     return AgentDefinition(
         name=name,
-        persona=RoleSpec(
-            persona="fulfilment",
+        policy=ToolPolicy(
             allowed_tools=("reserve_inventory", "release_inventory"),
         ),
         fsm=_fsm_config(),
@@ -84,11 +83,10 @@ def test_verify_definition_accepts_valid_agent() -> None:
 
 
 def test_verify_definition_rejects_missing_allowed_tools() -> None:
-    """Saga tools missing from RoleSpec.allowed_tools fail verification."""
+    """Saga tools missing from ToolPolicy.allowed_tools fail verification."""
     definition = AgentDefinition(
         name="checkout",
-        persona=RoleSpec(
-            persona="fulfilment",
+        policy=ToolPolicy(
             allowed_tools=("reserve_inventory",),
         ),
         sagas=(_saga_config(),),
@@ -102,7 +100,7 @@ def test_verify_definition_rejects_fsm_component_missing_from_domain_types() -> 
     """Non-empty domain_types must include the FSM's component_type."""
     definition = AgentDefinition(
         name="checkout",
-        persona=RoleSpec(persona="fulfilment"),
+        policy=ToolPolicy(),
         fsm=_fsm_config(),
         domain_types=(OtherComponent,),
     )
@@ -115,7 +113,7 @@ def test_verify_definition_delegates_fsm_graph_validation() -> None:
     """Unreachable FSM states are caught via FSMContractVerifier."""
     definition = AgentDefinition(
         name="checkout",
-        persona=RoleSpec(persona="fulfilment"),
+        policy=ToolPolicy(),
         fsm=_fsm_config(include_unreachable=True),
         domain_types=(OrderComponent,),
     )
@@ -135,8 +133,7 @@ def test_verify_runtime_derivation_passes_with_extras() -> None:
 
     definition = AgentDefinition(
         name="checkout",
-        persona=RoleSpec(
-            persona="fulfilment",
+        policy=ToolPolicy(
             allowed_tools=("reserve_inventory", "release_inventory"),
         ),
         fsm=_fsm_config(),
@@ -149,7 +146,7 @@ def test_verify_runtime_derivation_passes_with_extras() -> None:
 
 
 def test_verify_role_roundtrip_passes_for_valid_agent() -> None:
-    """RoleProjection round-trips RoleSpec into RoleComponent and Gate 2."""
+    """RoleProjection round-trips ToolPolicy into RoleComponent and Gate 2."""
     AgentContractVerifier.verify_role_roundtrip(_valid_definition())
 
 

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from kntgraph.agents import AgentDefinition, RoleSpec
+from kntgraph.agents import AgentDefinition, ToolPolicy
 from kntgraph.concordos.fsm import BusinessFSMConcordo, FSMConfig, FSMTransition
 from kntgraph.concordos.saga import SagaConfig, SagaStepConfig
 from kntgraph.core.world import DomainComponent
@@ -56,7 +56,7 @@ def test_referenced_tools_includes_fsm_on_entry_tool_target() -> None:
     """An ``on_entry`` tool target is a tool reference, covered by the policy."""
     definition = AgentDefinition(
         name="checkout",
-        persona=RoleSpec(persona="checkout", allowed_tools=("charge",)),
+        policy=ToolPolicy(allowed_tools=("charge",)),
         fsm=_fsm_with_entry_tool(),
     )
 
@@ -68,7 +68,7 @@ def test_missing_allowed_tools_reports_fsm_on_entry_tool_target() -> None:
     """A tool requested on entry but absent from the policy fails verification."""
     definition = AgentDefinition(
         name="checkout",
-        persona=RoleSpec(persona="checkout"),
+        policy=ToolPolicy(),
         fsm=_fsm_with_entry_tool(),
     )
 
@@ -81,7 +81,7 @@ def test_on_entry_domain_event_is_not_a_tool_reference() -> None:
     """A domain event on entry references no tool."""
     definition = AgentDefinition(
         name="checkout",
-        persona=RoleSpec(persona="checkout"),
+        policy=ToolPolicy(),
         fsm=_fsm_with_entry_domain_event(),
     )
 
@@ -92,7 +92,7 @@ def test_referenced_tools_covers_a_concordo_wrapped_fsm() -> None:
     """A ``BusinessFSMConcordo`` contributes its ``on_entry`` targets too."""
     definition = AgentDefinition(
         name="checkout",
-        persona=RoleSpec(persona="checkout"),
+        policy=ToolPolicy(),
         fsm=BusinessFSMConcordo(config=_fsm_with_entry_tool()),
     )
 
@@ -103,7 +103,7 @@ def test_a_human_step_and_a_step_without_compensation_reference_no_tool() -> Non
     """A human step and a step with no rollback tool add nothing."""
     definition = AgentDefinition(
         name="checkout",
-        persona=RoleSpec(persona="checkout", allowed_tools=("charge",)),
+        policy=ToolPolicy(allowed_tools=("charge",)),
         sagas=(
             SagaConfig(
                 name="S",

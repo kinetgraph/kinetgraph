@@ -8,19 +8,26 @@ runtime repeats no field of the definition, so the two cannot disagree.
 Satisfies the ``Concordo`` Protocol (ADR-069 §3.2), so the catalog
 path works::
 
-    catalog = ConcordoCatalog(*(d.runtime() for d in definitions))
+    catalog = ConcordoCatalog(*(d.runtime(agent_ids=ids) for d, ids in fleet))
     catalog.install_all(dispatcher)
 
 The dependency direction is one-way: ``AgentDefinition`` is referred
 to only under ``TYPE_CHECKING``, so importing this module from
 ``_definition`` creates no cycle.
+
+Scope is mandatory: an unscoped projection would write this policy
+onto every agent in the dispatcher, where the last one registered
+silently wins. Pass ``agent_id`` or ``agent_ids``.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Collection
 from typing import TYPE_CHECKING
 
+from kntgraph.agents._domain_surface import require_declared_domain_surface
+from kntgraph.agents._projection import _require_scope
+from kntgraph.agents._runtime_model import AgentRuntime
 from kntgraph.concordos.fsm import BusinessFSMConcordo, FSMConfig
 from kntgraph.concordos.saga import SagaConfig, WorkflowSagaConcordo
 
@@ -31,48 +38,35 @@ if TYPE_CHECKING:
     from kntgraph.runner.reactive_extensions import WorldProjection
 
 
-@dataclass(frozen=True, slots=True)
-class AgentRuntime:
-    """The installable artifact derived from an ``AgentDefinition``.
-
-    Ephemeral: built at install time and discarded. Exists so the
-    derivation has a name and satisfies the ``Concordo`` Protocol
-    without the definition storing derived state.
-
-    Attributes:
-        name: The derived identifier, ``agent:<definition name>``. The
-            catalog dedupes by it, so two agents sharing a name would
-            collide.
-        systems: The ``WorldSystem`` instances to register.
-        projections: The ``WorldProjection`` instances to register.
-    """
-
-    name: str
-    systems: tuple[WorldSystem, ...]
-    projections: tuple[WorldProjection, ...]
-
-
 def derive_runtime(
     definition: AgentDefinition,
     *,
     agent_id: str | None = None,
-    match_persona: bool = False,
+    agent_ids: Collection[str] = (),
     now: Clock | None = None,
 ) -> AgentRuntime:
     """Derive the installable runtime from a declaration.
 
     Args:
         definition: The agent to derive the runtime from.
-        agent_id: Optional agent identifier scoping the derived
-            ``RoleProjection`` to a single agent instance.
-        match_persona: When ``True``, scope the derived
-            ``RoleProjection`` to events matching ``persona.persona``.
+        agent_id: Optional single agent identifier scoping the derived
+            ``RoleProjection`` to one agent instance.
+        agent_ids: Additional agent identifiers to scope the derived
+            ``RoleProjection`` to.
         now: Optional clock callable injected into derived FSM and
             Saga systems for deterministic testing.
 
     Returns:
         The runtime's systems and projections, ready to register.
+
+    Raises:
+        ValueError: When no scope is declared -- no ``agent_id`` and no
+            ``agent_ids`` -- or when the declared domain surface excludes
+            the component the agent's FSM governs.
     """
+    _require_scope("derive_runtime", agent_id, agent_ids)
+    require_declared_domain_surface(definition)
+
     systems: list[WorldSystem] = []
     projections: list[WorldProjection] = []
     if definition.fsm is not None:
@@ -93,10 +87,9 @@ def derive_runtime(
         projections.extend(saga_concordo.projections)
     projections.append(
         definition.role_projection_cls(
-            spec=definition.persona,
-            event_type=definition.role_event_type,
+            spec=definition.policy,
             agent_id=agent_id,
-            match_persona=match_persona,
+            agent_ids=agent_ids,
         )
     )
     systems.extend(definition.extra_systems)

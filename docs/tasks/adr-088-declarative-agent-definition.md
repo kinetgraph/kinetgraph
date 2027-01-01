@@ -80,16 +80,16 @@ src/kntgraph/agents/_projection.py    RoleProjection
 
 ## Definition of Done
 
-- [x] **D1** — `RoleSpec` and `AgentDefinition` exist in `src/kntgraph/agents/_definition.py` as frozen dataclasses with slots, and hold no runtime handle
-  - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_role_spec_is_frozen_and_carries_no_runtime_handle`
+- [x] **D1** — `RoleSpec` and `AgentDefinition` exist in `src/kntgraph/agents/_definition.py` as frozen dataclasses with slots, and hold no runtime handle — `RoleSpec` is `ToolPolicy` since F4b of [`declarative-agent-api-hardening.md`](declarative-agent-api-hardening.md)
+  - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_tool_policy_is_frozen_and_carries_no_runtime_handle`
 - [x] **D2** — `AgentRuntime` exists in `src/kntgraph/agents/_runtime.py` and satisfies the `Concordo` Protocol
   - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_agent_runtime_satisfies_the_concordo_protocol`
 - [x] **D3** — `AgentDefinition.runtime()` derives the systems and projections, including the `RoleProjection`, and stores no duplicated field
   - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_runtime_derives_systems_and_projections`
 - [x] **D4** — `AgentDefinition.install(dispatcher, principal=principal)` registers the systems and projections on the dispatcher
   - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_install_registers_systems_and_projections`
-- [x] **D5** — `RoleProjection` materialises `RoleComponent` from the declared event type, combining `RoleSpec.allowed_tools` with the event's persona and instructions
-  - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_role_projection_materialises_role_component`
+- [x] **D5** — `RoleProjection` materialises `RoleComponent` from the declared event type, combining `RoleSpec.allowed_tools` with the event's persona and instructions — since F4b the projection seeds the policy and reads no event
+  - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_role_projection_seeds_the_policy_on_an_in_scope_view`
 - [x] **D6** — `RoleComponent` and `has_tool_access` remain in the framework unchanged; gate 2 reads the projected component
   - check: `uv run pytest tests/agents/unit/test_declarative_agent.py::test_projected_component_is_what_gate_two_reads`
 - [x] **D7** — The dispatcher gains no agent-awareness: no definition, persona or memory-tier field is read by `ReactiveDispatcher` or its modules

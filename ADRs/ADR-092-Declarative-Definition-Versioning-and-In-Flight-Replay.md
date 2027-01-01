@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # ADR-092: Declarative Definition Versioning and In-Flight Replay Compatibility
 
-- **Status:** Accepted (Implemented 2026-12-24)
+- **Status:** Accepted (Implemented 2026-12-24; amended 2026-12-30)
 - **Date:** 2026-12-24
 - **Author:** kinetgraph architecture team
 - **Related to:**
@@ -40,11 +40,21 @@ We introduce explicit, lightweight **definition versioning** and a **pin-at-star
 
 Add an explicit `version: str = "1.0"` field (validated non-empty string, SemVer or monotonic version string) to:
 
-- `AgentDefinition.version`
+- ~~`AgentDefinition.version`~~ — removed by the 2026-12-30 amendment below
 - `FSMConfig.version`
 - `SagaConfig.version`
 
 The derived bundle identifier remains stable for single-version installs (`agent:<name>`), while versioned registration supports distinguishing coexisting versions when draining (`saga:<name>@<version>`).
+
+> **Amendment (2026-12-30).** `AgentDefinition.version` was removed. The
+> field was validated and never read, and `derive_runtime` names the
+> runtime `agent:<name>` regardless of it, so it promised a coexistence
+> the runtime does not deliver. The drain machinery is unchanged and
+> lives where the in-flight state lives — `FSMConfig.version` and
+> `SagaConfig.version`, which pin `definition_version` at start and
+> drain side by side. A definition file carrying a top-level `version`
+> is rejected with a message pointing at those two. Rationale and impact:
+> [`docs/tasks/declarative-agent-api-hardening.md`](../docs/tasks/declarative-agent-api-hardening.md).
 
 ### 2.2 Pinning Version at Execution Start
 
@@ -85,7 +95,7 @@ The derived bundle identifier remains stable for single-version installs (`agent
 
 ## 4. Acceptance Criteria (When Implemented)
 
-- [x] `version: str = "1.0"` exists and is validated on `AgentDefinition`, `FSMConfig`, and `SagaConfig`.
+- [x] `version: str = "1.0"` exists and is validated on `AgentDefinition`, `FSMConfig`, and `SagaConfig` — `AgentDefinition.version` was removed by the 2026-12-30 amendment.
 - [x] `SagaProgressComponent.definition_version` is populated from `saga.<name>.started` and defaults to `None` for legacy events.
 - [x] `SagaSystem` supports drain-only mode for retired versions and emits `saga.<name>.version_mismatch` on unhandled version mismatches.
 - [x] Unit tests cover: legacy (`None`) compatibility, side-by-side `v1`/`v2` draining, and mismatch fail-fast behaviour.

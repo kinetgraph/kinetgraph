@@ -300,8 +300,6 @@ class TestSolutionLookupSystem:
         sys = SolutionLookupSystem(solution_store=store, min_confidence=3)
         # The agent's role does NOT admit weather_api.
         role = RoleComponent(
-            persona="atendente",
-            instructions="",
             allowed_tools=["other_tool"],
         )
         view = (
@@ -341,8 +339,6 @@ class TestSolutionLookupSystem:
         )
         sys = SolutionLookupSystem(solution_store=store, min_confidence=3)
         role = RoleComponent(
-            persona="atendente",
-            instructions="",
             allowed_tools=["weather_api"],
         )
         view = (

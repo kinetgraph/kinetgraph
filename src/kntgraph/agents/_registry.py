@@ -12,9 +12,12 @@ is ever performed from configuration files.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING
+from typing import (
+    TYPE_CHECKING,
+)
 
 from kntgraph.agents._projection import RoleProjection
+from kntgraph.agents._spec_args import validate_spec_args
 from kntgraph.concordos import (
     ContinuityToolUsed,
     DomainStateIs,
@@ -113,13 +116,28 @@ class AgentCapabilityRegistry:
         *,
         path: str = "<spec>",
     ) -> Specification:
-        """Instantiate a registered ``Specification`` with validated kwargs."""
+        """Instantiate a registered ``Specification`` with validated kwargs.
+
+        Args:
+            name: The symbolic name the definition file used.
+            args: The arguments the definition file supplied.
+            path: The dotted path of the spec expression, for the error.
+
+        Returns:
+            The instantiated Specification.
+
+        Raises:
+            AgentLoaderError: When the name is unregistered, an
+                argument's type does not match the declared field, or
+                the constructor refuses the arguments.
+        """
         spec_cls = self._specs.get(name)
         if spec_cls is None:
             raise AgentLoaderError(
                 path, f"unregistered specification {name!r} in capability registry"
             )
         kwargs = dict(args) if args else {}
+        validate_spec_args(spec_cls, kwargs, path=path, error_cls=AgentLoaderError)
         try:
             return spec_cls(**kwargs)
         except (TypeError, ValueError) as exc:

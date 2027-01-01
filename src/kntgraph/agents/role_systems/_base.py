@@ -173,7 +173,6 @@ class _BaseRoleSystem(ToolAwareSystem):
                 view=view,
                 reason="role_does_not_allow_tool",
                 tool_name=self.TOOL_NAME,
-                role_persona=getattr(role, "persona", None),
             )
         return self._emit_request(agent_id, view, session, new_input)
 
@@ -184,7 +183,6 @@ class _BaseRoleSystem(ToolAwareSystem):
         view,
         reason: str,
         tool_name: str,
-        role_persona: str | None,
     ) -> Event:
         """Emit the gate-2 denial event.
 
@@ -196,7 +194,8 @@ class _BaseRoleSystem(ToolAwareSystem):
         error (ADR-049). Downstream systems (the
         SSE endpoint, the session recorder) see a
         single event with a ``reason`` field that
-        explains the denial.
+        explains the denial. The agent it concerns
+        is the event's own ``agent_id``.
         """
         last_eid = view.last_event_id
         correlation = CorrelationContext(correlation_id=UUID(str(last_eid)))
@@ -207,7 +206,6 @@ class _BaseRoleSystem(ToolAwareSystem):
             data={
                 "reason": reason,
                 "tool": tool_name,
-                "role_persona": role_persona,
             },
             causation_id=UUID(str(last_eid)) if last_eid else None,
             correlation=correlation,

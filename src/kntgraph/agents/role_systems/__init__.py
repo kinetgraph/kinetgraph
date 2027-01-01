@@ -70,9 +70,14 @@ Migration cheat-sheet:
 ADR-049 adds :class:`RuleBasedChatSystem`, the no-LLM
 path that short-circuits ``user.intent`` events with
 deterministic responses (Zero Token Architecture).
+
+Deprecated: not production-ready, removed in ``v0.22.0``. The import
+warning states why and what replaces it.
 """
 
 from __future__ import annotations
+
+import warnings
 
 from pydantic import BaseModel
 
@@ -91,6 +96,14 @@ from ._prompts import (
     format_chat_history,
 )
 from ._rule_based import ChatRule, RuleBasedChatSystem
+
+warnings.warn(
+    "kntgraph.agents.role_systems is not production-ready and is deprecated: "
+    "it is removed in v0.22.0. The supported path is the LLM as a "
+    "@tool_worker named in ToolPolicy.allowed_tools and driven by saga steps.",
+    DeprecationWarning,
+    stacklevel=2,
+)
 
 __all__ = [
     "ChatRoleSystem",

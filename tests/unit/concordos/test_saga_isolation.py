@@ -14,7 +14,7 @@ from typing import cast
 import fakeredis.aioredis
 import pytest
 
-from kntgraph.agents import AgentDefinition, RoleSpec
+from kntgraph.agents import AgentDefinition, ToolPolicy
 from kntgraph.concordos import Concordo, ConcordoCatalog
 from kntgraph.concordos.saga import (
     SagaConfig,
@@ -160,7 +160,7 @@ async def test_two_sagas_on_same_agent_do_not_hijack_progress_component() -> Non
     log, dispatcher = _make_dispatcher(redis)
     agent = AgentDefinition(
         name="checkout",
-        persona=RoleSpec(persona="checkout", allowed_tools=("tool_a", "tool_b")),
+        policy=ToolPolicy(allowed_tools=("tool_a", "tool_b")),
         sagas=(
             SagaConfig(
                 name="SagaA",

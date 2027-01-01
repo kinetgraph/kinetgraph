@@ -6,7 +6,14 @@ SPDX-License-Identifier: Apache-2.0
 
 # ADR-069: Agent Concordo Foundation
 
-- **Status:** Accepted
+> **Amendment (2026-12-31).** `ConcordoCatalog` no longer dedupes: two
+> Concordos sharing a `name` raise `DuplicateConcordoNameError` instead of
+> the first one silently winning. Registration is by name, so the loser was
+> never installed and nothing said so. The Protocol and the catalog now live
+> in `concordos/_catalog.py`, re-exported from the package. See
+> [`docs/tasks/declarative-agent-loose-ends.md`](../docs/tasks/declarative-agent-loose-ends.md).
+
+- **Status:** Accepted (amended 2026-12-31)
 - **Date:** 2026-09-07 (revised 2026-09-12)
 - **Author:** kinetgraph architecture team
 - **Supersedes:** initial draft (changes from review tracked in §11 of the archived revision)
@@ -407,7 +414,7 @@ The full definition of `WorkflowSagaConcordo` lives in
 
 ## 4. The Catalog
 
-`ConcordoCatalog` is a thin bag that dedupes by name
+`ConcordoCatalog` is a thin bag that refuses a duplicate name
 and iterates bundles at install time. It is
 **optional** — an application can iterate
 `concordo.systems` directly when it needs explicit
@@ -419,7 +426,7 @@ from collections.abc import Iterable
 
 class ConcordoCatalog:
     """
-    Bag of ``Concordo`` bundles with idempotent
+    Bag of ``Concordo`` bundles with fail-fast
     registration.
 
     ``install_all`` iterates each Concordo's
@@ -428,15 +435,15 @@ class ConcordoCatalog:
     ``dispatcher.add_system`` /
     ``dispatcher.add_projection`` — the same
     registration API the framework exposes for any
-    system or projection. A duplicate ``name`` is
-    a no-op (logged at INFO level).
+    system or projection. A duplicate ``name`` raises
+    ``DuplicateConcordoNameError``.
     """
 
     def __init__(self, *concordos: Concordo) -> None:
         self._concordos: dict[str, Concordo] = {}
         for c in concordos:
             if c.name in self._concordos:
-                continue
+                raise DuplicateConcordoNameError(c.name)
             self._concordos[c.name] = c
 
     def install_all(self, dispatcher: "ReactiveDispatcher") -> None:

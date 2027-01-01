@@ -107,8 +107,6 @@ def agent_context(
     inventory: ContextInventory,
     *,
     agent_name: str,
-    persona: str,
-    role_event_type: str = "role.assigned",
 ) -> dict[str, JsonValue]:
     """Build the template context of an agent declaration.
 
@@ -120,9 +118,6 @@ def agent_context(
     Args:
         inventory: What the context declares.
         agent_name: The declaration's name.
-        persona: The persona the role spec declares.
-        role_event_type: The event type that assigns the role
-            at runtime.
 
     Returns:
         The Jinja context for ``agent.py.jinja``.
@@ -153,8 +148,6 @@ def agent_context(
     return {
         "agent_name": agent_name,
         "constant_name": constant_name(agent_name),
-        "persona": persona,
-        "role_event_type": role_event_type,
         "allowed_tools": _tuple_literal(
             [f'"{tool.tool_name}"' for tool in inventory.tools],
             "        ",
@@ -354,7 +347,6 @@ def resolve_agent_context(
     return agent_context(
         inventory,
         agent_name=declaration_name,
-        persona=declaration_name,
     )
 
 
@@ -464,12 +456,10 @@ def refresh_derived_files(
             agent_context(
                 inventory,
                 agent_name=agent.agent_name,
-                persona=agent.agent_name,
             ),
             agent_context(
                 previous,
                 agent_name=agent.agent_name,
-                persona=agent.agent_name,
             ),
             rewritten,
             skipped,

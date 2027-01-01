@@ -17,17 +17,17 @@ import importlib
 
 import pytest
 
-from kntgraph.agents import AgentDefinition, AgentRuntime, RoleSpec
+from kntgraph.agents import AgentDefinition, AgentRuntime, ToolPolicy
 from kntgraph.testing import AgentContractVerifier
 
 
 def _definition() -> AgentDefinition:
-    return AgentDefinition(name="checkout", persona=RoleSpec(persona="checkout"))
+    return AgentDefinition(name="checkout", policy=ToolPolicy())
 
 
 def test_runtime_is_derived_from_the_definition() -> None:
     """``AgentDefinition.runtime()`` returns the derived ``AgentRuntime``."""
-    runtime = _definition().runtime()
+    runtime = _definition().runtime(agent_id="checkout")
 
     assert isinstance(runtime, AgentRuntime)
     assert runtime.name == "agent:checkout"

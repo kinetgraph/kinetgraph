@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: 2026 kinetgraph
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# A declarative agent definition (ADR-093).
+#
+# The file declares *what* the agent is and *what* it may do. Every
+# capability it names -- a Specification, a DomainComponent, a
+# RoleProjection subclass -- is bound by symbolic name through an
+# ``AgentCapabilityRegistry`` the host builds; the file never carries
+# code and never triggers an import.
+#
+# This example needs no custom registry: the only Specification it
+# names is one of the framework's built-ins, so it loads with
+# ``AgentCapabilityRegistry.default()``.
+#
+# Validate it with::
+#
+#     knt agent validate examples/agents/order_fulfilment.yaml --external-event order.approved
+#
+# ``order.approved`` is produced outside this fleet: the declaration tells
+# the verifier the producer is a host adapter, not a missing agent.
+
+name: order-fulfilment
+
+policy:
+  # The capability policy (ADR-088 §3.5). Gate 2 reads it through the
+  # projected ``RoleComponent``; the loader rejects a saga step or a
+  # compensation that names a tool outside it.
+  allowed_tools:
+    - reserve_inventory
+    - release_inventory
+    - charge_payment
+    - refund_payment
+
+interface:
+  # A fact this agent reacts to; the saga trigger below consumes it.
+  inbound_events:
+    - order.approved
+  # The fact this agent publishes, and the one that ends the process.
+  outbound_events:
+    - order.fulfilled
+  terminal_events:
+    - order.fulfilled
+
+sagas:
+  - name: OrderFulfilment
+    # The event that starts the workflow (ADR-072). The payload of the
+    # trigger lands on ``saga.OrderFulfilment.started``.
+    trigger_event: order.approved
+    steps:
+      - name: reserve
+        tool: reserve_inventory
+        compensate_tool: release_inventory
+        # A built-in Specification, resolved by name. A vertical's own
+        # predicate would be registered under its own name.
+        skip_when:
+          spec: profile_tier_is
+          args:
+            tier: vip
+      - name: charge
+        tool: charge_payment
+        compensate_tool: refund_payment

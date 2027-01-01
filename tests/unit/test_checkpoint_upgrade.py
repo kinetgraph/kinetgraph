@@ -28,7 +28,6 @@ from kntgraph.core.components.memory import (
     ProfileComponent,
     SessionComponent,
 )
-from kntgraph.core.components.role import RoleComponent
 from kntgraph.core.world import AgentView
 from kntgraph.core.world.components import ToolCallCompletion, ToolCallRequest
 
@@ -107,7 +106,10 @@ def test_saga_progress_written_before_definition_version_gets_none() -> None:
         ),
         (ProfileComponent(tenant_id="t", user_id="u"), "updated_at", 0.0),
         (ContinuityComponent(tenant_id="t", user_id="u"), "cleared_at", None),
-        (RoleComponent(persona="p", instructions=""), "allowed_tools", []),
+        # ``RoleComponent`` is deliberately absent: it now declares its
+        # layout history, and dropping its last field no longer simulates
+        # an older checkpoint. Its removals are covered by
+        # ``tests/unit/test_checkpoint_removal.py``.
     ],
 )
 def test_a_field_added_after_the_checkpoint_gets_its_default(

@@ -140,8 +140,6 @@ def test_has_tool_access_permits_none_role() -> None:
 
 def test_has_tool_access_permits_listed_tool() -> None:
     role = RoleComponent(
-        persona="chat",
-        instructions="x",
         allowed_tools=["chat_llm"],
     )
     assert has_tool_access(role, "chat_llm") is True
@@ -149,8 +147,6 @@ def test_has_tool_access_permits_listed_tool() -> None:
 
 def test_has_tool_access_denies_unlisted_tool() -> None:
     role = RoleComponent(
-        persona="service",
-        instructions="x",
         allowed_tools=["other_tool"],
     )
     assert has_tool_access(role, "chat_llm") is False
@@ -163,8 +159,6 @@ def test_role_component_in_view_with_chat_llm_in_allow_list_emits_tool_request()
     emits a ``tool.chat_llm.requested`` event
     (gate 2 passes; the request goes through)."""
     role = RoleComponent(
-        persona="chat",
-        instructions="x",
         allowed_tools=["chat_llm"],
     )
     world = _make_world(role=role)
@@ -180,8 +174,6 @@ def test_role_component_without_chat_llm_emits_validation_failed() -> None:
     ``tool.chat_llm.requested`` event (gate 2
     blocks)."""
     role = RoleComponent(
-        persona="service",
-        instructions="x",
         allowed_tools=["other_tool"],
     )
     world = _make_world(role=role)
@@ -191,7 +183,10 @@ def test_role_component_without_chat_llm_emits_validation_failed() -> None:
     assert event.event_type == "intent.validation_failed"
     assert event.data["reason"] == "role_does_not_allow_tool"
     assert event.data["tool"] == "chat_llm"
-    assert event.data["role_persona"] == "service"
+    # The denial identifies the agent through the event envelope; the
+    # payload no longer carries a persona.
+    assert event.agent_id == "agent-1"
+    assert "role_persona" not in event.data
     # The event's correlation_id matches the
     # request event's eid (the user.intent) so
     # the SSE endpoint can correlate the
@@ -218,9 +213,10 @@ def test_role_component_with_empty_allow_list_always_denies() -> None:
     deployment that installs a RoleComponent but
     forgets to populate the allow-list will see
     every request denied."""
-    role = RoleComponent(persona="locked", instructions="x")
+    role = RoleComponent()
     world = _make_world(role=role)
     events = _StubRoleSystem()(world)
     assert len(events) == 1
     assert events[0].event_type == "intent.validation_failed"
-    assert events[0].data["role_persona"] == "locked"
+    assert events[0].agent_id == "agent-1"
+    assert "role_persona" not in events[0].data

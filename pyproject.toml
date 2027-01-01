@@ -34,6 +34,7 @@ dependencies = [
     "opentelemetry-api>=1.45.1",
     "pydantic>=2.13.4",
     "pydantic-settings>=2.14.2",
+    "pyyaml>=6.0.3",
     "redis>=5.0",
     "result>=0.17",
     "structlog>=26.1.0",

@@ -21,25 +21,23 @@ which runs the whole model end to end.
 
 ### Move 1 — Declare the agent as data
 
-One frozen dataclass carries everything the agent *is*: its persona,
-its capability policy, its state machine, its workflows, and the
-domain types its rules read.
+One frozen dataclass carries everything the agent *is*: its capability
+policy, its state machine, its workflows, and the domain types its
+rules read.
 
 ```python
-from kntgraph.agents import AgentDefinition, RoleSpec
+from kntgraph.agents import AgentDefinition, ToolPolicy
 
 
 @dataclass(frozen=True, slots=True)
-class RoleSpec:
-    persona: str
+class ToolPolicy:
     allowed_tools: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
 class AgentDefinition:
     name: str
-    persona: RoleSpec
-    role_event_type: str = "role.assigned"
+    policy: ToolPolicy
     fsm: BusinessFSMConcordo | FSMConfig | None = None
     sagas: tuple[WorkflowSagaConcordo | SagaConfig, ...] = ()
     domain_types: tuple[type[DomainComponent], ...] = ()
@@ -47,7 +45,6 @@ class AgentDefinition:
     extra_projections: tuple[WorldProjection, ...] = ()
     role_projection_cls: type[RoleProjection] = RoleProjection
     interface: AgentInterface = AgentInterface()
-    version: str = "1.0"
 ```
 
 The definition holds **no runtime handles** — no dispatcher, no
@@ -59,8 +56,12 @@ principle and reviewable in practice.
 The runtime is derived from the declaration by a method on it:
 
 ```python
-runtime = definition.runtime()
+runtime = definition.runtime(agent_ids=("order-1",))
 ```
+
+The scope is **mandatory**: `agent_id` or `agent_ids`. An unscoped role projection would write the
+agent's capability policy onto every agent in the dispatcher, and the
+last projection registered would silently win.
 
 The runtime carries the live objects the dispatcher registers:
 
@@ -78,13 +79,16 @@ afterwards. Its `name` is derived (`agent:<name>`), which is what
 lets the runtime go through the catalog path:
 
 ```python
-catalog = ConcordoCatalog(*(d.runtime() for d in definitions))
+catalog = ConcordoCatalog(*(d.runtime(agent_ids=ids) for d, ids in fleet))
 catalog.install_all(dispatcher)
 ```
 
 The projection family is where the role becomes a component: the
 runtime always carries a `RoleProjection`, which materialises
-`RoleComponent` from the role event stream.
+`RoleComponent` from the role event stream and **seeds** the declared
+policy onto in-scope agents that carry no `RoleComponent` yet — so
+gate 2 is closed from the first fold, not only after the first role
+event.
 
 ### Move 3 — Install
 
@@ -130,21 +134,25 @@ FSM emits `fsm.transition_rejected` with `reason="guard_failed"`
 and **no LLM is invoked**.
 
 ```python
-ORDER_FSM = FSMConfig(
+INTAKE_FSM = FSMConfig(
     component_type=OrderDomainComponent,
     state_field="status",
     transitions={
-        "draft": {"order.submitted": FSMTransition(to="validating")},
-        "validating": {
-            "order.approved": FSMTransition(
-                to="approved",
+        "draft": {
+            "order.submitted": FSMTransition(
+                to="validated",
                 guard=AmountWithinLimit(1.0, 100_000.0),
             ),
         },
     },
-    terminal=frozenset({"cancelled"}),
+    on_entry={"validated": "order.validated"},
+    terminal=frozenset({"validated"}),
 )
 ```
+
+The guard is the acceptance decision of a **request port**: the order that
+does not satisfy it never becomes the fact `order.validated`, and the
+refusal is the event `fsm.transition_rejected`.
 
 ### The deliberative cycle — tool orchestration
 
@@ -153,8 +161,9 @@ declare `skip_when`, `proceed_when` and `compensate_when` — the
 same `Specification` protocol the FSM guard uses.
 
 ```python
-ORDER_SAGA = SagaConfig(
+FULFILMENT_SAGA = SagaConfig(
     name="OrderFulfilment",
+    trigger_event="order.validated",
     steps=(
         SagaStepConfig(
             name="reserve",
@@ -168,9 +177,17 @@ ORDER_SAGA = SagaConfig(
             skip_when=OrderIsFree(),
             compensate_tool="refund_payment",
         ),
+        SagaStepConfig(
+            name="ship",
+            tool_name="create_shipment",
+            compensate_tool="cancel_shipment",
+        ),
     ),
 )
 ```
+
+The `trigger_event` is the **fact port** this agent consumes: the event the
+intake agent publishes starts the workflow.
 
 ### Why the same rule works in both
 
@@ -255,16 +272,14 @@ world: that would make every guard an O(N) scan over the fleet.
 
 ## 4. Authorisation — one policy, two gates
 
-The agent's capability policy lives in one place: `RoleSpec.allowed_tools`.
+The agent's capability policy lives in one place: `ToolPolicy.allowed_tools`.
 
 ```python
 definition = AgentDefinition(
     name="order-fulfilment",
-    persona=RoleSpec(
-        persona="fulfilment",
+    policy=ToolPolicy(
         allowed_tools=("reserve_inventory", "charge_payment", "create_shipment"),
     ),
-    role_event_type="role.assigned",
     ...
 )
 ```
@@ -279,49 +294,30 @@ what the framework reads before a tool request leaves the agent
 3. **Gate 3** — the tool's own implementation checks whatever else
    it needs.
 
-### The role event
+### The projection
 
-The runtime's `RoleProjection` materialises `RoleComponent` from the
-role event stream. The definition names the event **type**; the
-schema is the vertical's. The projection reads two payload keys:
-
-| Key | Meaning | When absent |
-|---|---|---|
-| `persona` | the runtime-assigned persona | the declared `RoleSpec.persona` is used |
-| `instructions` | the persona instructions | the empty string |
-
-```python
-await event_log.append(
-    Event.create(
-        event_type="role.assigned",
-        agent_id=agent_id,
-        event_class="domain",
-        data={"persona": "fulfilment", "instructions": "You fulfil orders."},
-        correlation=correlation,
-    )
-)
-```
-
-The capability policy is **never** read from the event. It comes
-from `RoleSpec.allowed_tools`, because dropping it would silently
-disable gate 2 — `has_tool_access` is permissive when no role is
-installed. A vertical that needs a different payload schema
-subclasses the projection rather than forking it.
+The runtime's `RoleProjection` **seeds** `RoleComponent` onto every
+in-scope agent view and reads no event: the policy is static
+configuration, so no runtime input can change it. That matters because
+`has_tool_access` is permissive when no role is installed — the seed
+is what closes gate 2 from the first fold. A vertical that needs a
+different projection of the policy passes a `RoleProjection` subclass
+through `role_projection_cls`.
 
 ---
 
 ## 5. External interface, versioning, YAML loading, and contract verification
 
 - **External interface (`ADR-090`):** declare `AgentInterface(inbound_intents=..., inbound_events=..., outbound_events=..., terminal_events=...)` on `AgentDefinition`. `AgentContractVerifier.verify_definition` verifies local alignment with FSM transitions, FSM `on_entry`, and `SagaConfig.trigger_event`; `AgentContractVerifier.verify_fleet` verifies inter-agent choreography and exports Mermaid diagrams via `render_fleet_mermaid`.
-- **Definition versioning (`ADR-092`):** set `version` on `AgentDefinition`, `FSMConfig`, and `SagaConfig`. `SagaTriggerSystem` pins `definition_version` at start; retired versions can drain side-by-side (`drain_only=True` + `draining_versions`).
+- **Definition versioning (`ADR-092`):** set `version` on `FSMConfig` and `SagaConfig`. `SagaTriggerSystem` pins `definition_version` at start; retired versions can drain side-by-side (`drain_only=True` + `draining_versions`). The agent declaration itself carries no version — the drain machinery lives where the in-flight state lives.
 - **YAML/JSON loading (`ADR-093`):** separate agent definitions (YAML/JSON) from typed capability implementations using `AgentCapabilityRegistry` + `load_agent_yaml` / `load_agent_json` / `load_agent_dict`.
 
 ## 6. The checklist
 
 When modelling an agent in this style:
 
-- [ ] The agent is **one** declaration: persona, policy, FSM, sagas,
-      domain types.
+- [ ] The agent is **one** declaration: policy, FSM, sagas, domain
+      types.
 - [ ] The declaration holds **no** runtime handle and **no** derived
       state.
 - [ ] The runtime is **derived**, never hand-wired.
@@ -333,11 +329,11 @@ When modelling an agent in this style:
 - [ ] A rule used in both cycles goes through
       `build_step_context` — no ad-hoc `StepContext` construction
       anywhere in the codebase.
-- [ ] The tool allow-list appears **once**, in `RoleSpec`.
+- [ ] The tool allow-list appears **once**, in `ToolPolicy`.
 
 ---
 
-## 6. What this style does not give you
+## 7. What this style does not give you
 
 - **Prompt assembly.** Formatting memory tiers into an LLM prompt is
   a separate concern with its own trust boundaries.
@@ -351,7 +347,7 @@ When modelling an agent in this style:
 
 ---
 
-## 7. Where to read next
+## 8. Where to read next
 
 | Topic | Document |
 | :--- | :--- |

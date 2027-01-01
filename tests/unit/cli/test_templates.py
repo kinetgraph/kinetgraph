@@ -119,6 +119,39 @@ def test_template_does_not_import_removed_symbol(
     )
 
 
+def test_agent_template_teaches_no_removed_symbol() -> None:
+    """The generated docstring must not teach the model that no longer exists.
+
+    ``RoleSpec`` and the role event went with the persona, but the template's
+    prose still named them, so every generated agent taught an API that does
+    not import.
+    """
+    rendered = _render(
+        "agent.py.jinja",
+        {
+            "agent_name": "checkout",
+            "constant_name": "CHECKOUT_AGENT",
+            "allowed_tools": "()",
+            "component_imports": [],
+            "domain_types": "()",
+            "fsm_import": None,
+            "saga_imports": [],
+            "sagas": "()",
+            "local_imports": "",
+            "context_name": "sales",
+            "project_name": "my_app",
+            "package": "my_app",
+        },
+    )
+
+    assert "persona" not in rendered, (
+        "the generated agent still teaches `persona`, which the declarative "
+        "model no longer has"
+    )
+    assert "role_event_type" not in rendered
+    assert "ToolPolicy" in rendered
+
+
 # ------------------------------------------------------------------
 # Header-presence guards (REUSE 3.3 license compliance).
 # ------------------------------------------------------------------
@@ -312,7 +345,7 @@ def test_agent_template_renders_a_declarative_agent() -> None:
     ``AgentDefinition`` -- the declarative agent model
     (ADR-088).
 
-    The declaration names the persona, the capability policy,
+    The declaration names the capability policy,
     the role event, the two execution cycles and the domain
     types. The runtime is derived from it; nothing is wired by
     hand.
@@ -322,8 +355,6 @@ def test_agent_template_renders_a_declarative_agent() -> None:
         {
             "agent_name": "checkout",
             "constant_name": "CHECKOUT_AGENT",
-            "persona": "checkout",
-            "role_event_type": "role.assigned",
             "allowed_tools": '("process_payment",)',
             "component_imports": [],
             "domain_types": "()",
@@ -337,15 +368,16 @@ def test_agent_template_renders_a_declarative_agent() -> None:
         },
     )
     assert (
-        "from kntgraph.agents import AgentDefinition, AgentInterface, RoleSpec"
+        "from kntgraph.agents import AgentDefinition, AgentInterface, ToolPolicy"
         in rendered
     )
     assert "CHECKOUT_AGENT = AgentDefinition(" in rendered
     assert 'name="checkout"' in rendered
-    assert 'version="1.0"' in rendered
-    assert 'persona="checkout"' in rendered
+    assert "version=" not in rendered
+    assert "policy=ToolPolicy(" in rendered
+    assert "persona=" not in rendered
     assert "interface=AgentInterface()" in rendered
-    assert 'role_event_type="role.assigned"' in rendered
+    assert "role_event_type=" not in rendered
     assert 'allowed_tools=("process_payment",)' in rendered
     # The historical hand-wiring is gone.
     assert "get_checkout_agent_systems" not in rendered
@@ -361,8 +393,6 @@ def test_agent_template_renders_the_two_execution_cycles() -> None:
         {
             "agent_name": "checkout",
             "constant_name": "CHECKOUT_AGENT",
-            "persona": "checkout",
-            "role_event_type": "role.assigned",
             "allowed_tools": "()",
             "component_imports": [
                 {

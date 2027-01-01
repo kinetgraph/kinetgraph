@@ -115,6 +115,8 @@ def _validate_definitions(
     definitions: list[AgentDefinition],
     *,
     initial_state: str | None,
+    external_events: tuple[str, ...] = (),
+    strict: bool = False,
 ) -> None:
     """Run all AgentContractVerifier checks over the loaded definitions."""
     try:
@@ -125,9 +127,26 @@ def _validate_definitions(
             )
             AgentContractVerifier.verify_runtime_derivation(definition)
             AgentContractVerifier.verify_role_roundtrip(definition)
-        AgentContractVerifier.verify_fleet(definitions)
+            AgentContractVerifier.verify_consumption(definition)
+        AgentContractVerifier.verify_fleet(
+            definitions,
+            external_events=external_events,
+            strict=strict,
+        )
     except (AgentContractViolation, ContractViolation) as exc:
         raise _fail(str(exc)) from exc
+
+
+def _external_events(option: list[str] | None) -> tuple[str, ...]:
+    """The declared external events, as a tuple.
+
+    Args:
+        option: The repeatable option's values, if any.
+
+    Returns:
+        The declared event types.
+    """
+    return tuple(option or ())
 
 
 @app.command()
@@ -159,12 +178,31 @@ def validate(
             help="Optional 'module:attr' providing an AgentCapabilityRegistry.",
         ),
     ] = None,
+    external_event: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--external-event",
+            help=("An event type produced or consumed outside the fleet (repeatable)."),
+        ),
+    ] = None,
+    strict: Annotated[
+        bool,
+        typer.Option(
+            "--strict",
+            help="Require every agent to declare a non-empty interface (ADR-090).",
+        ),
+    ] = False,
 ) -> None:
     """Validate one or more declarative agent definitions."""
     resolved_registry = _resolve_registry(registry)
     files = _collect_agent_files(target)
     definitions = [_load_agent_file(path, resolved_registry) for path in files]
-    _validate_definitions(definitions, initial_state=initial_state)
+    _validate_definitions(
+        definitions,
+        initial_state=initial_state,
+        external_events=_external_events(external_event),
+        strict=strict,
+    )
 
     typer.echo(f"Validated {len(definitions)} agent(s).")
     if mermaid:

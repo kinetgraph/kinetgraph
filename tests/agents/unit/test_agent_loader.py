@@ -78,9 +78,7 @@ def _registry() -> AgentCapabilityRegistry:
 def _full_agent_dict() -> dict[str, JsonValue]:
     return {
         "name": "order-fulfilment",
-        "version": "1.2",
-        "persona": {
-            "name": "fulfilment",
+        "policy": {
             "allowed_tools": [
                 "reserve_inventory",
                 "release_inventory",
@@ -88,10 +86,9 @@ def _full_agent_dict() -> dict[str, JsonValue]:
                 "refund_payment",
             ],
         },
-        "role_event_type": "role.assigned",
         "interface": {
             "inbound_intents": ["order.submitted", "order.cancelled"],
-            "inbound_events": ["credit.approved", "order.approved"],
+            "inbound_events": ["order.approved"],
             "outbound_events": ["order.approval_confirmed", "order.fulfilled"],
             "terminal_events": ["order.fulfilled"],
         },
@@ -103,7 +100,15 @@ def _full_agent_dict() -> dict[str, JsonValue]:
             "terminal": ["cancelled"],
             "on_entry": {"approved": "order.approval_confirmed"},
             "transitions": {
-                "draft": {"order.submitted": {"to": "validating"}},
+                "draft": {
+                    "order.submitted": {
+                        "to": "validating",
+                        "guard": {
+                            "spec": "amount_within_limit",
+                            "args": {"min_amount": 1.0, "max_amount": 100000.0},
+                        },
+                    }
+                },
                 "validating": {
                     "order.approved": {
                         "to": "approved",
@@ -113,7 +118,15 @@ def _full_agent_dict() -> dict[str, JsonValue]:
                         },
                     }
                 },
-                "approved": {"order.cancelled": {"to": "cancelled"}},
+                "approved": {
+                    "order.cancelled": {
+                        "to": "cancelled",
+                        "guard": {
+                            "spec": "amount_within_limit",
+                            "args": {"min_amount": 1.0, "max_amount": 100000.0},
+                        },
+                    }
+                },
             },
         },
         "sagas": [
@@ -167,10 +180,9 @@ def test_load_agent_dict_builds_verified_definition_with_wired_specs() -> None:
 
     assert isinstance(definition, AgentDefinition)
     assert definition.name == "order-fulfilment"
-    assert definition.version == "1.2"
     assert definition.interface == AgentInterface(
         inbound_intents=("order.submitted", "order.cancelled"),
-        inbound_events=("credit.approved", "order.approved"),
+        inbound_events=("order.approved",),
         outbound_events=("order.approval_confirmed", "order.fulfilled"),
         terminal_events=("order.fulfilled",),
     )
@@ -222,7 +234,7 @@ def test_load_agent_supports_custom_role_projection_from_registry() -> None:
     """role_projection name resolves to the registered RoleProjection subclass."""
     payload = {
         "name": "custom-proj-agent",
-        "persona": {"name": "custom"},
+        "policy": {"allowed_tools": []},
         "role_projection": "custom_role",
     }
 
@@ -234,7 +246,7 @@ def test_load_agent_rejects_unknown_keys_unregistered_spec_and_bad_args() -> Non
     """Loader fails fast with AgentLoaderError on schema or registry mismatches."""
     with pytest.raises(AgentLoaderError, match="unexpected_field"):
         load_agent_dict(
-            {"name": "x", "persona": {"name": "p"}, "unexpected_field": 1},
+            {"name": "x", "policy": {"allowed_tools": []}, "unexpected_field": 1},
             registry=_registry(),
         )
 
@@ -258,7 +270,7 @@ def test_load_agent_rejects_unknown_component_and_invalid_combinator() -> None:
         load_agent_dict(
             {
                 "name": "x",
-                "persona": {"name": "p"},
+                "policy": {"allowed_tools": []},
                 "domain_types": ["missing_comp"],
             },
             registry=_registry(),

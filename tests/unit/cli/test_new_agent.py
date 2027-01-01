@@ -45,20 +45,21 @@ def test_knt_new_agent(tmp_path: Path):
         assert expected_file.is_file()
 
         # 5. The declaration is the agent (ADR-088): one frozen
-        # dataclass naming the persona, the capability policy,
+        # dataclass naming the capability policy,
         # the role event, the two execution cycles and the
         # domain types.
         content = expected_file.read_text()
         assert (
-            "from kntgraph.agents import AgentDefinition, AgentInterface, RoleSpec"
+            "from kntgraph.agents import AgentDefinition, AgentInterface, ToolPolicy"
             in content
         )
         assert "CHECKOUT_AGENT = AgentDefinition(" in content
         assert 'name="checkout"' in content
-        assert 'version="1.0"' in content
-        assert 'persona="checkout"' in content
+        assert "version=" not in content
+        assert "policy=ToolPolicy(" in content
+        assert "persona=" not in content
         assert "interface=AgentInterface()" in content
-        assert 'role_event_type="role.assigned"' in content
+        assert "role_event_type=" not in content
         # The historical wiring helpers are gone: the runtime
         # is derived from the declaration, not hand-wired.
         assert "get_checkout_agent_systems" not in content
@@ -239,9 +240,9 @@ def test_generated_declaration_imports_and_derives_the_runtime(tmp_path: Path):
             definition = module.CHECKOUT_AGENT
 
             assert definition.name == "checkout"
-            assert definition.persona.allowed_tools == ("process_payment",)
+            assert definition.policy.allowed_tools == ("process_payment",)
 
-            bundle = definition.runtime()
+            bundle = definition.runtime(agent_id="agent-1")
             assert bundle.name == "agent:checkout"
             assert [type(s).__name__ for s in bundle.systems] == ["FSMSystem"]
             assert [type(p).__name__ for p in bundle.projections] == [

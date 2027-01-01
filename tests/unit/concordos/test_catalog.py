@@ -9,14 +9,16 @@ Behaviour tests for the Concordo Protocol and ConcordoCatalog
 The catalog is a bag of ``Concordo`` instances. ``install_all``
 iterates each bundle's ``systems`` and ``projections`` and
 calls ``dispatcher.add_system(...)`` /
-``dispatcher.add_projection(...)``. The catalog dedupes by
-``name`` (first one wins); a double-import of the same
-vertical module is safe.
+``dispatcher.add_projection(...)``. Two bundles sharing a
+``name`` is a collision, not a dedupe: the catalog refuses it
+instead of silently dropping one of them.
 """
 
 from __future__ import annotations
 
-from kntgraph.concordos import Concordo, ConcordoCatalog
+import pytest
+
+from kntgraph.concordos import Concordo, ConcordoCatalog, DuplicateConcordoNameError
 
 
 class FakeSystem:
@@ -76,16 +78,17 @@ def test_catalog_installs_each_unique_concordo_once() -> None:
     assert dispatcher.systems == [a.systems[0], b.systems[0]]
 
 
-def test_catalog_dedupes_by_name() -> None:
-    """A second Concordo with the same name is a no-op (first one
-    wins). Only the first bundle's systems / projections are
-    registered."""
+def test_catalog_refuses_a_duplicate_name() -> None:
+    """Two Concordos sharing a name is a collision, not a dedupe.
+
+    Registering by name means one of them would be installed and the
+    other silently dropped, so the catalog refuses instead.
+    """
     first = FakeConcordo("fsm:Invoice", systems=(FakeSystem("first"),))
     duplicate = FakeConcordo("fsm:Invoice", systems=(FakeSystem("duplicate"),))
-    catalog = ConcordoCatalog(first, duplicate)
-    dispatcher = RecordingDispatcher()
-    catalog.install_all(dispatcher)
-    assert dispatcher.systems == [first.systems[0]]
+
+    with pytest.raises(DuplicateConcordoNameError, match="fsm:Invoice"):
+        ConcordoCatalog(first, duplicate)
 
 
 def test_catalog_install_all_registers_projections() -> None:

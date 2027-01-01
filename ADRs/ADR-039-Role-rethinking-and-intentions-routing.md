@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # ADR-039: Redefining Role as a Pure ECS Component and Intent Resolution
 
-**Status:** Accepted / Implemented
+**Status:** Accepted, partially superseded (the intent component and its resolution system were removed in v0.9.0; what survives is `RoleComponent` as the agent's tool policy)
 
 **Date:** July 11, 2026
 

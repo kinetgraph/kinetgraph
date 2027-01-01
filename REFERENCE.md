@@ -151,11 +151,14 @@ the `agents` namespace.
 
 ## Agents sub-module (`kntgraph.agents`)
 
-### `roles` — pure ECS components and intent resolution
+### `role_systems` — deprecated prompt-wrapper systems
 
 - [`kntgraph.agents.role_systems`](src/kntgraph/agents/role_systems/)
-  — `RoleComponent` (persona, instructions, allowed tools data), `IntentComponent` (pending intent state, correlation context), and `IntentResolutionSystem` (pure resolution system).
-- Note: The legacy LLM role wrappers (`SemanticRoutingRole`, `SummarizerRole`, `PlannerRole`, `PersonalizedRole`) are deprecated in favor of this pure ECS data component model (ADR-039).
+  — deprecated, removed in v0.22.0. `RoleComponent` itself lives in
+  [`kntgraph.core.components.role`](src/kntgraph/core/components/role.py)
+  and carries the agent's tool policy, which gate 2 reads.
+- The supported path for an LLM is a `@tool_worker` named in
+  `ToolPolicy.allowed_tools` and driven by saga steps.
 
 ### `tools` — vertical tool adapters
 

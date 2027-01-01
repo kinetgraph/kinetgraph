@@ -8,14 +8,12 @@ from __future__ import annotations
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic import JsonValue as PydanticJsonValue
 
-from kntgraph.agents._definition import DEFAULT_ROLE_EVENT_TYPE
-
 __all__ = [
     "AgentDefinitionSchema",
     "FSMConfigSchema",
     "FSMTransitionSchema",
     "InterfaceSchema",
-    "PersonaSchema",
+    "PolicySchema",
     "SagaConfigSchema",
     "SagaStepSchema",
 ]
@@ -27,10 +25,9 @@ class _StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-class PersonaSchema(_StrictModel):
-    """Persona and Gate 2 capability allow-list."""
+class PolicySchema(_StrictModel):
+    """The Gate 2 capability allow-list."""
 
-    name: str
     allowed_tools: list[str] = Field(default_factory=list)
 
 
@@ -92,9 +89,7 @@ class AgentDefinitionSchema(_StrictModel):
     """Top-level declarative agent definition file schema (ADR-093)."""
 
     name: str
-    persona: PersonaSchema
-    version: str = "1.0"
-    role_event_type: str = DEFAULT_ROLE_EVENT_TYPE
+    policy: PolicySchema
     role_projection: str | None = None
     interface: InterfaceSchema = Field(default_factory=InterfaceSchema)
     domain_types: list[str] = Field(default_factory=list)
