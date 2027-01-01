@@ -66,7 +66,7 @@ class AgentInterface:
     Follows the Ports & Adapters boundary: declares *what* enters and
     leaves the agent without naming transport protocols or adapter
     implementations (HTTP routes, webhooks, message brokers). Outbound
-    tool capabilities live in ``RoleSpec.allowed_tools``.
+    tool capabilities live in ``ToolPolicy.allowed_tools``.
 
     Attributes:
         inbound_intents: Intent/event types ingested from external

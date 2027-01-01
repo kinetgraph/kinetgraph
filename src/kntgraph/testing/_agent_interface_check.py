@@ -44,7 +44,7 @@ def verify_registered_tools(
     registered: Collection[str] | ToolProvider,
     violation_cls: type[AgentContractViolation],
 ) -> None:
-    """Assert every tool in ``RoleSpec.allowed_tools`` is registered."""
+    """Assert every tool in ``ToolPolicy.allowed_tools`` is registered."""
     if isinstance(registered, ToolProvider):
         available = frozenset(d.name for d in registered.list_descriptors())
     else:

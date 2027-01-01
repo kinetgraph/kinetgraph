@@ -7,7 +7,7 @@ Verifies the architectural invariants of a declarative agent
 (ADR-088 §5, ADR-089 §3.2):
 
   - Policy coherence: every tool referenced by the agent's sagas
-    (forward and compensation) is admitted by ``RoleSpec.allowed_tools``.
+    (forward and compensation) is admitted by ``ToolPolicy.allowed_tools``.
   - Domain surface coherence: when ``domain_types`` is declared, the
     FSM's ``component_type`` is included.
   - Sub-concordo contracts: delegates FSM reachability and Saga step
