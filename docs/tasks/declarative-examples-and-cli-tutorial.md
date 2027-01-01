@@ -8,9 +8,9 @@ SPDX-License-Identifier: Apache-2.0
 
 - **BC:** `agents`
 - **Feature doc:** [`docs/cli_guide.md`](../cli_guide.md)
-- **Status:** `IN_PROGRESS`
+- **Status:** `DONE`
 - **Criado:** 2027-01-01
-- **Concluído:** —
+- **Concluído:** 2027-01-01
 
 ## Context
 
@@ -93,7 +93,7 @@ own docstring still teaches `persona`.
   - check: `uv run pytest tests/architecture/test_debt_inventory.py`
   - check: `uv run python scripts/ci.py --only complexity`
   - check: `uv run python scripts/ci.py --only pyright`
-- [ ] **D10** — The full gate passes.
+- [x] **D10** — The full gate passes.
   - check: `uv run python scripts/ci.py`
 
 ## Implementation notes
