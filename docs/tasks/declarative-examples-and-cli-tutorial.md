@@ -73,23 +73,23 @@ own docstring still teaches `persona`.
 
 ## Definition of Done
 
-- [ ] **D1** — Example 30 declares two agents whose ports pass `verify_definition`, `verify_fleet(strict=True)` and `verify_consumption`.
+- [x] **D1** — Example 30 declares two agents whose ports pass `verify_definition`, `verify_fleet(strict=True)` and `verify_consumption`.
   - check: `uv run pytest tests/unit/examples/test_example_30_fleet.py`
-- [ ] **D2** — Example 30 imports no private framework module.
+- [x] **D2** — Example 30 imports no private framework module.
   - check: `uv run pytest tests/unit/examples/test_example_30_fleet.py::test_example_30_imports_no_private_framework_module`
-- [ ] **D3** — Example 30 still imports, runs end to end, and uses the library's declarative model.
+- [x] **D3** — Example 30 still imports, runs end to end, and uses the library's declarative model.
   - check: `uv run pytest tests/unit/examples/test_example_30_declarative_agent.py`
-- [ ] **D4** — The shipped weather agent declares its concordos and its interface, and passes `verify_definition` and `verify_fleet(strict=True)` with its external event declared.
+- [x] **D4** — The shipped weather agent declares its concordos and its interface, and passes `verify_definition` and `verify_fleet(strict=True)` with its external event declared.
   - check: `uv run pytest tests/unit/examples/test_weather_platform_agent.py`
-- [ ] **D5** — Every full-file quote in the CLI guide matches the shipped example file it names.
+- [x] **D5** — Every full-file quote in the CLI guide matches the shipped example file it names.
   - check: `uv run pytest tests/unit/examples/test_cli_guide_quotes.py`
-- [ ] **D6** — Every `knt` command the CLI guide documents runs, in order, in a fresh project.
+- [x] **D6** — Every `knt` command the CLI guide documents runs, in order, in a fresh project.
   - check: `uv run pytest tests/unit/cli/test_cli_guide_commands.py`
-- [ ] **D7** — The guide's validation walkthrough is documented, and every documented command's outcome matches its marker.
+- [x] **D7** — The guide's validation walkthrough is documented, and every documented command's outcome matches its marker.
   - check: `uv run pytest tests/agents/unit/test_agent_docs_consistency.py::test_every_documented_validate_command_passes`
-- [ ] **D8** — The rendered agent template names no removed symbol.
+- [x] **D8** — The rendered agent template names no removed symbol.
   - check: `uv run pytest tests/unit/cli/test_templates.py::test_agent_template_teaches_no_removed_symbol`
-- [ ] **D9** — The debt inventory is unchanged, complexity sits at the baseline and pyright is clean.
+- [x] **D9** — The debt inventory is unchanged, complexity sits at the baseline and pyright is clean.
   - check: `uv run pytest tests/architecture/test_debt_inventory.py`
   - check: `uv run python scripts/ci.py --only complexity`
   - check: `uv run python scripts/ci.py --only pyright`
@@ -98,6 +98,19 @@ own docstring still teaches `persona`.
 
 ## Implementation notes
 
+- The example's smoke test stopped pinning one exact import line: the
+  example legitimately imports `AgentInterface` as well, and the guard's
+  intent -- no local copy of the vocabulary -- is unchanged.
+- The quote guard drops the SPDX header block before comparing, because a
+  quote omits it; every other line must match.
+- The tutorial's saga command changed: it named `resolve_weather`, a tool
+  the context never declares, so the agent it produced failed
+  verification. The guide now says why a saga may not reach outside the
+  context's tools.
+- The weather example's event module imported `kntgraph.core.correlation`
+  on `main` too; this task fixes it without claiming it.
+- The guide grew to six verified quotes. The tool and the system stay
+  excerpts, per C4: quoting them would bury the declaration.
 - The red tests are the specification. Tests named `*_still_*` are guards:
   green today, and they must stay green.
 - The quote-fidelity guard compares a guide block with its file after
