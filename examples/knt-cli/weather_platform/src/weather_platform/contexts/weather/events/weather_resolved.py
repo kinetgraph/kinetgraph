@@ -4,9 +4,7 @@
 
 from typing import TypedDict
 
-from kntgraph.core.correlation import correlation_middleware
-
-from kntgraph.core.event import Event
+from kntgraph.core.event import Event, correlation_middleware
 
 
 class WeatherResolvedPayload(TypedDict):

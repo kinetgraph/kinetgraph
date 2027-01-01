@@ -4,12 +4,13 @@
 
 from typing import Any
 
-from kntgraph.runner import ReactiveDispatcher
+from kntgraph.runner import ReactiveDispatcher, Runner
 from kntgraph.security.principal import Principal, PrincipalLevel
 from kntgraph.stream.event_log import EventLog
 from kntgraph.tools.router import ToolRouter
 
 from .agents.weather_agent import WEATHER_AGENT
+from .sweeps.compaction_sweep import compaction_sweep
 from .tools.open_meteo_api import OpenMeteoApi
 
 
@@ -49,3 +50,23 @@ def build_weather_dispatcher(
 def get_weather_tools() -> list:
     """The context's tools -- registered with the worker manager."""
     return [OpenMeteoApi()]
+
+
+def build_weather_runner(log: EventLog, tick_interval: float = 1.0) -> Runner:
+    """Build the cyclic Runner for the 'weather' context.
+
+    The Runner hosts the context's **sweeps**: the work that is not
+    triggered by an event. The ReactiveDispatcher handles the
+    event-driven flow, per agent; a sweep runs once per tick over the
+    whole World.
+
+    The two loops are independent: the runner can run without the
+    dispatcher, and the dispatcher without the runner.
+    """
+    return Runner(
+        log=log,
+        cyclic_systems=[
+            compaction_sweep,
+        ],
+        tick_interval=tick_interval,
+    )

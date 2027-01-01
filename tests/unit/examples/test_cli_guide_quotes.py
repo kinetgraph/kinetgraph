@@ -24,6 +24,12 @@ _QUOTED_FILE = re.compile(r"```python\n# (src/[\w./-]+\.py)\n(.*?)```", re.DOTAL
 def _normalise(text: str) -> list[str]:
     """The lines that carry meaning: no SPDX header, no blank lines."""
     lines = [line.rstrip() for line in text.splitlines()]
+    # The SPDX header is a comment block at the top of every file; a quote
+    # drops it, so the comparison must drop it too.
+    while lines and (
+        not lines[0].strip() or lines[0].startswith("# SPDX") or lines[0].strip() == "#"
+    ):
+        lines.pop(0)
     return [line for line in lines if line.strip() and not line.startswith("# SPDX")]
 
 

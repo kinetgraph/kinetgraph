@@ -105,6 +105,7 @@ uv run knt new component weather.LocationIntent
 ```
 *Open `src/weather_platform/contexts/weather/components/location_intent.py` and modify it:*
 ```python
+# src/weather_platform/contexts/weather/components/location_intent.py
 from dataclasses import dataclass
 
 from kntgraph.core.world import DomainComponent
@@ -112,8 +113,19 @@ from kntgraph.core.world import DomainComponent
 
 @dataclass(frozen=True, slots=True)
 class LocationIntent(DomainComponent):
+    """
+    ECS Component: LocationIntent.
+
+    A domain component: the agent's rules read it **by this
+    exact class** (ADR-088 §3.3).
+    """
+
     city: str
-    country_code: str | None = None
+    latitude: float
+    longitude: float
+    # The state field the context's state machine advances
+    # (``knt concordo add fsm --state-field``).
+    status: str = "draft"
 ```
 
 > The `status` field the scaffold generates is the state field the agent's state machine advances (`--state-field`). Rename it or drop it — the FSM reads the field you name.
@@ -126,23 +138,34 @@ uv run knt new event weather.WeatherResolved
 ```
 *Open `src/weather_platform/contexts/weather/events/weather_resolved.py` and modify the payload:*
 ```python
+# src/weather_platform/contexts/weather/events/weather_resolved.py
 from typing import TypedDict
+
 from kntgraph.core.event import Event, correlation_middleware
 
 
 class WeatherResolvedPayload(TypedDict):
+    """
+    Payload for the WeatherResolved event.
+    """
+
     city: str
     temperature_celsius: float
     condition: str
 
 
 def weather_resolved(
-    agent_id: str, payload: WeatherResolvedPayload, causation_id: str
+    agent_id: str, data: WeatherResolvedPayload, causation_id: str | None = None
 ) -> Event:
+    """
+    Creates a 'weather.weather_resolved' event.
+    """
+    # Use continue_from if causation_id is provided, otherwise current()
+    # Or implement custom correlation logic here.
     return Event.domain_from(
         agent_id=agent_id,
-        type="weather.resolved",
-        data=payload,
+        type="weather.weather_resolved",
+        data=data,  # type: ignore
         causation_id=causation_id,
         correlation=correlation_middleware.current(),
     )
@@ -299,13 +322,25 @@ An agent runs two cycles. The **reactive** cycle is a state machine that guards 
 
 ```bash
 uv run knt concordo add fsm weather.WeatherFSM --component LocationIntent --state-field status
-uv run knt concordo new saga weather.WeatherSaga --steps fetch:open_meteo_api,resolve:resolve_weather
+uv run knt concordo new saga weather.WeatherSaga --steps fetch:open_meteo_api
 ```
 
 The commands take the **bounded context** as part of the target, exactly like `knt new <artifact>` does. The files land in `src/weather_platform/contexts/weather/concordos/`, and the state machine imports its component from the context:
 
 ```python
 # src/weather_platform/contexts/weather/concordos/weather_fsm_concordo.py
+"""The WeatherFSMConcordo -- the reactive cycle of the weather context.
+
+A BusinessFSM Concordo is the agent's **zero-token governance**:
+it reacts to domain events and guards the transitions. A
+transition whose guard is not satisfied emits
+``fsm.transition_rejected``; no model is called and no token is
+spent (ADR-069, ADR-071).
+
+The agent declaration references this instance directly -- the
+runtime is derived from the declaration, never hand-wired.
+"""
+
 from kntgraph.concordos.fsm import BusinessFSMConcordo, FSMConfig, FSMTransition
 
 from ..components.location_intent import LocationIntent
@@ -320,9 +355,47 @@ WeatherFSMConcordo = BusinessFSMConcordo(FSMConfig(
         },
     },
     on_entry={},
-    terminal=frozenset(),
+    terminal=frozenset({"fetching"}),
 ))
 ```
+A saga may only name tools the context declares: the agent's policy is derived from the context's tools, so a step outside it fails verification. It also declares the fact that starts it:
+
+```python
+# src/weather_platform/contexts/weather/concordos/weather_saga_concordo.py
+"""The WeatherSagaConcordo -- the deliberative cycle of the weather context.
+
+A WorkflowSaga Concordo walks its steps, dispatches the tools
+the agent declared, and compensates in LIFO order when a step
+fails. A step may carry a ``skip_when`` / ``proceed_when``
+``Specification`` -- a pure rule that reads the same carrier the
+state machine's guards read (ADR-072, ADR-088 §2.5).
+
+The agent declaration references this instance directly -- the
+runtime is derived from the declaration, never hand-wired.
+"""
+
+from kntgraph.concordos.saga import (
+    WorkflowSagaConcordo,
+    SagaConfig,
+    SagaStepConfig,
+)
+
+
+WeatherSagaConcordo = WorkflowSagaConcordo(SagaConfig(
+    name="WeatherSaga",
+    saga_timeout_ms=300000,
+    trigger_event="weather.requested",
+    steps=(
+
+        SagaStepConfig(
+            name="fetch",
+            tool_name="open_meteo_api",
+        ),
+
+    ),
+))
+```
+
 
 Fill in the transitions and the saga steps with your own rules. A guard is a `Specification` — a pure predicate over the carrier — and the same rule works as a state-machine guard and as a saga skip condition.
 
@@ -334,11 +407,24 @@ The agent is **declared as data**. One frozen dataclass names the capability pol
 uv run knt new agent weather.WeatherAgent
 ```
 
-The CLI derives the declaration from what the context already holds — the tool allow-list is the context's tools, the domain types are its components, and the two cycles are its concordos:
+The CLI derives the declaration from what the context already holds — the tool allow-list is the context's tools, the domain types are its components, and the two cycles are its concordos. It emits an empty `AgentInterface()`; declare the ports the agent actually has, or a fleet verification has nothing to check:
 
 ```python
 # src/weather_platform/contexts/weather/agents/weather_agent.py
-from kntgraph.agents import AgentDefinition, ToolPolicy
+"""The weather agent -- declared as data (ADR-088).
+
+An agent is one ``AgentDefinition``: its capability policy, its state
+machine and its workflows. The framework derives the installable
+runtime from this declaration (``definition.runtime(agent_ids=...)``
+yields the systems and the projections the dispatcher registers, and
+requires an explicit scope), so nothing here is hand-wired.
+
+The declaration holds no runtime handle and no derived state. The
+``Principal`` that authorises the agent's outbound requests is supplied
+by the host at install time.
+"""
+
+from kntgraph.agents import AgentDefinition, AgentInterface, ToolPolicy
 
 from ..components.location_intent import LocationIntent
 from ..concordos.weather_fsm_concordo import WeatherFSMConcordo
@@ -348,10 +434,24 @@ from ..concordos.weather_saga_concordo import WeatherSagaConcordo
 WEATHER_AGENT = AgentDefinition(
     name="weather",
     policy=ToolPolicy(
+        # The capability policy (ADR-088 §3.5): the names of the
+        # tools this agent may request. It is projected into
+        # ``RoleComponent.allowed_tools``, which is what gate 2 of
+        # the three-gate model reads. An empty allow-list forbids
+        # every tool -- the component is installed, so the
+        # permissive fallback does not apply.
         allowed_tools=("open_meteo_api",),
     ),
+    # External contract (ADR-090): the fact this agent reacts to. The
+    # gateway produces it outside the fleet, so a fleet verification
+    # declares it external.
+    interface=AgentInterface(inbound_events=("weather.requested",)),
+    # The reactive cycle -- zero-token governance.
     fsm=WeatherFSMConcordo,
+    # The deliberative cycle -- tool orchestration with compensation.
     sagas=(WeatherSagaConcordo,),
+    # The domain components the agent's rules read, addressed by
+    # their concrete class.
     domain_types=(LocationIntent,),
 )
 ```
@@ -367,13 +467,11 @@ The CLI has already generated the scaffolding — and it keeps it in sync. Every
 1. Open `src/weather_platform/contexts/weather/dispatcher.py`. It registers the tools and installs the declaration:
 
 ```python
-from .tools.open_meteo_api import OpenMeteoApi
 from .agents.weather_agent import WEATHER_AGENT
+from .sweeps.compaction_sweep import compaction_sweep
+from .tools.open_meteo_api import OpenMeteoApi
 
-# Inside build_weather_dispatcher:
-worker_manager.register(OpenMeteoApi(), acl=default_acl())
-
-# ...after the dispatcher is created:
+# Inside build_weather_dispatcher, after the dispatcher is created:
 WEATHER_AGENT.install(
     dispatcher,
     principal=Principal.from_agent_id(
@@ -382,6 +480,10 @@ WEATHER_AGENT.install(
         key_id="local-dev",
     ),
 )
+
+# get_weather_tools() hands the context's tools to the worker manager.
+
+# build_weather_runner() hosts the sweeps -- the work no event triggers.
 ```
 
 > The `Principal` is a runtime credential; it is never stored in a declaration. The scaffold derives the tenant from the context name — a deployment that resolves the tenant per request builds its own.
@@ -540,13 +642,37 @@ uv run knt new sweep weather.CompactionSweep
 
 ```python
 # src/weather_platform/contexts/weather/sweeps/compaction_sweep.py
+"""The CompactionSweep -- a periodic sweep over the whole World.
+
+A sweep is a ``WorldSystem``: the framework runs it with the
+post-fold World and appends the events it returns. What makes
+it a *sweep* is the loop it lives in -- the ``Runner``'s
+timer -- not its type. The framework's ``CyclicSystem`` **is**
+``WorldSystem``.
+
+Sweeps are the home of the work that no event triggers:
+consolidation, compaction, reconciliation. If the work is
+triggered by an event, it belongs to a reactive system in the
+context's ``systems/`` directory, and the ``ReactiveDispatcher``
+runs it per agent.
+"""
+
 from kntgraph.core.event import Event
 from kntgraph.core.world import World
 
 
 def compaction_sweep(world: World) -> list[Event]:
-    """Sweep the World and emit the events this sweep owns."""
+    """Sweep the World and emit the events this sweep owns.
+
+    Args:
+        world: The post-fold World -- every agent's view.
+
+    Returns:
+        The events to append. An empty list is a no-op; the
+        sweep still ran.
+    """
     events: list[Event] = []
+    # TODO: emit the events this sweep is responsible for.
     return events
 ```
 

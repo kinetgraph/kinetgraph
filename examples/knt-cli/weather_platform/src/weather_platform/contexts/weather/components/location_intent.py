@@ -19,3 +19,6 @@ class LocationIntent(DomainComponent):
     city: str
     latitude: float
     longitude: float
+    # The state field the context's state machine advances
+    # (``knt concordo add fsm --state-field``).
+    status: str = "draft"
