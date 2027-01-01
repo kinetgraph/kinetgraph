@@ -596,14 +596,49 @@ sagas:
         skip_when: { spec: profile_tier_is, args: { tier: vip } }
 ```
 
-Validate one file, or a directory holding a fleet:
+### 1. Run the command, and read what it says
+
+```bash
+knt agent validate examples/agents/order_fulfilment.yaml   # expect: fail
+```
+
+```
+Error: Agent 'order-fulfilment' declares inbound_event 'order.approved' with no producing agent in fleet and no external declaration (ADR-090).
+```
+
+The agent consumes `order.approved`, and no agent in this fleet produces it. The verifier cannot tell a typo from an event that legitimately arrives from outside, so it refuses to guess.
+
+### 2. Declare what crosses the boundary
 
 ```bash
 knt agent validate examples/agents/order_fulfilment.yaml --external-event order.approved
-knt agent validate agents/ --mermaid
 ```
 
-The example consumes `order.approved` from outside the fleet, which is why its command declares the event external; without the declaration the verifier cannot tell a typo from a legitimately external producer.
+```
+Validated 1 agent(s).
+```
+
+### 3. Require the ports
+
+```bash
+knt agent validate examples/agents/order_fulfilment.yaml --external-event order.approved --strict
+```
+
+By default an agent that declares no interface at all passes -- the empty `AgentInterface()` is opt-in -- so a fleet of silent agents would be verified as an empty choreography. `--strict` refuses them; this example declares its ports, so it passes.
+
+### 4. See the choreography
+
+```bash
+knt agent validate examples/agents/order_fulfilment.yaml --external-event order.approved --mermaid
+```
+
+```
+flowchart LR
+    order_fulfilment["order-fulfilment"]
+    order_fulfilment -->|"order.fulfilled"| term_order_fulfilment_order_fulfilled(("terminal"))
+```
+
+Point the command at a directory to verify the files as a fleet: `knt agent validate agents/ --mermaid`.
 
 The command loads each file and runs the `AgentContractVerifier` suite: the tool policy covers every tool the sagas and the FSM reference, the FSM graph is verified from its initial state, the derived runtime has the expected surface, the role projection round-trips through gate 2, and a directory is verified as a fleet — no duplicate names, every declared inbound event has a producer, no non-terminal cycle.
 
@@ -616,8 +651,6 @@ The command loads each file and runs the `AgentContractVerifier` suite: the tool
 | `--strict` | Requires every agent to declare a non-empty interface (ADR-090). |
 
 Every declared inbound port must have a consumer -- an FSM transition, a saga `trigger_event`, or a system that declares what it consumes. A request port (`inbound_intents`) needs one that can refuse: a guarded FSM transition, or a system that declares the port. A saga trigger cannot refuse, so in YAML a request port needs an FSM whose transition carries a guard, and therefore a registered component. The loader rejects such a file at load time, naming the dotted path of the port.
-
-By default an agent that declares no interface at all passes: the empty `AgentInterface()` is opt-in. `--strict` makes it a failure, so a fleet cannot be verified as an empty choreography.
 
 A definition whose saga references a tool outside `policy.allowed_tools`, or whose `Specification` argument does not match the declared field type, fails at load time with the dotted path of the offender.
 
