@@ -454,19 +454,17 @@ class ConcordoCatalog:
                 dispatcher.add_projection(projection)
 ```
 
-### 4.1 Bundle loading
+### 4.1 Bundle loading — removed
 
-The catalog also accepts Concordos loaded from a YAML
-or JSON bundle. The bundle format is defined in
-[ADR-073](./ADR-073-Concordo-Bundle-Format.md) and
-implemented in `concordos/_loader.py`. Loading
-produces one `Concordo` per `business_fsm` block and
-one per entry in `workflow_sagas`:
-
-```python
-catalog = ConcordoCatalog.from_yaml("app.yaml")
-catalog.install_all(dispatcher)
-```
+The catalog once accepted Concordos loaded from a YAML or
+JSON bundle ([ADR-073](./ADR-073-Concordo-Bundle-Format.md)),
+implemented in `concordos/_loader.py`. **That loader is gone**:
+[ADR-093](./ADR-093-Declarative-Agent-Loader-Definition-Implementation-Split.md)
+superseded the bundle format with the declarative agent
+loader, and `ConcordoCatalog.from_yaml` / `.from_json` /
+`.from_dict` were removed with it. A fleet is composed in
+Python, or read from agent definition files through
+`load_agent_yaml` / `load_agent_json`.
 
 ### 4.2 Composition
 
@@ -618,14 +616,17 @@ the FSM and Saga ADRs):
 
 ```
 src/kntgraph/concordos/
-+-- __init__.py              # Concordo Protocol; ConcordoCatalog;
-│                            #   from_yaml/from_dict classmethods
-+-- base.py                  # Specification, StepContext,
-│                            #   ViewTrigger (NamedTuple),
-│                            #   Composable mixin (≤ 200 lines)
++-- __init__.py              # the public surface, re-exported
++-- _catalog.py              # Concordo Protocol; ConcordoCatalog;
+│                            #   DuplicateConcordoNameError
++-- base.py                  # Specification, Composable,
+│                            #   ViewTrigger (NamedTuple)
++-- _context.py              # StepContext, build_step_context,
+│                            #   collect_domain_components
++-- _domain.py               # DomainStateIs, find_domain_component
 +-- specs.py                 # Built-in Specifications
 │                            #   (StepCompleted, StepFailed, etc.)
-+-- _spec_registry.py        # SpecRegistry.register(name, spec)
++-- _gate2.py                # the shared Gate 2 emission path
 ```
 
 The FSM-specific code lives under `concordos/fsm/`
@@ -633,9 +634,8 @@ The FSM-specific code lives under `concordos/fsm/`
 the file layout). The Saga-specific code lives under
 `concordos/saga/` (see
 [ADR-072](./ADR-072-WorkflowSaga-Concordo.md)). The
-bundle loader lives at `concordos/_loader.py`,
-`concordos/schemas.py`, and `concordos/_mini_lang.py`
-(see [ADR-073](./ADR-073-Concordo-Bundle-Format.md)).
+bundle loader those ADRs described is gone: ADR-093 superseded it
+(§4.1).
 
 ---
 

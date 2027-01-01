@@ -6,7 +6,7 @@ SPDX-License-Identifier: Apache-2.0
 
 # ADR-093: Declarative Agent Loader — Separating Agent Definition from Capability Implementation
 
-- **Status:** Accepted (Implemented 2026-12-24)
+- **Status:** Accepted (Implemented 2026-12-24; amended 2026-12-31)
 - **Date:** 2026-12-24
 - **Author:** kinetgraph architecture team
 - **Related to:**
@@ -21,13 +21,20 @@ SPDX-License-Identifier: Apache-2.0
 
 ---
 
+> **Amendment (2026-12-31).** The loader's surface moved with the
+> declarative model: `policy` is required and `persona` no longer exists,
+> a top-level `version` is rejected (ADR-092 amendment), and a declared
+> request port needs a guarded FSM transition, because a definition file
+> cannot declare systems. See
+> [`docs/tasks/declarative-agent-api-hardening.md`](../docs/tasks/declarative-agent-api-hardening.md).
+
 ## 1. Context and Problem Statement
 
 `ADR-073` introduced a YAML/JSON bundle loader for `FSMConfig` and `SagaConfig`, and `ADR-088` established the Python `AgentDefinition` model while explicitly deferring serialisation (`ADR-088 §2.1`, `§3.2`).
 
 Two gaps remain today:
 
-1. **No declarative loader for `AgentDefinition`.** Teams cannot yet declare a complete agent (name, version, persona, `allowed_tools`, external interface, FSM, sagas, domain types) in a YAML/JSON file and load it into an `AgentDefinition`.
+1. **No declarative loader for `AgentDefinition`.** Teams cannot yet declare a complete agent (name, `policy`, external interface, FSM, sagas, domain types) in a YAML/JSON file and load it into an `AgentDefinition`.
 2. **Unfinished guard wiring in `ADR-073`.** `_bundle_to_concordos` (`src/kntgraph/concordos/__init__.py`) still does not wire YAML guards into `FSMTransition.guard`, and the expression mini-language (`ADR-073 §4.4`) remains in `DEV` status because string expressions cannot safely reference typed `DomainComponent` classes (`docs/declarative_agent_modelling.md §6`).
 
 At the same time, mixing **process/agent declaration** with **executable capability code** in the same Python modules makes operational review, multi-tenant configuration, and role separation harder: business/process owners want to read and review *what* the agent does, while engineers implement and test *how* each tool, domain component, and predicate works.
@@ -140,9 +147,9 @@ sagas:
 ### Positive
 
 - **Clear separation of responsibilities.** Engineers build and unit-test reusable, strongly-typed capabilities (`@tool_worker`, `DomainComponent`, `Specification`); agent definitions compose them purely as data.
-- **Security by construction.** No `eval`, no arbitrary `importlib` loading from YAML, and Gate 2 (`RoleSpec.allowed_tools`) + Gate 1 (`ToolACL`) remain strictly enforced.
+- **Security by construction.** No `eval`, no arbitrary `importlib` loading from YAML, and Gate 2 (`ToolPolicy.allowed_tools`) + Gate 1 (`ToolACL`) remain strictly enforced.
 - **Uniform verification.** A loaded `AgentDefinition` passes through the exact same `AgentContractVerifier` (`verify_definition`, `verify_runtime_derivation`, `verify_role_roundtrip`, `verify_fleet`) as a Python-authored one.
-- **Single source of truth.** Because `AgentDefinition` already accepts raw `FSMConfig` and `SagaConfig`, the loader builds pure data objects without instantiating live runtime systems until `.bundle()` / `.install()`.
+- **Single source of truth.** Because `AgentDefinition` already accepts raw `FSMConfig` and `SagaConfig`, the loader builds pure data objects without instantiating live runtime systems until `.runtime()` / `.install()`.
 
 ### Negative & Mitigations
 
