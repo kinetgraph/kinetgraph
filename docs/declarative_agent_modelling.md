@@ -134,21 +134,25 @@ FSM emits `fsm.transition_rejected` with `reason="guard_failed"`
 and **no LLM is invoked**.
 
 ```python
-ORDER_FSM = FSMConfig(
+INTAKE_FSM = FSMConfig(
     component_type=OrderDomainComponent,
     state_field="status",
     transitions={
-        "draft": {"order.submitted": FSMTransition(to="validating")},
-        "validating": {
-            "order.approved": FSMTransition(
-                to="approved",
+        "draft": {
+            "order.submitted": FSMTransition(
+                to="validated",
                 guard=AmountWithinLimit(1.0, 100_000.0),
             ),
         },
     },
-    terminal=frozenset({"cancelled"}),
+    on_entry={"validated": "order.validated"},
+    terminal=frozenset({"validated"}),
 )
 ```
+
+The guard is the acceptance decision of a **request port**: the order that
+does not satisfy it never becomes the fact `order.validated`, and the
+refusal is the event `fsm.transition_rejected`.
 
 ### The deliberative cycle — tool orchestration
 
@@ -157,8 +161,9 @@ declare `skip_when`, `proceed_when` and `compensate_when` — the
 same `Specification` protocol the FSM guard uses.
 
 ```python
-ORDER_SAGA = SagaConfig(
+FULFILMENT_SAGA = SagaConfig(
     name="OrderFulfilment",
+    trigger_event="order.validated",
     steps=(
         SagaStepConfig(
             name="reserve",
@@ -172,9 +177,17 @@ ORDER_SAGA = SagaConfig(
             skip_when=OrderIsFree(),
             compensate_tool="refund_payment",
         ),
+        SagaStepConfig(
+            name="ship",
+            tool_name="create_shipment",
+            compensate_tool="cancel_shipment",
+        ),
     ),
 )
 ```
+
+The `trigger_event` is the **fact port** this agent consumes: the event the
+intake agent publishes starts the workflow.
 
 ### Why the same rule works in both
 

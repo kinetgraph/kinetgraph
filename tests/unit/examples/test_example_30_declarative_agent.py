@@ -67,7 +67,9 @@ def test_example_30_uses_the_library_model() -> None:
     """
     source = (_EXAMPLES_DIR / f"{_EXAMPLE_NAME}.py").read_text(encoding="utf-8")
 
-    assert "from kntgraph.agents import AgentDefinition, ToolPolicy" in source
+    assert "from kntgraph.agents import" in source
+    for symbol in ("AgentDefinition", "AgentInterface", "ToolPolicy"):
+        assert symbol in source, f"the example does not use the library's {symbol}"
     assert "class ToolPolicy" not in source
     assert "class AgentDefinition" not in source
     assert "class AgentRuntime" not in source
