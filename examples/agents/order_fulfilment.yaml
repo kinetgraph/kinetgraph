@@ -16,7 +16,10 @@
 #
 # Validate it with::
 #
-#     knt agent validate examples/agents/order_fulfilment.yaml
+#     knt agent validate examples/agents/order_fulfilment.yaml --external-event order.approved
+#
+# ``order.approved`` is produced outside this fleet: the declaration tells
+# the verifier the producer is a host adapter, not a missing agent.
 
 name: order-fulfilment
 

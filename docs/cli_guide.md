@@ -497,9 +497,11 @@ sagas:
 Validate one file, or a directory holding a fleet:
 
 ```bash
-knt agent validate examples/agents/order_fulfilment.yaml
+knt agent validate examples/agents/order_fulfilment.yaml --external-event order.approved
 knt agent validate agents/ --mermaid
 ```
+
+The example consumes `order.approved` from outside the fleet, which is why its command declares the event external; without the declaration the verifier cannot tell a typo from a legitimately external producer.
 
 The command loads each file and runs the `AgentContractVerifier` suite: the tool policy covers every tool the sagas and the FSM reference, the FSM graph is verified from its initial state, the derived runtime has the expected surface, the role projection round-trips through gate 2, and a directory is verified as a fleet — no duplicate names, every declared inbound event has a producer, no non-terminal cycle.
 
