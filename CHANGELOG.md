@@ -25,6 +25,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   declarative agent loader (`load_agent_yaml`, `load_agent_json`,
   `load_agent_dict`) and `knt agent validate` instead.
 
+- **`AgentBundle`, `AgentDefinition.bundle()` and
+  `AgentContractVerifier.verify_bundle_derivation`** — replaced by
+  `AgentRuntime`, `runtime()` and `verify_runtime_derivation`.
+- **`role_event_type`, `match_persona` and `RoleSpec.persona`.** The role
+  event carried a persona and instructions that gate 2 never read, and
+  `RoleProjection` reads no event.
+- **`AgentDefinition.version`.** The field was never read and
+  `derive_runtime` ignored it, so it promised a coexistence the runtime
+  does not deliver. Version the state machine and the workflows instead
+  (`fsm.version`, `sagas[].version`); a definition file carrying a
+  top-level `version` is rejected with a message that says so.
+- **`reconnect_redis_after_runtime_error`** — deprecated in ADR-082 §3.3
+  with removal target v0.19.0; `reconnect_redis_after_transport_error`
+  is the only name.
+- **`SolutionPromoter`, `SolutionPromotionBus` and the adapter's
+  `PromoteStats`** — the bus-driven adapter is replaced by
+  `SolutionPromoterSystem`. No re-export and no deprecation cycle: the
+  classes were never constructed outside tests, and ADR-095 records the
+  exception to the deprecation policy.
+
 ### Added
 - **Deterministic clock injection (`now: Clock | None = None`) in agent
   runtime derivation.** `AgentDefinition.runtime`, `derive_runtime`,
@@ -32,18 +52,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   optional `now` clock so tests and deterministic hosts can pin
   timestamps across derived FSM and Saga systems.
 - **Boot-time tool verification (`AgentContractVerifier.verify_registered_tools`).**
-  Verifies that every tool referenced in `RoleSpec.allowed_tools` is
+  Verifies that every tool referenced in `ToolPolicy.allowed_tools` is
   registered on the host, accepting either a `Collection[str]` or a
   `WorkerManager` (via `list_descriptors()`).
 - **CLI agent validation (`knt agent validate`, `ADR-093`).**
   Loads JSON/YAML agent definitions (single file or fleet directory),
   runs `AgentContractVerifier` (definition, runtime derivation, role
-  round-trip, and fleet choreography topology), supports `--registry
-  module:attr` and `--initial-state`, and emits a Mermaid flowchart
-  with `--mermaid`.
-- **Declarative `agent.py.jinja` template updated (`ADR-090`, `ADR-092`).**
-  `knt new agent` now scaffolds `version="1.0"` and
-  `interface=AgentInterface()` on the generated `AgentDefinition`.
+  round-trip, consumption audit, and fleet choreography topology),
+  supports `--registry module:attr`, `--initial-state`,
+  `--external-event` (repeatable) and `--strict`, and emits a Mermaid
+  flowchart with `--mermaid`.
+- **Declarative `agent.py.jinja` template updated (`ADR-090`).**
+  `knt new agent` now scaffolds `interface=AgentInterface()` on the
+  generated `AgentDefinition`.
 - **Declarative `trigger_event` in agent YAML/JSON loader (`ADR-093`).**
   `SagaConfigSchema` and `load_agent_dict` now accept `trigger_event`,
   so YAML/JSON agent definitions can wire `SagaTriggerSystem` directly.
@@ -97,6 +118,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   tick and the sweeper's clock is injected, so no assertion depends on
   elapsed time.
 
+- **A declared port must produce a caused reaction
+  (`AgentContractVerifier.verify_consumption`, `ADR-090`).** For each
+  declared inbound port, in each state the agent declares, the derived
+  systems run against a view triggered by that port, and at least one
+  emitted event must reference the trigger through `causation_id`. A
+  refusal counts as a reaction; silence does not.
+- **A definition file's request ports must be refusable (`ADR-093`).**
+  `load_agent_*` rejects an `inbound_intents` entry with no guarded FSM
+  transition, naming the dotted path of the port: a file cannot declare
+  systems, so a guarded transition is its only refusal path.
+- **Typed parse errors in the loader.** A malformed JSON or YAML document
+  raises `AgentLoaderError` instead of a third-party parse error, and
+  PyYAML is a core dependency: `knt agent validate` accepts `.yaml`, so a
+  default install must be able to read one.
+- **A duplicate Concordo name fails fast (`ADR-069 §4`).**
+  `ConcordoCatalog` raises `DuplicateConcordoNameError` instead of keeping
+  the first bundle and dropping the second in silence.
+
 ### Changed
 - **`AgentBundle` is now `AgentRuntime`.** The derived runtime of an
   `AgentDefinition` no longer carries the word "bundle", which belongs
@@ -135,18 +174,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `graph_pool` parameter is `projector`, and the redactor is required:
   the promoter never writes unredacted data.
 
-### Removed
-- **`AgentBundle`, `AgentDefinition.bundle()` and
-  `AgentContractVerifier.verify_bundle_derivation`** — replaced by
-  `AgentRuntime`, `runtime()` and `verify_runtime_derivation`.
-- **`reconnect_redis_after_runtime_error`** — deprecated in ADR-082 §3.3
-  with removal target v0.19.0; `reconnect_redis_after_transport_error`
-  is the only name.
-- **`SolutionPromoter`, `SolutionPromotionBus` and the adapter's
-  `PromoteStats`** — the bus-driven adapter is replaced by
-  `SolutionPromoterSystem`. No re-export and no deprecation cycle: the
-  classes were never constructed outside tests, and ADR-095 records the
-  exception to the deprecation policy.
+- **`RoleSpec` is now `ToolPolicy`, and `AgentDefinition.persona` is
+  `policy`.** The capability policy is the only thing the role carried
+  that anything authorised on: `ToolPolicy` has `allowed_tools` and
+  nothing else, `RoleProjection` seeds the declared policy onto every
+  in-scope view instead of reading an event, and gate 2 keeps reading the
+  projected `RoleComponent` (ADR-088 amendment).
+- **Deriving a runtime requires an explicit scope.** `runtime()`,
+  `install()` and `RoleProjection` refuse to run unscoped: an unscoped
+  projection would write one agent's tool policy onto every agent in the
+  dispatcher, where the last one registered silently wins.
+- **A declared domain surface is enforced at derivation.** `domain_types`
+  that excludes the component the agent's own FSM governs makes
+  `derive_runtime` raise, so `runtime()`, `install()` and the catalog path
+  fail fast. An empty surface still constrains nothing, and `StepContext`
+  stays a free read.
+
+### Deprecated
+- **`kntgraph.agents.role_systems` — removed in `v0.22.0`.** The package
+  predates the declarative agent model: its systems consume an intent
+  event and emit a tool request directly, bypassing the agent's FSM and
+  sagas. The supported path is the LLM as a `@tool_worker` named in
+  `ToolPolicy.allowed_tools` and driven by saga steps.
 
 ### Fixed
 - **Drain-only sagas no longer trigger new executions (`ADR-092`).**
