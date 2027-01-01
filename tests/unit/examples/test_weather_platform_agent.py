@@ -57,3 +57,19 @@ def test_the_weather_agent_declares_a_policy_the_verifier_accepts(
     assert isinstance(agent, AgentDefinition)
     assert agent.policy.allowed_tools == ("open_meteo_api",)
     AgentContractVerifier.verify_definition(agent)
+
+
+def test_the_weather_agent_declares_a_strict_clean_interface(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The declaration must name its ports, so the fleet check is not vacuous.
+
+    The event the agent reacts to is produced outside the fleet -- by the
+    gateway -- so it is declared external, exactly as the walkthrough teaches.
+    """
+    module = _weather_agent_module(monkeypatch)
+    agent = module.WEATHER_AGENT
+
+    AgentContractVerifier.verify_fleet(
+        (agent,), external_events=("weather.requested",), strict=True
+    )

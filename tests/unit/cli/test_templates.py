@@ -119,6 +119,39 @@ def test_template_does_not_import_removed_symbol(
     )
 
 
+def test_agent_template_teaches_no_removed_symbol() -> None:
+    """The generated docstring must not teach the model that no longer exists.
+
+    ``RoleSpec`` and the role event went with the persona, but the template's
+    prose still named them, so every generated agent taught an API that does
+    not import.
+    """
+    rendered = _render(
+        "agent.py.jinja",
+        {
+            "agent_name": "checkout",
+            "constant_name": "CHECKOUT_AGENT",
+            "allowed_tools": "()",
+            "component_imports": [],
+            "domain_types": "()",
+            "fsm_import": None,
+            "saga_imports": [],
+            "sagas": "()",
+            "local_imports": "",
+            "context_name": "sales",
+            "project_name": "my_app",
+            "package": "my_app",
+        },
+    )
+
+    assert "persona" not in rendered, (
+        "the generated agent still teaches `persona`, which the declarative "
+        "model no longer has"
+    )
+    assert "role_event_type" not in rendered
+    assert "ToolPolicy" in rendered
+
+
 # ------------------------------------------------------------------
 # Header-presence guards (REUSE 3.3 license compliance).
 # ------------------------------------------------------------------
