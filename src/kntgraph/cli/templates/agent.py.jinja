@@ -4,9 +4,9 @@
 
 """The {{ agent_name }} agent -- declared as data (ADR-088).
 
-An agent is one ``AgentDefinition``: its persona, its capability
-policy, its state machine and its workflows. The framework
-derives the installable runtime from this declaration
+An agent is one ``AgentDefinition``: its capability policy, its
+state machine and its workflows. The framework derives the
+installable runtime from this declaration
 (``definition.runtime(agent_ids=...)`` yields the systems and the
 projections the dispatcher registers, and requires an explicit
 scope), so nothing here is hand-wired.
