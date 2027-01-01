@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import shlex
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -287,3 +288,106 @@ def test_adr_090_records_the_strict_topology_mode() -> None:
 def test_cli_guide_documents_the_strict_flag() -> None:
     """A flag the command accepts must be in the guide that documents it."""
     assert "--strict" in _prose(CLI_GUIDE)
+
+
+#: A documented ``knt agent validate`` invocation, up to the end of the line.
+_DOCUMENTED_VALIDATE = re.compile(r"knt agent validate [^\n`|]+")
+
+#: The options that consume the argument after them.
+_VALUE_OPTIONS = frozenset({"--external-event", "--registry", "--initial-state"})
+
+
+def _documented_validate_commands() -> list[list[str]]:
+    """Every documented ``knt agent validate`` invocation whose target exists.
+
+    The example files and the CLI guide show commands a reader is meant to
+    run. A command whose target is a placeholder (``<path>``) or a directory
+    this repository does not carry is documentation of a shape, not of this
+    tree, so it is skipped.
+
+    Returns:
+        The commands as argument lists, ``knt`` included.
+    """
+    texts = [
+        path.read_text(encoding="utf-8")
+        for path in sorted(EXAMPLES_AGENTS.glob("*.yaml"))
+    ]
+    texts.append(CLI_GUIDE.read_text(encoding="utf-8"))
+
+    commands: list[list[str]] = []
+    for text in texts:
+        for match in _DOCUMENTED_VALIDATE.findall(text):
+            args = shlex.split(match)
+            rest = args[3:]
+            index = 0
+            target: str | None = None
+            while index < len(rest):
+                arg = rest[index]
+                if arg in _VALUE_OPTIONS:
+                    index += 2
+                    continue
+                if not arg.startswith("-"):
+                    target = arg
+                    break
+                index += 1
+            if target is not None and (PROJECT_ROOT / target).exists():
+                commands.append(args)
+    return commands
+
+
+def test_every_documented_validate_command_passes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A command the example or the guide tells you to run must succeed.
+
+    The shipped example documents ``knt agent validate`` on itself, and the
+    guide repeats it. Both were wrong: the agent consumes a fact produced
+    outside the fleet, so the command needs ``--external-event``.
+    """
+    pytest.importorskip("typer")
+    from typer.testing import CliRunner
+
+    from kntgraph.cli.main import app
+
+    commands = _documented_validate_commands()
+    assert commands, (
+        "no documented `knt agent validate` command targets a path in this "
+        "repository -- the guard would pass without checking anything"
+    )
+
+    monkeypatch.chdir(PROJECT_ROOT)
+    runner = CliRunner()
+    for command in commands:
+        result = runner.invoke(app, command[1:])
+        assert result.exit_code == 0, (
+            f"the documented command `{' '.join(command)}` fails:\n{result.output}"
+        )
+
+
+def test_no_source_names_the_removed_role_spec() -> None:
+    """A removed symbol must not survive in the docstrings that teach it."""
+    offenders = [
+        path.relative_to(PROJECT_ROOT).as_posix()
+        for path in sorted(_SRC_ROOT.rglob("*.py"))
+        if "__pycache__" not in path.parts
+        and "RoleSpec" in path.read_text(encoding="utf-8")
+    ]
+
+    assert not offenders, (
+        f"src/ still names the removed RoleSpec: {offenders}. The declarative "
+        f"model names it ToolPolicy, so a docstring that teaches RoleSpec "
+        f"teaches an API that no longer imports."
+    )
+
+
+def test_the_agents_package_docstring_teaches_the_policy() -> None:
+    """The package docstring must show the model that exists."""
+    text = (PROJECT_ROOT / "src" / "kntgraph" / "agents" / "__init__.py").read_text(
+        encoding="utf-8"
+    )
+
+    assert "ToolPolicy" in text
+    assert "persona=RoleSpec" not in text, (
+        "the package docstring still builds an agent with the removed "
+        "persona=RoleSpec(...)"
+    )
