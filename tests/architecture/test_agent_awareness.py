@@ -57,6 +57,7 @@ FORBIDDEN_NAMES = frozenset(
         "AgentRuntime",
         "RoleSpec",
         "RoleProjection",
+        "ToolPolicy",
     }
 )
 

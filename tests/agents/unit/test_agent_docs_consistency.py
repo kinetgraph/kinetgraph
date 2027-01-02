@@ -379,19 +379,29 @@ def test_every_documented_validate_command_passes(
             )
 
 
-def test_no_source_names_the_removed_role_spec() -> None:
+#: Symbols the declarative model removed. None may survive in ``src/``.
+_REMOVED_MODEL_SYMBOLS = (
+    "RoleSpec",
+    "AgentBundle",
+    "role_event_type",
+    "match_persona",
+    ".bundle()",
+)
+
+
+def test_no_source_names_a_removed_model_symbol() -> None:
     """A removed symbol must not survive in the docstrings that teach it."""
     offenders = [
-        path.relative_to(PROJECT_ROOT).as_posix()
+        f"{path.relative_to(PROJECT_ROOT).as_posix()}: {symbol}"
         for path in sorted(_SRC_ROOT.rglob("*.py"))
         if "__pycache__" not in path.parts
-        and "RoleSpec" in path.read_text(encoding="utf-8")
+        for symbol in _REMOVED_MODEL_SYMBOLS
+        if symbol in path.read_text(encoding="utf-8")
     ]
 
     assert not offenders, (
-        f"src/ still names the removed RoleSpec: {offenders}. The declarative "
-        f"model names it ToolPolicy, so a docstring that teaches RoleSpec "
-        f"teaches an API that no longer imports."
+        f"src/ still names removed model symbols: {offenders}. A docstring that "
+        f"teaches one teaches an API that no longer imports."
     )
 
 

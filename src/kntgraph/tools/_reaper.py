@@ -49,7 +49,7 @@ def maybe_open_deprecated_pool(manager: WorkerManager) -> bool:
     """Open the deprecated internal executor pool when explicitly enabled."""
     if not manager._legacy_pool:
         return False
-    from kntgraph.tools.executors import PoolDeprecationWarning
+    from kntgraph.tools.executors import _PoolDeprecationWarning
 
     max_workers = manager._compute_max_workers()
     manager._mp_context = multiprocessing.get_context("spawn")
@@ -64,7 +64,7 @@ def maybe_open_deprecated_pool(manager: WorkerManager) -> bool:
             f"(ADR-078 §5). Register "
             f"executor_factory=ProcessPoolFactory(...) instead."
         ),
-        PoolDeprecationWarning,
+        _PoolDeprecationWarning,
         stacklevel=4,
     )
     return True

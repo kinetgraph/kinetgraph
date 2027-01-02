@@ -251,9 +251,9 @@ async def test_dispatcher_under_concurrent_load(redis_client) -> None:
         reaper_interval=0.5,
         reaper_idle_time=0.5,
     )
-    worker_manager.register(StressIOTool)
-    worker_manager.register(StressCPUTool)
-    worker_manager.register(StressMixedTool)
+    worker_manager.register(StressIOTool, acl=None)
+    worker_manager.register(StressCPUTool, acl=None)
+    worker_manager.register(StressMixedTool, acl=None)
 
     # 1. Spawn the 5 agents with a ``lifecycle`` event.
     agent_ids = [f"stress-agent-{i}" for i in range(5)]

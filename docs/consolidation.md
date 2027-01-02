@@ -23,9 +23,9 @@ This document covers:
 
 > **Prerequisites**
 >
-> - Familiarity with [ADR-004](./ADR-004-Memory-Tools-Knowledge.md)
+> - Familiarity with [ADR-004](../ADRs/ADR-004-Memory-Tools-Knowledge.md)
 >   (memory tiers, F8).
-> - Familiarity with [ADR-010](./ADR-010-Memory-Business-Tier.md)
+> - Familiarity with [ADR-010](../ADRs/ADR-010-Memory-Business-Tier.md)
 >   (Solutions sub-graph, PII, man-in-the-loop).
 > - Familiarity with [graphrag.md](./graphrag.md) (two
 >   FalkorDB sub-graphs).
@@ -268,7 +268,7 @@ to the DLQ. Fail-closed.
 | FalkorDB unavailable | `pump_once` logs `solution.promoter.upsert_failed`, returns 0. Tick loop unaffected. |
 | Embedding provider fails | Same pattern. Candidate goes to internal retry queue; after N attempts, to DLQ. |
 | PII tool fails | Fail-closed. Candidate does not promote. |
-| `ToolRegistry` without a `(:Tool)` node | `SolutionPromoter.ensure_tool_nodes()` is called on boot, idempotent. |
+| No `(:Tool)` node for a registered tool | `SolutionPromoter.ensure_tool_nodes()` is called on boot, idempotent. |
 | Restart mid-pump | The next `pump_once` re-processes. Idempotency via `MERGE` on FalkorDB and `event_id` on the EventLog. |
 
 ---
@@ -316,7 +316,6 @@ from kntgraph.memory.consolidation import (
     SessionManager,
     ProfileManager,
 )
-from kntgraph.tools.registry import ToolRegistry
 
 
 async def main():
@@ -324,7 +323,6 @@ async def main():
     log = EventLog(redis)
     fdb = GraphPool(host="localhost", port=16379)
     embedding = EmbeddingClient()
-    registry = ToolRegistry()
 
     # --- Redis tier (cache) ---
     sm = SessionManager(event_log=log, redis_client=redis)
@@ -379,7 +377,7 @@ asyncio.run(main())
 - [graphrag.md](./graphrag.md) — retrieval on the two sub-graphs
 - [embedding.md](./embedding.md) — pluggable `EmbeddingProvider`
 - [architecture.md](./architecture.md) — framework overview
-- [`Consolidator`](../../src/fmh_backend/memory/consolidation.py)
-- [`SolutionExtractor`](../../src/fmh_agents/memory/solutions/_extractor.py) (Phase 2)
-- [`SolutionPromoter`](../../src/fmh_agents/memory/solutions/_promoter.py) (Phase 2)
-- [`PiiRedactionTool`](../../src/fmh_agents/tools/pii/_tool.py) (Phase 3)
+- [`Consolidator`](../src/kntgraph/memory/consolidation.py)
+- [`SolutionExtractor`](../src/kntgraph/agents/memory/solutions/_extractor.py) (Phase 2)
+- [`SolutionPromoter`](../src/kntgraph/agents/memory/solution_promoter.py) (Phase 2)
+- [`PiiRedactionTool`](../src/kntgraph/agents/tools/pii/_tool.py) (Phase 3)

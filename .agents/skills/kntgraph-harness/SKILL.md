@@ -123,6 +123,9 @@ regime.
 | `tests/architecture/test_debt_inventory.py` | The inventoried debt does not grow: no file introduces debt the baseline does not record; the kinds are declared in `DEBT_KINDS`. | conditional |
 | `tests/architecture/test_harness_parity.py` | Every check is registered in this skill, and every registered check exists. | fail-fast |
 | `tests/architecture/test_check_sanity.py` | Every architecture check (and the design gate) is proven non-vacuous against synthetic violations in `tmp_path`. | fail-fast |
+| `tests/architecture/test_changelog.py` | The CHANGELOG's `[Unreleased]` block has one section per kind, no `### Added` entry names a symbol the model removed, and no entry claims the removed agent-level `version`. | fail-fast |
+| `tests/architecture/test_adr_examples.py` | No ADR's example code builds a symbol the declarative model removed. | fail-fast |
+| `tests/architecture/test_radon_baseline.py` | Every radon baseline key still points at a symbol that exists, so the baseline describes the code the gate holds to a floor. | fail-fast |
 
 The kinds the *debt inventory* covers are declared in `DEBT_KINDS`
 (`tests/architecture/_debt.py`); the policy that drains them is

@@ -39,11 +39,11 @@ SPDX-License-Identifier: Apache-2.0
 
 ## 1. Context and Problem Statement
 
-`ADR-088` introduced `AgentDefinition` as the single declarative model of an agent (persona, tool policy, FSM, sagas, domain types). However, an agent does not live in isolation: complex business and integration processes span multiple **bounded contexts** and interact with external systems (HTTP gateways, messaging channels, webhooks, ERPs).
+`ADR-088` introduced `AgentDefinition` as the single declarative model of an agent (capability policy, FSM, sagas, domain types). However, an agent does not live in isolation: complex business and integration processes span multiple **bounded contexts** and interact with external systems (HTTP gateways, messaging channels, webhooks, ERPs).
 
 Today, two boundaries remain implicit in code:
 
-1. **External boundary (world <-> agent).** External signals (HTTP requests, webhooks, WhatsApp/messaging payloads) are translated by inbound adapters (`IntentRouter`, `MessagingAdapter`) into internal intents/events in the `EventLog`. Outbound interactions leave either through `@tool_worker` calls (already declared in `RoleSpec.allowed_tools`) or through domain events consumed by outbound adapters. Because the agent declaration does not declare its inbound intents or outbound events, host boot and CI cannot verify whether every expected integration port is wired.
+1. **External boundary (world <-> agent).** External signals (HTTP requests, webhooks, WhatsApp/messaging payloads) are translated by inbound adapters (`IntentRouter`, `MessagingAdapter`) into internal intents/events in the `EventLog`. Outbound interactions leave either through `@tool_worker` calls (already declared in `ToolPolicy.allowed_tools`) or through domain events consumed by outbound adapters. Because the agent declaration does not declare its inbound intents or outbound events, host boot and CI cannot verify whether every expected integration port is wired.
 2. **Inter-context boundary (agent <-> agent).** When Context A emits `credit.approved` and Context B reacts to it, the dependency exists only in string literals scattered across FSM transitions, saga triggers, and custom systems. A typo or an unhandled failure event (`invoice.failed`) is only discovered at runtime — creating *"event soup"* as the fleet grows.
 
 Structurally merging multiple agents' workflows into a single monolithic tree would violate bounded-context autonomy. Instead, integration across bounded contexts should remain **event-driven**, while the **event and port topology** becomes declarative and statically verifiable.
@@ -78,7 +78,7 @@ class AgentInterface:
 - **`inbound_events`**: domain event types produced by **other agents / bounded contexts** that this agent reacts to.
 - **`outbound_events`**: domain event types emitted by this agent (for downstream agents or outbound adapters subscribed to the `EventLog`).
 - **`terminal_events`**: subset of `outbound_events` that intentionally terminate a process (or are observed only externally), so the verifier does not flag them as unconsumed.
-- **Outbound synchronous/request-response tools** remain exclusively in `RoleSpec.allowed_tools` (`ADR-088 §3.5`), preserving a single source of truth for Gate 2.
+- **Outbound synchronous/request-response tools** remain exclusively in `ToolPolicy.allowed_tools` (`ADR-088 §3.5`), preserving a single source of truth for Gate 2.
 
 `AgentDefinition` gains an optional `interface: AgentInterface = AgentInterface()` field.
 

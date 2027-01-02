@@ -1,0 +1,86 @@
+# SPDX-FileCopyrightText: 2026 kinetgraph
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Compatibility corpus: every key the definition-file schema declares.
+# See ADR-097 -- a file written today must keep loading, and a new key
+# only enters the format together with a file that exercises it.
+
+name: compat-full
+
+policy:
+  allowed_tools:
+    - reserve_inventory
+    - release_inventory
+    - charge_payment
+
+role_projection: compat_role
+
+interface:
+  inbound_intents:
+    - order.submitted
+  inbound_events:
+    - credit.approved
+  outbound_events:
+    - order.validated
+    - order.fulfilled
+  terminal_events:
+    - order.fulfilled
+
+domain_types:
+  - order
+
+fsm:
+  component: order
+  state_field: status
+  version: "1.2"
+  terminal:
+    - fulfilled
+  on_entry:
+    validated: order.validated
+  transitions:
+    draft:
+      order.submitted:
+        to: validated
+        guard:
+          spec: amount_within_limit
+          args:
+            min_amount: 1.0
+            max_amount: 1000.0
+    validated:
+      credit.approved:
+        to: fulfilled
+
+sagas:
+  - name: CompatSaga
+    version: "2.0"
+    trigger_event: credit.approved
+    saga_timeout_ms: 120000
+    drain_only: false
+    draining_versions:
+      - "1.0"
+    fail_when:
+      spec: amount_within_limit
+      args:
+        min_amount: 0.0
+        max_amount: 0.0
+    steps:
+      - name: reserve
+        tool: reserve_inventory
+        compensate_tool: release_inventory
+        enrich_from:
+          - order_id
+        timeout_ms: 5000
+        approval_timeout_ms: 60000
+        skip_when:
+          spec: order_is_free
+        proceed_when:
+          spec: amount_within_limit
+          args:
+            min_amount: 1.0
+            max_amount: 1000.0
+        compensate_when:
+          not:
+            spec: order_is_free
+      - name: charge
+        tool: charge_payment

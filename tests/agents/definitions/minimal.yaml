@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 kinetgraph
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Compatibility corpus: the smallest definition file the loader accepts.
+# See ADR-097 -- a file written today must keep loading.
+
+name: compat-minimal
+
+policy:
+  allowed_tools: []

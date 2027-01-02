@@ -27,7 +27,7 @@ import pytest
 from kntgraph.core.event import CorrelationContext, Event
 from kntgraph.core.result import Err, Ok, Result
 from kntgraph.stream.event_log.store import EventLog
-from kntgraph.tools.executors import PoolDeprecationWarning
+from kntgraph.tools.executors import _PoolDeprecationWarning
 from kntgraph.tools.worker import tool_worker
 
 # The WorkerManager will be implemented in kntgraph.tools.manager
@@ -84,7 +84,7 @@ async def test_worker_manager_happy_path(clean_redis):
     log = EventLog(adapter)
 
     manager = WorkerManager(clean_redis, event_log=log)
-    manager.register(MathDoublerTool)
+    manager.register(MathDoublerTool, acl=None)
 
     # 2. Push a tool.requested event directly to the global tool queue
     # In production, the Router/Dispatcher does this Fan-Out.
@@ -150,7 +150,7 @@ async def test_worker_manager_legacy_pool_uses_spawn(clean_redis):
     manager = WorkerManager(clean_redis, event_log=log, legacy_pool=True)
     manager.register(MathDoublerTool, acl=None)
 
-    with pytest.warns(PoolDeprecationWarning):
+    with pytest.warns(_PoolDeprecationWarning):
         await manager.start()
     try:
         assert manager._pool is not None
@@ -198,7 +198,7 @@ async def test_worker_manager_legacy_pool_runs_sync_tool(clean_redis):
         "knt:tools:sync_doubler:queue", {"payload": json.dumps(request_event.to_dict())}
     )
 
-    with pytest.warns(PoolDeprecationWarning):
+    with pytest.warns(_PoolDeprecationWarning):
         await manager.start()
     try:
         success = False
@@ -232,7 +232,7 @@ async def test_worker_manager_railway_error(clean_redis):
     log = EventLog(adapter)
 
     manager = WorkerManager(clean_redis, event_log=log)
-    manager.register(MathDoublerTool)
+    manager.register(MathDoublerTool, acl=None)
 
     request_event = Event.create(
         event_type="tool.requested",

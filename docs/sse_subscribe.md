@@ -212,8 +212,10 @@ public surface.
 
 The legacy endpoint
 `GET /agents/{agent_id}/events/{event_id}/status`
-emits `DeprecationWarning` on each call as of
-v0.14. The migration is one-to-one:
+was deprecated in v0.14 and **removed**: it answers 404, and
+the `202 Accepted` body no longer carries the `status_url`
+that pointed at it. A client that still polls migrates
+one-to-one:
 
 | Legacy                                                                                       | SSE                                                                                                                  |
 | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |

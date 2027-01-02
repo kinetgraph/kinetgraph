@@ -21,11 +21,6 @@ themselves) and lets tests inject mocks.
     ``POST /agents/{id}/intents`` — the main entry:
     validate, resolve target, emit
     `tool.<name>.requested`, return 202.
-  - `register_get_status(app, ..., log, auth)`:
-    ``GET /agents/{id}/events/{eid}/status`
-    (the long-poll status endpoint, **deprecated**
-    in v0.14 per ADR-065 §3.1 / §5.1; use
-    `register_sse_events` for new code).
   - `register_sse_events(app, ..., log, auth)`:
     `GET /agents/{id}/events` — the SSE subscribe
     endpoint (ADR-065 §3.1 / §4.1). Streams the
@@ -46,7 +41,6 @@ pattern inlined 3x before the helper was extracted
 
 from __future__ import annotations
 
-import warnings
 from collections.abc import Awaitable, Callable
 from uuid import UUID
 
@@ -61,7 +55,6 @@ from ...core._typing import (
     RouterApp,
 )
 from ...core.event import Event
-from ...core.long_poll import DEFAULT_POLL_INTERVAL_S, await_terminal_event
 from ...security import Principal
 from ...stream.event_log import EventLog
 from ..auth import check_agent_binding
@@ -70,7 +63,6 @@ from ..schemas import (
     IntentRequest,
     IntentResponse,
     RejectionResponse,
-    StatusResponse,
 )
 from ..schemas import (
     ToolDescriptor as ToolDescriptorSchema,
@@ -349,7 +341,6 @@ def register_post_intent(
         return IntentResponse(
             event_id=event_id,
             status="accepted",
-            status_url=(f"/agents/{agent_id}/events/{event_id}/status"),
         )
 
 
@@ -487,101 +478,7 @@ def register_sse_events(
         )
 
 
-def register_get_status(
-    app: RouterApp,
-    FastAPI: type | None = None,
-    *,
-    Depends: Dependable,
-    Principal: type | None = None,
-    log: EventLog | None = None,
-    auth: PrincipalDep,
-) -> None:
-    """
-    Install ``GET /agents/{agent_id}/events/{event_id}/status``
-    (the long-poll status endpoint).
-
-    **Deprecated in v0.14** (ADR-065 §5.1). Use
-    ``GET /agents/{agent_id}/events?causation_id=<event_id>``
-    (the SSE subscribe endpoint, ``register_sse_events``)
-    instead. The endpoint stays in place for one
-    minor cycle; emits ``DeprecationWarning`` at
-    request time.
-    """
-
-    @app.get(
-        "/agents/{agent_id}/events/{event_id}/status",
-        response_model=StatusResponse,
-    )
-    async def get_status(
-        agent_id: str,
-        event_id: str,
-        principal: Principal = Depends(auth),  # noqa: B008  # type: ignore[valid-type]
-        timeout_s: float = 5.0,
-    ) -> StatusResponse:
-        """
-        Long-poll the EventLog for the terminal
-        event with `causation_id == event_id`.
-
-        Polling window: `timeout_s` seconds
-        (default 5). Returns `pending` if no
-        terminal event arrived in that window;
-        the client should poll again.
-
-        **Deprecated:** prefer
-        ``GET /agents/{agent_id}/events?causation_id={event_id}``
-        (SSE). The new endpoint streams the same
-        terminal events without the per-request
-        polling overhead; ``Last-Event-ID`` on
-        reconnect handles gap replay automatically.
-        """
-        warnings.warn(
-            (
-                f"GET /agents/{agent_id}/events/{event_id}/status "
-                f"is deprecated; use GET /agents/{agent_id}/events?"
-                f"causation_id={event_id} (SSE) instead. See ADR-065 §5.1."
-            ),
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        check_agent_binding(principal, agent_id)
-
-        def _match(e: Event) -> bool:
-            if str(e.causation_id or "") != event_id:
-                return False
-            return e.event_type.endswith(".completed") or e.event_type.endswith(
-                ".failed"
-            )
-
-        terminal = await await_terminal_event(
-            read=lambda: log.read(agent_id),  # type: ignore[union-attr]
-            predicate=_match,
-            timeout_s=timeout_s,
-            poll_interval_s=DEFAULT_POLL_INTERVAL_S,
-        )
-        if terminal is None:
-            # Deadline reached without a terminal
-            # event — the request is still in flight.
-            return StatusResponse(
-                status="pending",
-                event_id=event_id,
-            )
-        if terminal.event_type.endswith(".completed"):
-            return StatusResponse(
-                status="completed",
-                event_id=event_id,
-                result=terminal.data.get("result"),
-            )
-        # ".failed" — the predicate filters out
-        # other event types.
-        return StatusResponse(
-            status="failed",
-            event_id=event_id,
-            error=str(terminal.data.get("error", "unknown")),
-        )
-
-
 __all__ = [
-    "register_get_status",
     "register_healthz",
     "register_list_tools",
     "register_post_intent",

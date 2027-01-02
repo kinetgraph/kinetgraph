@@ -93,7 +93,7 @@ A tool step may declare an ordered sequence of alternative tools:
 - **Provenance in `step_results`:** When a step succeeds via fallback, `SagaProjection` stores the tool's result under `step_results[step_name]` as usual and records provenance in `SagaProgressComponent.step_resolved_by: Mapping[str, str]` (`step_name -> actual_tool_name`). Downstream steps read `step_results[step_name]` transparently without needing to know which fallback succeeded.
 - **Gate 2 & Contract Verification:**
   - `AgentDefinition.referenced_tools()` includes `tool_name`, `compensate_tool`, **and** every tool in `fallback_tools`.
-  - `AgentContractVerifier.verify_definition` requires every fallback tool to be admitted by `RoleSpec.allowed_tools`.
+  - `AgentContractVerifier.verify_definition` requires every fallback tool to be admitted by `ToolPolicy.allowed_tools`.
   - `SagaContractVerifier.verify_step_configs` rejects:
     - `fallback_tools` on a human step (`tool_name is None`),
     - empty strings or duplicates in `fallback_tools` (including duplicating `tool_name`),

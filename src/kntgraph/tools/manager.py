@@ -64,15 +64,6 @@ _ORIGINAL_INVOKE_TOOL_SYNC = _invoke_tool_sync
 
 logger = structlog.get_logger()
 
-# Sentinel used to differentiate "the caller did not pass ``acl=``" (legacy, no
-# constraint) from "the caller passed ``acl=None`` explicitly" (the new
-# default-allow-with-no-policy contract). The legacy path is preserved at the API
-# level: omitting ``acl=`` keeps the pre-v0.16 behaviour. Passing ``acl=None`` is
-# reserved for future use (e.g. the v0.17 step flips the default to
-# ``default_acl()`` and uses this sentinel to detect the explicit opt out).
-_UNSET: object = object()
-
-
 __all__ = [
     "ToolACL",
     "ToolDescriptor",
@@ -167,12 +158,9 @@ class WorkerManager:
         # degrades gracefully instead of spinning on the exhausted pool.
         self._saturation_backoff_seconds = _SATURATION_BACKOFF_SECONDS
         self._saturation_backoff_ceiling_seconds = _SATURATION_BACKOFF_CEILING_SECONDS
-        # Per-tool ACL (ADR-066 §4.1). The value is the sentinel ``_UNSET`` when
-        # the caller did not pass ``acl=`` (legacy, no constraint); the sentinel is
-        # filtered out of ``acl_for`` so the legacy callers see ``None`` (the
-        # pre-v0.16 contract). Otherwise the value is the ``ToolACL`` the caller
-        # passed (or ``default_acl()`` for an explicit ``acl=None``).
-        self._acls: dict[str, ToolACL | object] = {}
+        # Per-tool ACL (ADR-066 §4.1). ``None`` is the explicit opt-out: no
+        # constraint. Otherwise the value is the ``ToolACL`` the caller passed.
+        self._acls: dict[str, ToolACL | None] = {}
         # Observability surface: the consume loop updates the counters and
         # timestamps on every message; the heartbeat log line is emitted by
         # ``_consume_loop`` itself.
@@ -190,51 +178,27 @@ class WorkerManager:
         self,
         tool_cls: type,
         *,
-        acl: ToolACL | None = _UNSET,  # type: ignore[assignment]
+        acl: ToolACL | None,
         executor_factory: ExecutorFactory | None = None,
     ) -> None:
         """Register a class decorated with @tool_worker.
 
         ``acl`` (ADR-066 §4.1, ADR-061 §5) is the per-tool authorisation
-        consulted by ``_process_message`` before invoking the worker. The
-        default (no ``acl=`` kwarg) preserves the pre-v0.16 behaviour: no
-        constraint. Pass ``acl=default_acl()`` for the framework baseline
-        (``PrincipalLevel.agent``, tenant-unpinned) or a stricter
-        ``ToolACL(tenant_pinned=True, ...)`` for tenant-scoped tools.
+        consulted by ``_process_message`` before invoking the worker, and it
+        is mandatory: pass ``acl=default_acl()`` for the framework baseline
+        (``PrincipalLevel.agent``, tenant-unpinned), a stricter
+        ``ToolACL(tenant_pinned=True, ...)`` for tenant-scoped tools, or
+        ``acl=None`` to opt out explicitly. The ``acl``-less form was
+        deprecated in v0.17 and removed in v0.18 (ADR-066 §4.4).
         """
         if not hasattr(tool_cls, "name"):
             raise TypeError("Tool must be decorated with @tool_worker")
-        # ADR-066 §4.4: the no-``acl=`` form is deprecated in v0.17; the legacy
-        # path is ``register(tool_cls)`` with no policy attached (no constraint).
-        # The warning is scoped to the ``acl is _UNSET`` branch (the caller did
-        # not pass ``acl=`` at all). Passing ``acl=None`` is the explicit opt-out
-        # and does NOT warn (the caller acknowledges the policy choice).
-        if acl is _UNSET:
-            import warnings
-
-            warnings.warn(
-                (
-                    "WorkerManager.register(tool_cls) without an explicit "
-                    "acl= kwarg is deprecated and will be removed in v0.18 "
-                    "(ADR-066 §4.4). Pass acl=default_acl() for the "
-                    "framework baseline or acl=ToolACL(...) for a stricter "
-                    "policy. Pass acl=None to explicitly opt out (no "
-                    "warning)."
-                ),
-                DeprecationWarning,
-                stacklevel=2,
-            )
         self._tools[tool_cls.name] = tool_cls
         declared_timeout = getattr(tool_cls, "__tool_worker_timeout_seconds__", None)
         if declared_timeout is not None:
             self._published_timeouts[tool_cls.name] = float(declared_timeout)
-        # ``acl`` is the sentinel ``_UNSET`` when the caller omitted the kwarg
-        # (legacy, no constraint). ``acl=None`` is the EXPLICIT opt-out (ADR-066 §4.4)
-        # — also no constraint. Otherwise the value is the ``ToolACL``.
-        if acl is _UNSET or acl is None:
-            self._acls[tool_cls.name] = _UNSET
-        else:
-            self._acls[tool_cls.name] = acl
+        # ``acl=None`` is the explicit opt-out (ADR-066 §4.4): no constraint.
+        self._acls[tool_cls.name] = acl
 
         # ADR-078 §5.5: a sync ``invoke`` MUST declare how it runs. The
         # ``__tool_worker_cpu_bound__`` marker no longer buys a fall-through —
@@ -270,10 +234,7 @@ class WorkerManager:
 
     def acl_for(self, name: str) -> ToolACL | None:
         """Return a tool's ACL, or ``None`` when it has no policy."""
-        stored = self._acls.get(name)
-        if stored is _UNSET or stored is None:
-            return None
-        return stored  # type: ignore[return-value]
+        return self._acls.get(name)
 
     def get(self, name: str) -> type | None:
         """Return a registered tool class, or ``None``."""

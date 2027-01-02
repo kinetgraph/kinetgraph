@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """The SSE endpoint's wiring (ADR-065 §3.1 / §4.1).
 
-``GET /agents/{agent_id}/events`` is the event-driven replacement for
-the long-poll ``/status`` endpoint. The tests here pin what only the
+``GET /agents/{agent_id}/events`` is the event-driven path that replaced
+the long-poll ``/status`` endpoint, removed in v0.21 (ADR-065 §5.1). The
+tests here pin what only the
 HTTP layer can: the response headers, the principal binding and the
 first frame reaching the client. The poll-and-yield semantics --
 filters, idle batches, heartbeats, the ``subscribe`` and ``read``
@@ -134,29 +135,3 @@ class TestSseSubscribe:
             headers={"X-API-Key": "key-for-a1"},
         ) as r:
             assert r.status_code == 403
-
-    def test_legacy_status_endpoint_emits_deprecation_warning(self):
-        """The legacy long-poll ``/status`` endpoint warns on each call.
-
-        ADR-065 §5.1 deprecated it in favour of the SSE endpoint.
-        """
-        import warnings
-
-        from fastapi.testclient import TestClient
-
-        from ._fake_log import FakeEventLog
-
-        log = FakeEventLog()
-        client = TestClient(_build_app_with_log(log))
-        with warnings.catch_warnings(record=True) as caught:
-            warnings.simplefilter("always")
-            r = client.get(
-                "/agents/agent-1/events/some-pending-id/status",
-                headers={"X-API-Key": "key-for-a1"},
-            )
-        assert r.status_code == 200
-        deprecations = [w for w in caught if issubclass(w.category, DeprecationWarning)]
-        assert deprecations, "expected DeprecationWarning"
-        msg = str(deprecations[0].message)
-        assert "/events/some-pending-id/status" in msg
-        assert "SSE" in msg or "subscribe" in msg

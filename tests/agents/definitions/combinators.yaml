@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2026 kinetgraph
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# Compatibility corpus: the Specification combinators the loader compiles.
+# See ADR-097 -- a file written today must keep loading.
+
+name: compat-combinators
+
+policy:
+  allowed_tools: []
+
+fsm:
+  component: order
+  state_field: status
+  transitions:
+    draft:
+      order.submitted:
+        to: validated
+        guard:
+          all_of:
+            - spec: amount_within_limit
+              args:
+                min_amount: 1.0
+                max_amount: 1000.0
+            - any_of:
+                - spec: order_is_free
+                - not:
+                    spec: order_is_free

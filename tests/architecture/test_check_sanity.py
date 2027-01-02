@@ -15,6 +15,7 @@ registering its non-vacuity proof in ``COVERED_CHECKS`` below.
 from __future__ import annotations
 
 import ast
+import json
 from collections import Counter
 from pathlib import Path
 
@@ -23,10 +24,13 @@ import pytest
 from scripts import design_gate
 from tests.architecture import (
     _debt,
+    test_adr_examples,
     test_agent_awareness,
+    test_changelog,
     test_debt_inventory,
     test_docs_consistency,
     test_harness_parity,
+    test_radon_baseline,
     test_task_docs,
 )
 
@@ -35,9 +39,12 @@ from tests.architecture import (
 COVERED_CHECKS: frozenset[str] = frozenset(
     {
         "test_agent_awareness.py",
+        "test_adr_examples.py",
+        "test_changelog.py",
         "test_debt_inventory.py",
         "test_docs_consistency.py",
         "test_harness_parity.py",
+        "test_radon_baseline.py",
         "test_task_docs.py",
     }
 )
@@ -196,3 +203,66 @@ def test_design_gate_catches_framework_importing_vertical(
         "src/kntgraph/core/bad_import.py",
     )
     assert any(v.rule_id == "KNT-BOUND-001" for v in violations)
+
+
+def test_changelog_catches_a_repeated_section_heading(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """test_changelog fails when [Unreleased] repeats a section heading."""
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text(
+        "## [Unreleased]\n\n### Removed\n- a\n\n### Added\n- b\n\n"
+        "### Removed\n- c\n\n## [0.1.0]\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(test_changelog, "CHANGELOG", changelog)
+    with pytest.raises(AssertionError, match="Removed"):
+        test_changelog.test_unreleased_has_one_section_per_kind()
+
+
+def test_changelog_catches_a_removed_symbol_under_added(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """test_changelog fails when an Added entry names a removed symbol."""
+    changelog = tmp_path / "CHANGELOG.md"
+    changelog.write_text(
+        "## [Unreleased]\n\n### Added\n- every tool in `RoleSpec.allowed_tools`\n\n"
+        "## [0.1.0]\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(test_changelog, "CHANGELOG", changelog)
+    with pytest.raises(AssertionError, match="RoleSpec"):
+        test_changelog.test_added_entries_name_no_removed_symbol()
+
+
+def test_adr_examples_catches_a_removed_symbol_in_a_block(tmp_path: Path) -> None:
+    """test_adr_examples fails when an ADR's example builds a removed symbol."""
+    adr = tmp_path / "ADR-999-Synthetic.md"
+    adr.write_text("```python\npolicy = RoleSpec(persona='x')\n```\n", encoding="utf-8")
+
+    with pytest.raises(AssertionError, match="RoleSpec"):
+        test_adr_examples.test_adr_example_code_names_no_removed_symbol(adr)
+
+
+def test_radon_baseline_catches_an_orphan_key(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """test_radon_baseline fails when a key names a symbol that is gone."""
+    (tmp_path / "mod.py").write_text(
+        "def kept() -> None:\n    pass\n", encoding="utf-8"
+    )
+    baseline = tmp_path / ".radon-baseline.json"
+    baseline.write_text(
+        json.dumps({"cc": {"mod.py:function:gone": {"complexity": 3}}, "mi": {}}),
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(test_radon_baseline, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(test_radon_baseline, "BASELINE", baseline)
+    with pytest.raises(AssertionError, match="gone"):
+        test_radon_baseline.test_radon_baseline_has_no_orphan_key()

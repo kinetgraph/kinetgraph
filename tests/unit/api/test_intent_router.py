@@ -316,7 +316,6 @@ class TestAccepted:
         body = r.json()
         assert body["status"] == "accepted"
         assert "event_id" in body
-        assert body["status_url"].endswith(f"/events/{body['event_id']}/status")
         # EventLog has the event.
         assert len(log.events) == 1
         e = log.events[0]
@@ -455,87 +454,6 @@ def _terminal_event(
     )
 
 
-@pytest.mark.filterwarnings(
-    "ignore:GET /agents/.*/status is deprecated.*:DeprecationWarning",
-    reason="TestStatus exercises the deprecated long-poll endpoint (kept "
-    "for one minor cycle per ADR-065 §5.1); the SSE replacement "
-    "(/agents/.../events?causation_id=...) is exercised separately.",
-)
-class TestStatus:
-    def test_pending_when_no_terminal_event(self):
-        log = FakeEventLog()
-        client = _build_app(log=log)
-        r = client.get(
-            "/agents/agent-1/events/some-pending-id/status",
-            headers={"X-API-Key": "key-for-a1"},
-        )
-        assert r.status_code == 200
-        body = r.json()
-        assert body["status"] == "pending"
-        assert body["event_id"] == "some-pending-id"
-
-    def test_completed_when_terminal_completed(self):
-        log = FakeEventLog()
-        event_id = "evt-completed-1"
-        log.events.append(
-            _terminal_event(
-                event_type="tool.fake.echo.completed",
-                causation_id=event_id,
-                data={
-                    "request_id": event_id,
-                    "tool": "fake.echo",
-                    "result": {"echo": "hi"},
-                },
-            )
-        )
-        client = _build_app(log=log)
-        r = client.get(
-            f"/agents/agent-1/events/{event_id}/status",
-            headers={"X-API-Key": "key-for-a1"},
-        )
-        assert r.status_code == 200
-        body = r.json()
-        assert body["status"] == "completed"
-        assert body["result"] == {"echo": "hi"}
-
-    def test_failed_when_terminal_failed(self):
-        log = FakeEventLog()
-        event_id = "evt-failed-1"
-        log.events.append(
-            _terminal_event(
-                event_type="tool.fake.echo.failed",
-                causation_id=event_id,
-                data={
-                    "request_id": event_id,
-                    "tool": "fake.echo",
-                    "error": "boom",
-                },
-            )
-        )
-        client = _build_app(log=log)
-        r = client.get(
-            f"/agents/agent-1/events/{event_id}/status",
-            headers={"X-API-Key": "key-for-a1"},
-        )
-        assert r.status_code == 200
-        body = r.json()
-        assert body["status"] == "failed"
-        assert body["error"] == "boom"
-
-    def test_status_mismatched_agent_id_returns_403(self):
-        client = _build_app()
-        r = client.get(
-            "/agents/agent-2/events/whatever/status",
-            headers={"X-API-Key": "key-for-a1"},
-        )
-        assert r.status_code == 403
-
-
-# ---------------------------------------------------------------------------
-# List tools
-# ---------------------------------------------------------------------------
-
-
 class TestListTools:
     def test_returns_registered_tools(self):
         client = _build_app()
@@ -640,30 +558,32 @@ class TestFailurePaths:
         )
         assert r.status_code == 503
 
-    def test_status_ignores_a_terminal_event_of_another_request(self):
-        """A ``.completed`` event for another request leaves the status pending.
 
-        The window must be non-zero: with ``timeout_s=0`` the long-poll
-        helper returns before it reads, so the predicate never runs.
-        """
-        from kntgraph.core.event import CorrelationContext, Event
+class TestStatusEndpointRemoved:
+    """ADR-065 §5.1: the long-poll status endpoint is gone.
 
-        log = FakeEventLog()
-        log.events.append(
-            Event.domain_from(
-                agent_id="agent-1",
-                type="tool.fake.echo.completed",
-                data={"result": "ok"},
-                correlation=CorrelationContext.new(),
-                event_id="evt-other",  # type: ignore[arg-type]
-                causation_id="another-request",  # type: ignore[arg-type]
-            )
-        )
-        client = _build_app(log=log)
+    It was deprecated in v0.14 for one minor cycle; the replacement is the
+    SSE subscribe endpoint (``GET /agents/{id}/events?causation_id=...``).
+    """
+
+    def test_the_status_route_returns_404(self):
+        client = _build_app()
+
         r = client.get(
-            "/agents/agent-1/events/some-pending-id/status",
-            params={"timeout_s": 0.05},
+            "/agents/agent-1/events/some-id/status",
             headers={"X-API-Key": "key-for-a1"},
         )
-        assert r.status_code == 200
-        assert r.json()["status"] == "pending"
+
+        assert r.status_code == 404
+
+    def test_the_accepted_response_carries_no_status_url(self):
+        client = _build_app()
+
+        r = client.post(
+            "/agents/agent-1/intents",
+            headers={"X-API-Key": "key-for-a1"},
+            json={"type": "tool.invoke", "tool": "echo", "args": {"x": 1}},
+        )
+
+        assert r.status_code == 202
+        assert "status_url" not in r.json()

@@ -5,9 +5,9 @@
 """
 Kinetgraph roadmap — próximo release.
 
-Este arquivo lista o que entra em **v0.14.0** (próxima
-minor planejada após v0.13.0). Decisões de release
-mais distantes estão fora de escopo até v0.14 fechar.
+Este arquivo lista o que entra em **v0.14.0** (release
+histórico). A próxima release está descrita na seção
+**Próxima release: v0.30.0**, logo abaixo.
 
 Convenções
 ----------
@@ -31,6 +31,29 @@ crítico para esperar um cleanup.
 
 Direção: prospecção. O registro histórico está em
 `CHANGELOG.md`; tech debt operacional em `DEBT.md`.
+
+---
+
+## Próxima release: v0.30.0
+
+A próxima release é **v0.30.0**, não uma minor sequencial. O
+conjunto acumulado desde a v0.20.4 é de mudanças que quebram: a
+renomeação da política do agente, a remoção de
+`AgentDefinition.version`, o escopo obrigatório na derivação, o
+modo estrito de topologia, e três remoções de API
+(`WorkerManager.register` sem `acl=`, `PoolDeprecationWarning`,
+o endpoint long-poll de status e o helper `core.long_poll`). O
+mapa completo está em [`docs/migration.md`](docs/migration.md).
+
+Um salto de versão comunica o que aconteceu; uma minor
+sequencial comunicaria menos.
+
+**Consequência a decidir:** todo alvo de remoção declarado fica
+vencido em v0.30.0 — inclusive `kntgraph.agents.role_systems`,
+cujo alvo é v0.22.0. A remoção está autorizada pela política de
+depreciação; ela é uma tarefa separada e não entra neste branch.
+
+As seções abaixo descrevem a v0.14.0 e são históricas.
 
 ---
 

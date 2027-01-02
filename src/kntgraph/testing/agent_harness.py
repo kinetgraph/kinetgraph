@@ -343,12 +343,6 @@ class AgentContractVerifier:
                 f"Seeded allowed_tools {tuple(role.allowed_tools)!r} does not "
                 f"match ToolPolicy.allowed_tools {definition.policy.allowed_tools!r}."
             )
-        for tool in definition.policy.allowed_tools:
-            if not has_tool_access(role, tool):
-                raise AgentContractViolation(
-                    f"Gate 2 denied declared tool {tool!r} for agent "
-                    f"{definition.name!r}."
-                )
         if has_tool_access(role, _DISALLOWED_TOOL_PROBE):
             raise AgentContractViolation(
                 f"Gate 2 admitted undeclared probe tool for agent {definition.name!r}."

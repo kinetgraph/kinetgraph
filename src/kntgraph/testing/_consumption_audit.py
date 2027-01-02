@@ -17,9 +17,11 @@ from kntgraph.core.event.correlation import CorrelationContext
 from kntgraph.testing.world_builder import AgentViewBuilder, WorldBuilder, run_system
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from kntgraph.agents import AgentDefinition, AgentRuntime
-    from kntgraph.concordos.fsm import FSMConfig
     from kntgraph.core.world.component import DomainComponent
+    from kntgraph.core.world.view import AgentView
 
 __all__ = ["verify_consumption"]
 
@@ -33,18 +35,15 @@ def _fsm_config_of(definition: AgentDefinition) -> FSMConfig | None:
     return definition.fsm.config
 
 
-def _declared_states(definition: AgentDefinition) -> tuple[str, ...]:
-    """Every state the agent's FSM declares, as a transition source or target.
+def _declared_states(fsm_cfg: FSMConfig) -> tuple[str, ...]:
+    """Every state the FSM declares, as a transition source or target.
 
     Args:
-        definition: The declaration under verification.
+        fsm_cfg: The FSM's configuration.
 
     Returns:
-        The declared states, sorted. Empty when no FSM is declared.
+        The declared states, sorted. Empty when the FSM declares none.
     """
-    fsm_cfg = _fsm_config_of(definition)
-    if fsm_cfg is None:
-        return ()
     states = set(fsm_cfg.transitions)
     for state_map in fsm_cfg.transitions.values():
         states.update(transition.to for transition in state_map.values())
@@ -86,37 +85,64 @@ def _component_in_state(
         ) from exc
 
 
-def _reacts_to_port(
-    runtime: AgentRuntime,
+def _probes(
     definition: AgentDefinition,
     agent_id: str,
     port: str,
-    state: str | None,
+    fsm_cfg: FSMConfig | None,
     error_cls: type[Exception],
-) -> bool:
-    """Whether a derived system emits an event caused by ``port``.
+) -> Iterator[AgentView]:
+    """The views the audit probes for one port, lazily.
+
+    One view per declared state, so a port that only reacts from a
+    particular state is still found; a single state-less view when the
+    agent declares no FSM, or when its FSM declares no state. Laziness
+    matters: the audit stops at the first reaction, so a state whose
+    component cannot be built is only reached when no earlier state
+    reacted.
+
+    Args:
+        definition: The declaration under verification.
+        agent_id: The agent the views belong to.
+        port: The declared inbound port that triggers them.
+        fsm_cfg: The FSM's configuration, or ``None``.
+        error_cls: The violation type to raise.
+
+    Yields:
+        The views, in state order.
+
+    Raises:
+        Exception: Of ``error_cls``, when a state's component cannot be
+            built.
+    """
+    if fsm_cfg is None:
+        yield AgentViewBuilder(agent_id).with_trigger(port).build()
+        return
+    states = _declared_states(fsm_cfg)
+    if not states:
+        yield AgentViewBuilder(agent_id).with_trigger(port).build()
+        return
+    for state in states:
+        yield (
+            AgentViewBuilder(agent_id)
+            .with_trigger(port)
+            .with_component(_component_in_state(definition, fsm_cfg, state, error_cls))
+            .build()
+        )
+
+
+def _reacts(runtime: AgentRuntime, view: AgentView) -> bool:
+    """Whether a derived system emits an event caused by the view's trigger.
 
     Args:
         runtime: The derived runtime whose systems run.
-        definition: The declaration under verification.
-        agent_id: The agent the runtime is scoped to.
-        port: The declared inbound port to trigger.
-        state: The state to put the view's domain component in, or
-            ``None`` when no FSM is declared.
+        view: The probed view; its trigger is the port.
 
     Returns:
         ``True`` when at least one emitted event references the trigger
         through ``causation_id``. A refusal counts: ``fsm.transition_rejected``
         is a reaction. Silence does not.
     """
-    builder = AgentViewBuilder(agent_id).with_trigger(port)
-    if state is not None:
-        fsm_cfg = _fsm_config_of(definition)
-        if fsm_cfg is not None:
-            builder = builder.with_component(
-                _component_in_state(definition, fsm_cfg, state, error_cls)
-            )
-    view = builder.build()
     world = WorldBuilder().with_agent(view).build()
 
     for system in runtime.systems:
@@ -151,11 +177,11 @@ def verify_consumption(
     if not ports:
         return
     runtime = definition.runtime(agent_id=agent_id)
-    states: tuple[str | None, ...] = _declared_states(definition) or (None,)
+    fsm_cfg = _fsm_config_of(definition)
     for port in ports:
         if not any(
-            _reacts_to_port(runtime, definition, agent_id, port, state, error_cls)
-            for state in states
+            _reacts(runtime, view)
+            for view in _probes(definition, agent_id, port, fsm_cfg, error_cls)
         ):
             raise error_cls(
                 f"Agent {definition.name!r} declares port {port!r} that no "

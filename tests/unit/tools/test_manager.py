@@ -49,7 +49,7 @@ from kntgraph.core.event import (
 )
 from kntgraph.stream.event_log.store import EventLog
 from kntgraph.tools import WorkerManager, tool_worker
-from kntgraph.tools.executors import PoolDeprecationWarning
+from kntgraph.tools.executors import _PoolDeprecationWarning
 
 pytestmark = pytest.mark.asyncio
 
@@ -205,7 +205,7 @@ class TestLifecycle:
         )
         legacy.register(_EchoTool, acl=None)
 
-        with pytest.warns(PoolDeprecationWarning, match="removed in v0.19"):
+        with pytest.warns(_PoolDeprecationWarning, match="removed in v0.19"):
             await legacy.start()
         try:
             assert legacy._pool is not None
@@ -234,7 +234,7 @@ class TestLifecycle:
             legacy_pool=True,
         )
 
-        with pytest.warns(PoolDeprecationWarning):
+        with pytest.warns(_PoolDeprecationWarning):
             await legacy.start()
         try:
             assert legacy._pool is not None
@@ -256,7 +256,7 @@ class TestLifecycle:
         )
         legacy.register(_EchoTool, acl=None)
 
-        with pytest.warns(PoolDeprecationWarning):
+        with pytest.warns(_PoolDeprecationWarning):
             await legacy.start()
         try:
             assert legacy._pool is not None
@@ -308,7 +308,7 @@ class TestLifecycle:
         )
         legacy.register(_EchoTool, acl=None)
 
-        with pytest.warns(PoolDeprecationWarning):
+        with pytest.warns(_PoolDeprecationWarning):
             await legacy.start()
         pool = legacy._pool
         await legacy.stop()

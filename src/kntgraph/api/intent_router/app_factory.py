@@ -44,7 +44,6 @@ from ...stream.event_log import EventLog
 from ..auth import APIKeyVerifier
 from .middleware_setup import configure_middlewares
 from .routes import (
-    register_get_status,
     register_healthz,
     register_list_tools,
     register_post_intent,
@@ -134,14 +133,6 @@ def _create_app(
             Principal=Principal,
             log=log,
             worker_manager=worker_manager,
-            auth=auth,
-        )
-        register_get_status(
-            app,
-            FastAPI,
-            Depends=Depends,
-            Principal=Principal,
-            log=log,
             auth=auth,
         )
         register_sse_events(

@@ -653,8 +653,8 @@ async def main() -> None:
     # For CI without an LLM, swap this for
     # ``MockChatLlmTool`` (commented at the top
     # of the file).
-    worker_manager.register(LiteLLMToolWorker)
-    worker_manager.register(SessionRecorderTool)
+    worker_manager.register(LiteLLMToolWorker, acl=None)
+    worker_manager.register(SessionRecorderTool, acl=None)
 
     print("\nStarting Dispatcher and Worker...")
     await dispatcher.start()
