@@ -2935,11 +2935,6 @@
       "lineno": 71,
       "rank": "A"
     },
-    "src/kntgraph/core/long_poll.py:function:await_terminal_event": {
-      "complexity": 4,
-      "lineno": 61,
-      "rank": "A"
-    },
     "src/kntgraph/core/result/errors.py:class:BusinessError": {
       "complexity": 1,
       "lineno": 58,
@@ -9965,10 +9960,6 @@
     },
     "src/kntgraph/core/lifecycle.py": {
       "mi": 75.38602356187015,
-      "rank": "A"
-    },
-    "src/kntgraph/core/long_poll.py": {
-      "mi": 55.981157921531555,
       "rank": "A"
     },
     "src/kntgraph/core/result/__init__.py": {

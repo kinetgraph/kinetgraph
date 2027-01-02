@@ -22,10 +22,13 @@ import structlog
 
 from ...core.event import Event
 from ...core.event.codec import event_to_dict
-from ...core.long_poll import DEFAULT_POLL_INTERVAL_S
 from ...stream.event_log import EventLog
 
 logger = structlog.get_logger()
+
+#: How long an idle read sleeps before polling again. 100ms is fast enough
+#: for an interactive stream without spinning the event loop.
+_POLL_INTERVAL_S: float = 0.1
 
 
 #: Idle SSE connections emit a ``:heartbeat`` comment at this cadence
@@ -75,7 +78,7 @@ async def sse_event_stream(
                 agent_id=agent_id,
                 error=str(e),
             )
-            await asyncio.sleep(DEFAULT_POLL_INTERVAL_S)
+            await asyncio.sleep(_POLL_INTERVAL_S)
             continue
         if not events:
             now = asyncio.get_event_loop().time()
@@ -86,7 +89,7 @@ async def sse_event_stream(
             # returns immediately (the ``read`` fallback, an in-memory
             # log) would otherwise spin without ever suspending, so the
             # connection could not be cancelled.
-            await asyncio.sleep(DEFAULT_POLL_INTERVAL_S)
+            await asyncio.sleep(_POLL_INTERVAL_S)
             continue
         for ev in events:
             if not _keep(ev, causation_filter, class_filter):

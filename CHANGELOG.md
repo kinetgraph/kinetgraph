@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`AgentBundle`, `AgentDefinition.bundle()` and
   `AgentContractVerifier.verify_bundle_derivation`** — replaced by
   `AgentRuntime`, `runtime()` and `verify_runtime_derivation`.
+- **`kntgraph.core.long_poll` (ADR-065 §5.1).** `await_terminal_event`
+  existed for two consumers: the LLM dispatcher's long-poll, which is gone,
+  and the HTTP status endpoint, removed with it. The poll interval it
+  defined moved to the SSE loop, its only remaining user.
 - **The long-poll status endpoint (ADR-065 §5.1).** `GET
   /agents/{agent_id}/events/{event_id}/status` was deprecated in v0.14 for
   one minor cycle; the replacement is the SSE subscribe endpoint (`GET
