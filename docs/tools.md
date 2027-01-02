@@ -18,7 +18,7 @@ I/O diretamente.
 > **não traz Tools concretas**. Essas vivem em pacotes
 > adicionais:
 >
-> - [fmh_agents](../../fmh_agents/) — `LiteLLMTool`,
+> - `fmh_agents` (pacote externo) — `LiteLLMTool`,
 >   `CachingLLMTransport`, Roles semânticas.
 > - Pacotes externos hipotéticos — `fmh_crm_hubspot`,
 >   `fmh_bank_itau`, etc.
@@ -26,7 +26,7 @@ I/O diretamente.
 > Aplicações que não precisam de LLM/CRM/ERP podem
 > implementar Tools próprias e registrar direto no
 > `WorkerManager` deste framework. Veja
-> [ADR-009](../../fmh_agents/ADRs/ADR-009-Tool-Tiers.md)
+> [ADR-009](../ADRs/ADR-009-Tool-Tiers.md)
 > para a convenção **opcional** de tipos de Tool
 > (Tipo A — transporte, Tipo B — capability, Tipo C —
 > domínio).
@@ -436,12 +436,11 @@ tools que falam HTTP, use `httpx.MockTransport` ou
 - [checkpoints.md](./checkpoints.md) — `idempotency_key` em tools
   e checkpoints duráveis do dispatcher.
 - [ADR-004 §2.3: Tools são Protocol no core](../ADRs/ADR-004-Memory-Tools-Knowledge.md#23-tools-são-protocol-no-core-com-resiliência)
-- [ADR-013](../../fmh_agents/ADRs/ADR-013-Semantic-Routing-GLiNER2.md) —
+- [ADR-013](../ADRs/ADR-013-Semantic-Routing-GLiNER2.md) —
   decisão completa do semantic routing
-- [fmh_agents](../../fmh_agents/) — pacote opcional com
-  `LiteLLMTool` e Roles
-- [ADR-009](../../fmh_agents/ADRs/ADR-009-Tool-Tiers.md) —
+- `fmh_agents` — pacote opcional com `LiteLLMTool` e Roles
+  (pacote externo)
+- [ADR-009](../ADRs/ADR-009-Tool-Tiers.md) —
   hierarquia opcional de Tools (Tipo A/B/C)
-- [Tool Protocol](../../src/fmh_backend/tools/protocol.py)
-- [Tool Invoker](../../src/fmh_backend/tools/invoker.py)
-- [Core Result (Railway)](../../src/fmh_backend/core/result.py)
+- [Tool Protocol](../src/kntgraph/tools/protocol.py)
+- [Core Result (Railway)](../src/kntgraph/core/result/)

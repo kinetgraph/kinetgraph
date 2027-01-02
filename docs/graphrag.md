@@ -624,8 +624,8 @@ FalkorDB setup instructions in tests.
 - [consolidation.md](./consolidation.md) — Redis + FalkorDB consolidation loop.
 - [ADR-004: Memory Tiers, Tools and Knowledge](../ADRs/ADR-004-Memory-Tools-Knowledge.md) — Documents sub-graph.
 - [ADR-010: Memory Tier "business"](../ADRs/ADR-010-Memory-Business-Tier.md) — Solutions sub-graph.
-- [GraphRAG retriever](../../src/kntgraph/knowledge/graphrag/retriever.py)
-- [FalkorDB projector](../../src/kntgraph/knowledge/falkordb/adapter.py)
-- [GraphPool (client)](../../src/kntgraph/infra/graph/_pool.py)
-- [Example: Documents projection](../../examples/08_falkordb_projection.py)
-- [Example: Solutions consolidation](../../examples/09_knowledge_consolidation.py)
+- [GraphRAG retriever](../src/kntgraph/knowledge/graphrag/retriever.py)
+- [FalkorDB projector](../src/kntgraph/knowledge/falkordb/adapter.py)
+- [GraphPool (client)](../src/kntgraph/infra/graph/_pool.py)
+- [Example: Documents projection](../examples/08_falkordb_projection.py)
+- [Example: Solutions consolidation](../examples/09_knowledge_consolidation.py)

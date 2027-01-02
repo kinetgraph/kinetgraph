@@ -23,9 +23,9 @@ This document covers:
 
 > **Prerequisites**
 >
-> - Familiarity with [ADR-004](./ADR-004-Memory-Tools-Knowledge.md)
+> - Familiarity with [ADR-004](../ADRs/ADR-004-Memory-Tools-Knowledge.md)
 >   (memory tiers, F8).
-> - Familiarity with [ADR-010](./ADR-010-Memory-Business-Tier.md)
+> - Familiarity with [ADR-010](../ADRs/ADR-010-Memory-Business-Tier.md)
 >   (Solutions sub-graph, PII, man-in-the-loop).
 > - Familiarity with [graphrag.md](./graphrag.md) (two
 >   FalkorDB sub-graphs).
@@ -377,7 +377,7 @@ asyncio.run(main())
 - [graphrag.md](./graphrag.md) — retrieval on the two sub-graphs
 - [embedding.md](./embedding.md) — pluggable `EmbeddingProvider`
 - [architecture.md](./architecture.md) — framework overview
-- [`Consolidator`](../../src/fmh_backend/memory/consolidation.py)
-- [`SolutionExtractor`](../../src/fmh_agents/memory/solutions/_extractor.py) (Phase 2)
-- [`SolutionPromoter`](../../src/fmh_agents/memory/solutions/_promoter.py) (Phase 2)
-- [`PiiRedactionTool`](../../src/fmh_agents/tools/pii/_tool.py) (Phase 3)
+- [`Consolidator`](../src/kntgraph/memory/consolidation.py)
+- [`SolutionExtractor`](../src/kntgraph/agents/memory/solutions/_extractor.py) (Phase 2)
+- [`SolutionPromoter`](../src/kntgraph/agents/memory/solution_promoter.py) (Phase 2)
+- [`PiiRedactionTool`](../src/kntgraph/agents/tools/pii/_tool.py) (Phase 3)
