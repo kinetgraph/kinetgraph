@@ -6,6 +6,13 @@ SPDX-License-Identifier: Apache-2.0
 
 # Semantic Routing (ADR-013)
 
+> **Arquitetura removida.** Este documento descreve o roteamento
+> sobre `kntgraph.agents.roles` (removido na v0.9.0, ADR-041) e
+> sobre `ToolRegistry`/`ToolInvoker` (removidos na v0.18, ADR-066).
+> O roteamento de tools hoje é `ToolRouter` + `WorkerManager`; o
+> mapa das quebras está em [migration.md](migration.md). O texto
+> abaixo é histórico.
+
 Roteamento semântico de intent + extração de argumentos
 para `Tool`s registradas no `ToolRegistry`, em dois
 momentos desacoplados.

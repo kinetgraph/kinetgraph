@@ -20,8 +20,10 @@ This guide covers **v0.16** — the slice that landed in
 that release: the ACL hook on ``WorkerManager``,
 ``WorkerManager.acl_for(name)``, and the
 ``Event.producer_principal_id`` schema change. The v0.17
-step (the ``DeprecationWarning``) shipped in **v0.17.0**;
-the v0.18 removal has not happened yet.
+step (the ``DeprecationWarning``) shipped in **v0.17.0** and
+the v0.18 removal shipped too: ``ToolRegistry`` is gone.
+Since v0.30 ``WorkerManager.register`` requires an explicit
+``acl=`` — see [migration.md](migration.md).
 
 ---
 

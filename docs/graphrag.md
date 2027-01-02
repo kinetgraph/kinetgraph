@@ -332,7 +332,7 @@ The `(:Problem)-[:SOLVED_BY]->(:Action)` edge (or
 and `validated_count`.
 
 `(:Tool)` is populated once on promoter boot via
-`ToolRegistry.list_tool_descriptors()` (introspection of
+`WorkerManager.list_descriptors()` (introspection of
 the `Tool` Protocol).
 
 ### 5.6 PII gate

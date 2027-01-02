@@ -25,7 +25,7 @@ I/O diretamente.
 >
 > Aplicações que não precisam de LLM/CRM/ERP podem
 > implementar Tools próprias e registrar direto no
-> `ToolRegistry` deste framework. Veja
+> `WorkerManager` deste framework. Veja
 > [ADR-009](../../fmh_agents/ADRs/ADR-009-Tool-Tiers.md)
 > para a convenção **opcional** de tipos de Tool
 > (Tipo A — transporte, Tipo B — capability, Tipo C —
@@ -33,7 +33,7 @@ I/O diretamente.
 
 Este documento cobre:
 
-1. O `Tool` Protocol e o `ToolRegistry`.
+1. O `Tool` Protocol e o registro de tools (`WorkerManager`).
 2. O fluxo via EventLog (`requested` → `completed` / `failed` / `args_invalid`).
 3. O `ToolInvoker` (helper para adapters).
 4. Como escrever uma tool real e onde plugar resiliência.
@@ -97,23 +97,20 @@ class Tool(Protocol):
 
 ---
 
-## 2. ToolRegistry
+## 2. Registro de tools — `WorkerManager`
 
-```python
-from kntgraph.tools.protocol import ToolRegistry, Tool
+> **`ToolRegistry` foi removido na v0.18** (ADR-066), junto com
+> `ToolInvoker`. O registro de tools é
+> `WorkerManager.register(tool_cls, acl=...)`, o roteamento é
+> `ToolRouter`, e a execução está em
+> [tool_execution.md](./tool_execution.md). O mapa das quebras
+> está em [migration.md](./migration.md).
 
-registry = ToolRegistry()
-registry.register(invoice_issue_tool)
-registry.register(erp_create_invoice_tool)
-
-registry.names()  # ["invoice.issue", "erp.create_invoice"]
-registry.get("invoice.issue")  # Tool
-"invoice.issue" in registry  # True
-```
-
-- Simples: `dict[str, Tool]`. Sem hot-reload nem discovery.
-- Se a aplicação tiver tools por tenant, faça um registry
-  por tenant (F9+).
+- `acl` é obrigatório: `default_acl()` para o baseline do
+  framework, um `ToolACL` mais estrito para tools por tenant, ou
+  `None` para opting out explícito.
+- `WorkerManager.names()`, `.get(name)` e `.list_descriptors()`
+  cobrem a introspecção que o `ToolRegistry` oferecia.
 
 ---
 
@@ -282,12 +279,17 @@ Regras práticas:
 
 ---
 
-## 5. `ToolInvoker` (adapter helper)
+## 5. Adapter de tools
 
-O `ToolInvoker` é o adapter de referência: lê
-`.requested`, chama a tool, escreve `.completed`/`.failed`.
-Em produção, envolva-o com circuit breaker / retry / DLQ
-(veja [resilience.md](./resilience.md)).
+> **`ToolInvoker` foi removido na v0.18** (ADR-066). O adapter
+> de referência é o `WorkerManager`: ele consome
+> `tool.<name>.requested`, despacha a tool e publica
+> `.completed`/`.failed`. A resiliência continua em
+> [resilience.md](./resilience.md) e as estratégias de
+> execução em [tool_execution.md](./tool_execution.md).
+
+O exemplo abaixo usava `ToolRegistry` e `ToolInvoker`; ambos
+não existem mais.
 
 ```python
 import redis.asyncio as aioredis

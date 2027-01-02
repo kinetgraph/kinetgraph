@@ -17,6 +17,8 @@ historical records).
 
 ## Getting started
 
+- [Migration v0.20 → v0.30](migration.md) — every
+  breaking change since v0.20.4 and what replaced it.
 - [Quick Start](quickstart.md) — 5-minute
   installation and "hello world" example.
 - [Architecture](architecture.md) — overview of
@@ -46,11 +48,11 @@ historical records).
 ## Capabilities
 
 - [Tools](tools.md) — the `Tool` Protocol,
-  `ToolRegistry`, `ToolInvoker`, idempotency.
+  `WorkerManager` registration, idempotency.
 - [SSE Subscribe](sse_subscribe.md) — the
   `GET /agents/{agent_id}/events` endpoint that
-  replaces the legacy long-poll status endpoint
-  (ADR-065 §3.1).
+  replaced the legacy long-poll status endpoint,
+  removed in v0.30 (ADR-065 §3.1).
 - [Routing](routing.md) — semantic routing
   (GLiNER2-based intent + argument extraction).
 - [Solution tier (ADR-010)](consolidation.md) —

@@ -268,7 +268,7 @@ to the DLQ. Fail-closed.
 | FalkorDB unavailable | `pump_once` logs `solution.promoter.upsert_failed`, returns 0. Tick loop unaffected. |
 | Embedding provider fails | Same pattern. Candidate goes to internal retry queue; after N attempts, to DLQ. |
 | PII tool fails | Fail-closed. Candidate does not promote. |
-| `ToolRegistry` without a `(:Tool)` node | `SolutionPromoter.ensure_tool_nodes()` is called on boot, idempotent. |
+| No `(:Tool)` node for a registered tool | `SolutionPromoter.ensure_tool_nodes()` is called on boot, idempotent. |
 | Restart mid-pump | The next `pump_once` re-processes. Idempotency via `MERGE` on FalkorDB and `event_id` on the EventLog. |
 
 ---
@@ -316,7 +316,6 @@ from kntgraph.memory.consolidation import (
     SessionManager,
     ProfileManager,
 )
-from kntgraph.tools.registry import ToolRegistry
 
 
 async def main():
@@ -324,7 +323,6 @@ async def main():
     log = EventLog(redis)
     fdb = GraphPool(host="localhost", port=16379)
     embedding = EmbeddingClient()
-    registry = ToolRegistry()
 
     # --- Redis tier (cache) ---
     sm = SessionManager(event_log=log, redis_client=redis)
