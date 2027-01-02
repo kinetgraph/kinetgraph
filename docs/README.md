@@ -53,8 +53,8 @@ historical records).
   `GET /agents/{agent_id}/events` endpoint that
   replaced the legacy long-poll status endpoint,
   removed in v0.30 (ADR-065 §3.1).
-- [Routing](routing.md) — semantic routing
-  (GLiNER2-based intent + argument extraction).
+- [Routing](routing.md) — the extraction contracts
+  (intent, arguments, entities) and where they are used.
 - [Solution tier (ADR-010)](consolidation.md) —
   tool-call re-use, PII gate, man-in-the-loop
   review.

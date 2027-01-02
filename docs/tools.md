@@ -13,8 +13,8 @@ evento, um adapter com resiliência executa a chamada e
 emite o resultado**. O sistema que pediu nunca chama
 I/O diretamente.
 
-> **Sobre Tools concretas**: o `fmh_backend` define o
-> **protocolo** de Tool e o `ToolInvoker` helper, mas
+> **Sobre Tools concretas**: o framework define o contrato
+> (`@tool_worker`) e o adapter (`WorkerManager`), mas
 > **não traz Tools concretas**. Essas vivem em pacotes
 > adicionais:
 >
@@ -33,12 +33,12 @@ I/O diretamente.
 
 Este documento cobre:
 
-1. O `Tool` Protocol e o registro de tools (`WorkerManager`).
+1. O contrato de uma tool (`@tool_worker`) e o registro (`WorkerManager`).
 2. O fluxo via EventLog (`requested` → `completed` / `failed` / `args_invalid`).
-3. O `ToolInvoker` (helper para adapters).
+3. O adapter: o consume loop do `WorkerManager`.
 4. Como escrever uma tool real e onde plugar resiliência.
-5. O hook M2 (`pre_invoke_args_extractor`) para extração
-   semântica de argumentos.
+5. A biblioteca de extração de argumentos
+   (`kntgraph.knowledge.extraction`).
 6. Como o `FalkorDBProjector` indexa tool calls.
 
 > **Pré-requisitos**
@@ -49,32 +49,45 @@ Este documento cobre:
 
 ---
 
-## 1. O `Tool` Protocol
+## 1. O contrato de uma tool
+
+Uma tool é uma classe decorada com `@tool_worker` (ADR-036) que expõe
+`invoke`. O decorator injeta `name`, `description` e `input_schema` --
+este último derivado, via Pydantic, dos parâmetros **tipados** de
+`invoke` -- e valida que `invoke` aceita `idempotency_key`:
 
 ```python
-# fmh_backend/src/fmh_backend/tools/protocol.py
-class Tool(Protocol):
-    name: str  # "invoice.issue" (provider.action)
-    description: str  # humano-legível, usado em prompts
-    input_schema: dict  # JSON-schema-like (opcional)
-    idempotent: bool = True  # ADR-075 §3.3 — safe-retry por padrão
+from kntgraph.tools import tool_worker
 
-    async def invoke(self, **kwargs) -> Result[Any, ToolError]: ...
+
+@tool_worker(name="invoice.issue", description="Emite um documento fiscal.")
+class InvoiceIssueTool:
+    def __init__(self, endpoint: str, timeout: float = 30.0) -> None:
+        self._endpoint = endpoint
+        self._timeout = timeout
+
+    async def invoke(
+        self, *, idempotency_key: str, xml_b64: str, tp_amb: int
+    ) -> Ok | Err:
+        ...
 ```
 
 - Sem estado: o framework trata a tool como opaca, lê
   `name` / `description` / `input_schema` / `idempotent`
   e chama `invoke`.
 - O retorno é `Result[Any, ToolError]`: nunca levanta
-  exceções de negócio — empacote em `Err(ToolError(...))`.
+  exceções de negócio -- empacote em `Err(ToolError(...))`.
+- `input_schema` vem da assinatura: um `invoke(**kwargs)` sem
+  anotações gera um schema vazio, e o `WorkerManager.register`
+  recusa uma classe sem o decorator.
 - Idempotência:
-  - **Por chamada** — toda tool recebe `idempotency_key`
+  - **Por chamada** -- toda tool recebe `idempotency_key`
     (igual ao `event_id` do `tool.<name>.requested`). Tools
     naturalmente idempotentes podem ignorar; tools com
     side-effect não-idempotente (PIX, TED, mutação de
     arquivo fora de transação) **devem** deduplicar por
     essa chave. Detalhes em `docs/checkpoints.md`.
-  - **Por ferramenta** — `Tool.idempotent: bool = True`
+  - **Por ferramenta** -- `idempotent=True` no decorator
     (ADR-075 §3.3) declara se o framework pode re-dispatchar
     a tool em caminhos de recuperação (TTL sweeper, reaper).
     Default `True`; opt-out explícito para side-effects não
@@ -97,28 +110,36 @@ class Tool(Protocol):
 
 ---
 
-## 2. Registro de tools — `WorkerManager`
+## 2. Registro e roteamento
 
-> **`ToolRegistry` foi removido na v0.18** (ADR-066), junto com
-> `ToolInvoker`. O registro de tools é
-> `WorkerManager.register(tool_cls, acl=...)`, o roteamento é
-> `ToolRouter`, e a execução está em
-> [tool_execution.md](./tool_execution.md). O mapa das quebras
-> está em [migration.md](./migration.md).
+O registro é o `WorkerManager`; o roteamento é o `ToolRouter`.
+`ToolRegistry` e `ToolInvoker` foram removidos na v0.18 (ADR-066) -- o
+mapa das quebras está em [migration.md](migration.md).
 
-- `acl` é obrigatório: `default_acl()` para o baseline do
-  framework, um `ToolACL` mais estrito para tools por tenant, ou
-  `None` para opting out explícito.
-- `WorkerManager.names()`, `.get(name)` e `.list_descriptors()`
-  cobrem a introspecção que o `ToolRegistry` oferecia.
+```python
+from kntgraph.tools import ToolRouter, WorkerManager
+from kntgraph.tools.acl import default_acl
 
----
+manager = WorkerManager(redis, event_log=log, key_prefix="knt")
+manager.register(InvoiceIssueTool, acl=default_acl())
+
+manager.names()  # ["invoice.issue"]
+manager.get("invoice.issue")  # a classe
+manager.list_descriptors()  # [ToolDescriptor, ...]
+```
+
+- `acl` é **obrigatório**: `default_acl()` para o baseline do framework,
+  um `ToolACL` mais estrito para tools por tenant, ou `None` para opting
+  out explícito (que é o que omitir o kwarg significava antes da v0.30).
+- `ToolRouter(redis, key_prefix=..., dedup=True)` encaminha cada
+  `tool.<name>.requested` para a fila `knt:tools:<name>:queue`, onde o
+  `WorkerManager` a consome.
 
 ## 3. O fluxo via EventLog
 
 ```
 +---------------------+       +---------------------+
-| Sistema (puro)      |       | Adapter (ToolInvoker|
+| Sistema (puro)      |       | Adapter (WorkerMgr) |
 | World → list[Event] |       |  + circuit breaker) |
 +----------+----------+       +----------+----------+
            |                             |
@@ -145,7 +166,7 @@ Convenção de `event_type` (helper `ToolEventType`):
 | Sistema pede | `tool.<name>.requested` |
 | Tool retornou Ok | `tool.<name>.completed` |
 | Tool retornou Err | `tool.<name>.failed` |
-| Args inválidos (M2 hook) | `tool.<name>.args_invalid` |
+| Args inválidos (convenção) | `tool.<name>.args_invalid` |
 
 O `data` do evento `.completed`:
 
@@ -169,28 +190,15 @@ O `data` do `.failed`:
 }
 ```
 
-### `.args_invalid` (M2 hook)
+### `.args_invalid`
 
-Emitido pelo `ToolInvoker` quando o hook
-`pre_invoke_args_extractor` está configurado e os args
-merged (do chamador + do extractor) não validam contra
-`tool.input_schema`. A Tool **não** é invocada — o
-evento vai para a DLQ.
-
-```python
-{
-    "request_id": "<event_id do .requested>",
-    "tool": "<name>",
-    "reason": "missing required: ['valor']; type mismatches: [...]",
-    "missing": ["valor"],
-    "type_mismatches": [{"field": "valor", "expected": "number", "got": "str"}],
-    "unexpected": ["junk"],
-    "latency_ms": 1.2,  # opcional
-}
-```
-
-Detalhe completo em
-[routing.md §3](./routing.md#momento-2--argument-extraction).
+O `event_type` existe como convenção (`ToolEventType.args_invalid`), mas
+**o framework não o emite**: quem o produzia era o hook do `ToolInvoker`,
+removido na v0.18. Hoje uma tool que rejeita os próprios argumentos
+retorna `Err(ToolError(...))` e o `WorkerManager` publica
+`tool.<name>.failed`. Uma aplicação que queira o evento separado valida
+os args antes de emitir o `tool.<name>.requested` e publica
+`tool.<name>.args_invalid` por conta própria.
 
 ### Idempotência
 
@@ -204,7 +212,9 @@ Detalhe completo em
 
 O EventLog cobre dedup **dentro do Redis**. Mas side effects
 externos (PIX, HTTP, DB) ficam de fora. Para esses, o
-`ToolInvoker` injeta uma chave estável em **toda** chamada:
+`WorkerManager` passa `idempotency_key` -- o `event_id` do
+`.requested` -- em **toda** chamada, e o decorator exige que
+`invoke` a aceite:
 
 ```python
 async def invoke(self, *, idempotency_key: str, **kwargs):
@@ -229,28 +239,21 @@ para a discussão completa e exemplos de implementação
 ```python
 import httpx
 from kntgraph.core.result import Ok, Err, ToolError
-from kntgraph.tools.protocol import Tool
+from kntgraph.tools import tool_worker
 
 
+@tool_worker(
+    name="invoice.issue",
+    description="Emite um documento fiscal via serviço externo.",
+)
 class InvoiceIssueTool:
-    name = "invoice.issue"
-    description = "Emite um documento fiscal via serviço externo."
-    input_schema = {
-        "type": "object",
-        "required": ["xml_b64", "tp_amb"],
-        "properties": {
-            "xml_b64": {"type": "string"},
-            "tp_amb": {"type": "integer", "enum": [1, 2]},
-        },
-    }
-
     def __init__(self, endpoint: str, timeout: float = 30.0):
         self._endpoint = endpoint
         self._timeout = timeout
 
-    async def invoke(self, **kwargs) -> Ok | Err:
-        xml_b64 = kwargs.get("xml_b64")
-        tp_amb = kwargs.get("tp_amb")
+    async def invoke(
+        self, *, idempotency_key: str, xml_b64: str, tp_amb: int
+    ) -> Ok | Err:
         if not xml_b64 or tp_amb not in (1, 2):
             return Err(ToolError("invalid_args"))
         try:
@@ -279,132 +282,43 @@ Regras práticas:
 
 ---
 
-## 5. Adapter de tools
+## 5. O adapter: `WorkerManager`
 
-> **`ToolInvoker` foi removido na v0.18** (ADR-066). O adapter
-> de referência é o `WorkerManager`: ele consome
-> `tool.<name>.requested`, despacha a tool e publica
-> `.completed`/`.failed`. A resiliência continua em
-> [resilience.md](./resilience.md) e as estratégias de
-> execução em [tool_execution.md](./tool_execution.md).
-
-O exemplo abaixo usava `ToolRegistry` e `ToolInvoker`; ambos
-não existem mais.
+O `WorkerManager` **é** o adapter. `start()` cria o consumer group de
+cada tool registrada e sobe um consume loop e um reaper loop por tool;
+cada `tool.<name>.requested` é despachado pela estratégia de execução
+declarada (veja [tool_execution.md](tool_execution.md)) e publica
+`tool.<name>.completed` / `.failed`. O gate 1 (ACL) roda no despacho.
 
 ```python
-import redis.asyncio as aioredis
-from kntgraph.stream.event_log import EventLog
-from kntgraph.tools.protocol import ToolRegistry
-from kntgraph.tools.invoker import ToolInvoker
+manager = WorkerManager(redis, event_log=log)
+manager.register(InvoiceIssueTool, acl=default_acl())
 
-redis = aioredis.from_url("redis://localhost:6379")
-log = EventLog(redis)
-
-registry = ToolRegistry()
-registry.register(InvoiceIssueTool(endpoint="https://..."))
-
-invoker = ToolInvoker(log=log, registry=registry)
-
-
-# Loop do adapter (em produção: scheduler / daemon)
-async def adapter_loop():
-    while True:
-        handled = await invoker.run_once(agent_id="nf-001")
-        if handled == 0:
-            await asyncio.sleep(0.1)
+await manager.start()   # consome as filas de cada tool
+...
+await manager.stop()
 ```
 
-### `handle_request_event` (avançado)
+`ToolInvoker` foi removido na v0.18: o laço de adapter que o exemplo
+antigo mostrava é o consume loop do manager.
 
-Se você precisa de mais controle (ex: agrupar requests,
-debouncing), chame `handle_request_event(request)`
-diretamente. Ele retorna `Ok(Event)` (response event) ou
-`Err(Exception)`.
+## 6. Extração de argumentos
 
-```python
-result = await invoker.handle_request_event(request_event)
-if result.is_ok():
-    print("respondeu com:", result.unwrap().event_id)
-else:
-    print("falhou ao emitir response:", result.err_value())
-```
+O hook `pre_invoke_args_extractor` do `ToolInvoker` não existe mais. A
+extração é uma biblioteca em `kntgraph.knowledge.extraction`: os
+contratos são `ArgumentExtractor`, `IntentClassifier` e
+`EntityExtractor`, com implementações regex (sem dependências) e GLiNER2
+(opt-in, extra `kntgraph[gliner]`), e o subpacote `argument` traz
+`SchemaArgumentExtractor`, `FieldFinder`, `walk_schema` e `coerce`.
 
----
-
-## 6. Argument extraction (M2 hook, ADR-013)
-
-O `ToolInvoker` aceita um hook opcional
-`pre_invoke_args_extractor` que preenche `args` a partir
-do texto do request antes de invocar a Tool. É a peça
-M2 do [routing semântico](./routing.md) — Momento 1
-(classificar intent) emite o `tool.{name}.requested`;
-Momento 2 (este hook) extrai os slots do
-`input_schema` da tool.
-
-```python
-from kntgraph.tools.invoker import ToolInvoker
-from kntgraph.knowledge.extraction import GlinerArgumentExtractor
-
-extractor = GlinerArgumentExtractor(registry, model_name="gliner2-base")
-
-
-async def hook(text: str, tool_name: str):
-    return await extractor.extract(text, tool_name)
-
-
-invoker = ToolInvoker(
-    log=log,
-    registry=registry,
-    pre_invoke_args_extractor=hook,
-)
-```
-
-**Contrato do hook:**
-
-```python
-PreInvokeArgsExtractor = Callable[
-    [str, str],  # (text, tool_name)
-    Awaitable[Result[ArgExtraction, ToolError]],
-]
-```
-
-**Comportamento:**
-
-- `caller_args` no request (`data.args`) **vence** o
-  extractor. O extractor preenche os buracos.
-- `data.text` é strippado do payload antes de invocar
-  (o Tool não o declara).
-- O dict merged é validado contra `tool.input_schema`
-  (V1 subset: required + tipos primitivos). Em falha →
-  `tool.{name}.args_invalid` (Tool não invocada).
-- Sem hook: comportamento legacy + bônus de validação.
-- Sem `data.text` no request: hook não é chamado;
-  valida `caller_args` direto.
-
-**Backends plugáveis:**
-
-| Backend | Quando usar |
-|---|---|
-| `RegexFieldFinder` (sem GLiNER2) | CNPJ/CPF/data/email/money conhecidos |
-| `GlinerFieldFinder` (opt-in) | Campos arbitrários, zero-shot |
-| `FieldFinder` custom | LLMs, RAG, etc. |
-
-**Não use M2 para:**
-
-- Boolean decisions ("o usuário quer ativar X?") — M2
-  só lida com escalares. V2 adiciona boolean/array.
-- Listas de objetos aninhados ("itens da NF-e") — fora
-  do escopo V1.
-
-Detalhe, contratos, edge cases, performance, e exemplo
-end-to-end em [routing.md](./routing.md#momento-2--argument-extraction).
-
----
+A aplicação compõe a extração **antes** de emitir o
+`tool.<name>.requested`; o framework não injeta nada no caminho da tool.
+O contrato e os backends estão em [routing.md](routing.md).
 
 ## 7. Resiliência
 
-O `ToolInvoker` **não** traz circuit breaker ou retry
-embutidos — é um helper. Em produção:
+O `WorkerManager` traz retry (`retries` no decorator, default 3) e o
+reaper de requests expirados; **não** traz circuit breaker. Em produção:
 
 1. Envolva `tool.invoke(**kwargs)` com o circuit breaker do
    `fmh_backend.resilience` (veja [resilience.md](./resilience.md)).
