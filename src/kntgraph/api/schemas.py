@@ -109,8 +109,9 @@ class IntentRequest(BaseModel):
 
 class IntentResponse(BaseModel):
     """
-    The 202 Accepted response. The client polls
-    `status_url` for the terminal outcome.
+    The 202 Accepted response. The client subscribes to
+    `GET /agents/{id}/events?causation_id=<event_id>`
+    (SSE) for the terminal outcome.
     """
 
     event_id: str = Field(
@@ -123,35 +124,6 @@ class IntentResponse(BaseModel):
         )
     )
     status: Literal["accepted"] = "accepted"
-    status_url: str = Field(
-        description=(
-            "GET endpoint that long-polls the EventLog "
-            "for the terminal event (`.completed` or "
-            "`.failed`) with `causation_id == event_id`."
-        )
-    )
-
-
-class StatusResponse(BaseModel):
-    """
-    Outcome of a previously-accepted intent.
-
-    `pending` — no terminal event yet. The router is
-    blocking on the EventLog; the client should keep
-    polling (or use SSE in a future ADR).
-
-    `completed` / `failed` — terminal. The `result` /
-    `error` is the same payload that the Tool/Roles
-    published.
-
-    `rejected` — the router rejected the request AFTER
-    emitting the event (rare race; see ADR-012 §2.3).
-    """
-
-    status: Literal["pending", "completed", "failed", "rejected"]
-    event_id: str
-    result: Any | None = None
-    error: str | None = None
 
 
 class RejectionResponse(BaseModel):

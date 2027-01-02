@@ -33,8 +33,7 @@ split across the `intent_router` subpackage:
     boundary and the route composition).
   - `intent_router.routes`         — `register_healthz`
     / `register_list_tools` /
-    `register_post_intent` /
-    `register_get_status`.
+    `register_post_intent`.
   - `intent_router.middleware_setup`— `configure_middlewares`
     (B4 + B5).
   - `intent_router.helpers`        — pure utilities

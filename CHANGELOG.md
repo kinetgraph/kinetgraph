@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`AgentBundle`, `AgentDefinition.bundle()` and
   `AgentContractVerifier.verify_bundle_derivation`** — replaced by
   `AgentRuntime`, `runtime()` and `verify_runtime_derivation`.
+- **The long-poll status endpoint (ADR-065 §5.1).** `GET
+  /agents/{agent_id}/events/{event_id}/status` was deprecated in v0.14 for
+  one minor cycle; the replacement is the SSE subscribe endpoint (`GET
+  /agents/{agent_id}/events?causation_id=<event_id>`). The 202 response no
+  longer carries `status_url`, which pointed at it.
 - **`PoolDeprecationWarning` (ADR-078).** The symbol was kept until v0.20
   so downstream `warnings.filterwarnings` policies could detect the pool
   deprecation. The warning itself continues under a private category while
