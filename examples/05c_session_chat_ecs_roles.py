@@ -422,8 +422,8 @@ async def main() -> None:
         redis=redis_client,
         event_log=event_log,
     )
-    worker_manager.register(LiteLLMToolWorker)
-    worker_manager.register(SessionRecorderTool)
+    worker_manager.register(LiteLLMToolWorker, acl=None)
+    worker_manager.register(SessionRecorderTool, acl=None)
 
     print("\nStarting Dispatcher and Worker...")
     await dispatcher.start()

@@ -192,7 +192,7 @@ async def main():
         redis=redis_client,
         event_log=event_log,
     )
-    worker_manager.register(WeatherTool)
+    worker_manager.register(WeatherTool, acl=None)
 
     print("\nStarting Dispatcher and Worker...")
     await dispatcher.start()

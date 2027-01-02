@@ -94,7 +94,7 @@ def build_monolith():
 
     # Register Tools to Worker Manager
     for tool in get_weather_tools():
-        worker_manager.register(type(tool))
+        worker_manager.register(type(tool), acl=None)
 
     # Configure API Gateway (Intent Router).
     # Tools register exclusively via ``worker_manager``

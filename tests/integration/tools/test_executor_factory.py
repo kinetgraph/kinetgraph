@@ -75,7 +75,7 @@ async def test_register_accepts_executor_factory_kwarg(clean_redis):
     def _factory(*_args: Any, **_kwargs: Any) -> Any:
         return None
 
-    manager.register(MathDoublerTool, executor_factory=_factory)
+    manager.register(MathDoublerTool, acl=None, executor_factory=_factory)
 
     # No exception raised — that's the assertion.
 
@@ -105,7 +105,7 @@ async def test_factory_receives_sync_fn_idempotency_key_and_params(
         # Drive the real sync_fn so the tool actually runs.
         return sync_fn(MathDoublerTool, idempotency_key, tool_params)
 
-    manager.register(MathDoublerTool, executor_factory=factory)
+    manager.register(MathDoublerTool, acl=None, executor_factory=factory)
 
     request_event = Event.create(
         event_type="tool.requested",
@@ -150,7 +150,7 @@ async def test_factory_result_ok_emits_completed_event(clean_redis):
     async def factory(sync_fn, idempotency_key, tool_params):
         return ToolResult.ok({"from_factory": True})
 
-    manager.register(MathDoublerTool, executor_factory=factory)
+    manager.register(MathDoublerTool, acl=None, executor_factory=factory)
 
     request_event = Event.create(
         event_type="tool.requested",
@@ -197,7 +197,7 @@ async def test_factory_result_err_emits_failed_event(clean_redis):
     async def factory(sync_fn, idempotency_key, tool_params):
         return ToolResult.err("factory said no")
 
-    manager.register(MathDoublerTool, executor_factory=factory)
+    manager.register(MathDoublerTool, acl=None, executor_factory=factory)
 
     request_event = Event.create(
         event_type="tool.requested",
@@ -249,7 +249,7 @@ async def test_factory_exception_routes_to_hard_crash(clean_redis):
     async def factory(sync_fn, idempotency_key, tool_params):
         raise RuntimeError("factory exploded")
 
-    manager.register(MathDoublerTool, executor_factory=factory)
+    manager.register(MathDoublerTool, acl=None, executor_factory=factory)
 
     request_event = Event.create(
         event_type="tool.requested",

@@ -84,7 +84,7 @@ async def test_worker_manager_happy_path(clean_redis):
     log = EventLog(adapter)
 
     manager = WorkerManager(clean_redis, event_log=log)
-    manager.register(MathDoublerTool)
+    manager.register(MathDoublerTool, acl=None)
 
     # 2. Push a tool.requested event directly to the global tool queue
     # In production, the Router/Dispatcher does this Fan-Out.
@@ -232,7 +232,7 @@ async def test_worker_manager_railway_error(clean_redis):
     log = EventLog(adapter)
 
     manager = WorkerManager(clean_redis, event_log=log)
-    manager.register(MathDoublerTool)
+    manager.register(MathDoublerTool, acl=None)
 
     request_event = Event.create(
         event_type="tool.requested",

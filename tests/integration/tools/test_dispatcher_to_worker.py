@@ -197,7 +197,7 @@ async def test_dispatcher_to_worker_end_to_end(clean_redis) -> None:
     dispatcher.track_agent(agent_id)
 
     worker_manager = WorkerManager(clean_redis, event_log=log)
-    worker_manager.register(WeatherTool)
+    worker_manager.register(WeatherTool, acl=None)
 
     try:
         # Trigger the flow by appending a user intent

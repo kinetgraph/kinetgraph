@@ -28,6 +28,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`AgentBundle`, `AgentDefinition.bundle()` and
   `AgentContractVerifier.verify_bundle_derivation`** — replaced by
   `AgentRuntime`, `runtime()` and `verify_runtime_derivation`.
+- **The `acl`-less `WorkerManager.register` form (ADR-066 §4.4).** The
+  deprecation promised removal in v0.18. `acl` is now a required keyword:
+  pass `acl=default_acl()` for the framework baseline, `acl=ToolACL(...)`
+  for a stricter policy, or `acl=None` to opt out explicitly -- which is
+  what omitting the kwarg used to mean.
 - **`role_event_type`, `match_persona` and `RoleSpec.persona`.** The role
   event carried a persona and instructions that gate 2 never read, and
   `RoleProjection` reads no event.
