@@ -35,6 +35,11 @@
       "lineno": 66,
       "rank": "A"
     },
+    "src/kntgraph/agents/_definition.py:class:ToolPolicy": {
+      "complexity": 2,
+      "lineno": 148,
+      "rank": "A"
+    },
     "src/kntgraph/agents/_definition.py:function:_fsm_config_of": {
       "complexity": 3,
       "lineno": 131,
@@ -268,6 +273,11 @@
     "src/kntgraph/agents/_runtime.py:function:derive_runtime": {
       "complexity": 5,
       "lineno": 55,
+      "rank": "A"
+    },
+    "src/kntgraph/agents/_runtime_model.py:class:AgentRuntime": {
+      "complexity": 1,
+      "lineno": 24,
       "rank": "A"
     },
     "src/kntgraph/agents/config/llm.py:class:CostBudget": {
@@ -9554,6 +9564,10 @@
     },
     "src/kntgraph/agents/_runtime.py": {
       "mi": 88.8641531829246,
+      "rank": "A"
+    },
+    "src/kntgraph/agents/_runtime_model.py": {
+      "mi": 100.0,
       "rank": "A"
     },
     "src/kntgraph/agents/config/__init__.py": {
