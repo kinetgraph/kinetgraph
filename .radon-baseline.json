@@ -1275,11 +1275,6 @@
       "lineno": 356,
       "rank": "A"
     },
-    "src/kntgraph/api/intent_router/routes.py:function:register_get_status": {
-      "complexity": 1,
-      "lineno": 490,
-      "rank": "A"
-    },
     "src/kntgraph/api/intent_router/routes.py:function:register_healthz": {
       "complexity": 1,
       "lineno": 93,
@@ -1333,11 +1328,6 @@
     "src/kntgraph/api/schemas.py:class:RejectionResponse": {
       "complexity": 1,
       "lineno": 157,
-      "rank": "A"
-    },
-    "src/kntgraph/api/schemas.py:class:StatusResponse": {
-      "complexity": 1,
-      "lineno": 135,
       "rank": "A"
     },
     "src/kntgraph/api/schemas.py:class:ToolDescriptor": {
@@ -9128,11 +9118,6 @@
     "src/kntgraph/tools/executors.py:class:AsyncInProcFactory": {
       "complexity": 2,
       "lineno": 149,
-      "rank": "A"
-    },
-    "src/kntgraph/tools/executors.py:class:PoolDeprecationWarning": {
-      "complexity": 1,
-      "lineno": 75,
       "rank": "A"
     },
     "src/kntgraph/tools/executors.py:class:ProcessPoolFactory": {
