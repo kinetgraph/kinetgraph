@@ -147,42 +147,6 @@
       "line": 0
     },
     {
-      "path": "docs/consolidation.md",
-      "kind": "broken-doc-link",
-      "detail": "../../src/fmh_agents/memory/solutions/_extractor.py",
-      "line": 0
-    },
-    {
-      "path": "docs/consolidation.md",
-      "kind": "broken-doc-link",
-      "detail": "../../src/fmh_agents/memory/solutions/_promoter.py",
-      "line": 0
-    },
-    {
-      "path": "docs/consolidation.md",
-      "kind": "broken-doc-link",
-      "detail": "../../src/fmh_agents/tools/pii/_tool.py",
-      "line": 0
-    },
-    {
-      "path": "docs/consolidation.md",
-      "kind": "broken-doc-link",
-      "detail": "../../src/fmh_backend/memory/consolidation.py",
-      "line": 0
-    },
-    {
-      "path": "docs/consolidation.md",
-      "kind": "broken-doc-link",
-      "detail": "./ADR-004-Memory-Tools-Knowledge.md",
-      "line": 0
-    },
-    {
-      "path": "docs/consolidation.md",
-      "kind": "broken-doc-link",
-      "detail": "./ADR-010-Memory-Business-Tier.md",
-      "line": 0
-    },
-    {
       "path": "docs/dead_letter_queue.md",
       "kind": "broken-doc-link",
       "detail": "circuit_breaker.md",
@@ -258,36 +222,6 @@
       "path": "docs/event_sourcing.md",
       "kind": "broken-doc-link",
       "detail": "world.md",
-      "line": 0
-    },
-    {
-      "path": "docs/graphrag.md",
-      "kind": "broken-doc-link",
-      "detail": "../../examples/08_falkordb_projection.py",
-      "line": 0
-    },
-    {
-      "path": "docs/graphrag.md",
-      "kind": "broken-doc-link",
-      "detail": "../../examples/09_knowledge_consolidation.py",
-      "line": 0
-    },
-    {
-      "path": "docs/graphrag.md",
-      "kind": "broken-doc-link",
-      "detail": "../../src/kntgraph/infra/graph/_pool.py",
-      "line": 0
-    },
-    {
-      "path": "docs/graphrag.md",
-      "kind": "broken-doc-link",
-      "detail": "../../src/kntgraph/knowledge/falkordb/adapter.py",
-      "line": 0
-    },
-    {
-      "path": "docs/graphrag.md",
-      "kind": "broken-doc-link",
-      "detail": "../../src/kntgraph/knowledge/graphrag/retriever.py",
       "line": 0
     },
     {
@@ -369,30 +303,6 @@
       "line": 0
     },
     {
-      "path": "docs/routing.md",
-      "kind": "broken-doc-link",
-      "detail": "../fmh_agents/ADRs/ADR-006-Tool-Role-Separation.md",
-      "line": 0
-    },
-    {
-      "path": "docs/routing.md",
-      "kind": "broken-doc-link",
-      "detail": "../fmh_agents/ADRs/ADR-013-Semantic-Routing-GLiNER2.md",
-      "line": 0
-    },
-    {
-      "path": "docs/routing.md",
-      "kind": "broken-doc-link",
-      "detail": "../fmh_backend/ADRs/ADR-010-Memory-Business-Tier.md",
-      "line": 0
-    },
-    {
-      "path": "docs/routing.md",
-      "kind": "broken-doc-link",
-      "detail": "../fmh_backend/ADRs/ADR-012-IntentRouter-HTTP-Gateway.md",
-      "line": 0
-    },
-    {
       "path": "docs/security/README.md",
       "kind": "broken-doc-link",
       "detail": "../../../NEXT_STEPS.md",
@@ -426,54 +336,6 @@
       "path": "docs/security/README.md",
       "kind": "broken-doc-link",
       "detail": "../ADRs/ADR-060-fmh-office-v2-pillars.md",
-      "line": 0
-    },
-    {
-      "path": "docs/tools.md",
-      "kind": "broken-doc-link",
-      "detail": "../../fmh_agents/",
-      "line": 0
-    },
-    {
-      "path": "docs/tools.md",
-      "kind": "broken-doc-link",
-      "detail": "../../fmh_agents/",
-      "line": 0
-    },
-    {
-      "path": "docs/tools.md",
-      "kind": "broken-doc-link",
-      "detail": "../../fmh_agents/ADRs/ADR-009-Tool-Tiers.md",
-      "line": 0
-    },
-    {
-      "path": "docs/tools.md",
-      "kind": "broken-doc-link",
-      "detail": "../../fmh_agents/ADRs/ADR-009-Tool-Tiers.md",
-      "line": 0
-    },
-    {
-      "path": "docs/tools.md",
-      "kind": "broken-doc-link",
-      "detail": "../../fmh_agents/ADRs/ADR-013-Semantic-Routing-GLiNER2.md",
-      "line": 0
-    },
-    {
-      "path": "docs/tools.md",
-      "kind": "broken-doc-link",
-      "detail": "../../src/fmh_backend/core/result.py",
-      "line": 0
-    },
-    {
-      "path": "docs/tools.md",
-      "kind": "broken-doc-link",
-      "detail": "../../src/fmh_backend/tools/invoker.py",
-      "line": 0
-    },
-    {
-      "path": "docs/tools.md",
-      "kind": "broken-doc-link",
-      "detail": "../../src/fmh_backend/tools/protocol.py",
       "line": 0
     },
     {
@@ -1302,7 +1164,7 @@
       "path": "src/kntgraph/runner/reactive.py",
       "kind": "broad-except",
       "detail": "Exception",
-      "line": 759
+      "line": 677
     },
     {
       "path": "src/kntgraph/runner/reactive_extensions.py",
@@ -1390,33 +1252,27 @@
     },
     {
       "path": "src/kntgraph/tools/manager.py",
-      "kind": "bare-object",
-      "detail": "object",
-      "line": 73
+      "kind": "broad-except",
+      "detail": "Exception",
+      "line": 618
     },
     {
       "path": "src/kntgraph/tools/manager.py",
       "kind": "broad-except",
       "detail": "Exception",
-      "line": 657
+      "line": 440
     },
     {
       "path": "src/kntgraph/tools/manager.py",
       "kind": "broad-except",
       "detail": "Exception",
-      "line": 479
+      "line": 533
     },
     {
       "path": "src/kntgraph/tools/manager.py",
       "kind": "broad-except",
       "detail": "Exception",
-      "line": 572
-    },
-    {
-      "path": "src/kntgraph/tools/manager.py",
-      "kind": "broad-except",
-      "detail": "Exception",
-      "line": 697
+      "line": 658
     },
     {
       "path": "src/kntgraph/tools/protocol.py",
