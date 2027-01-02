@@ -8,10 +8,10 @@ were the least exercised code in the testing tier: the error a developer
 reads when a declaration is wrong had no test pinning the condition that
 raises it, nor the message it carries.
 
-One branch stays uncovered on purpose. ``verify_role_roundtrip``'s "Gate 2
-denied a declared tool" cannot fire: ``has_tool_access`` is membership in
-``RoleComponent.allowed_tools``, and the check right above it already
-requires that list to equal the declared policy.
+The round-trip's "Gate 2 denied a declared tool" check used to sit here as
+an unreachable branch: ``has_tool_access`` is membership in
+``RoleComponent.allowed_tools``, and the check above it already requires
+that list to equal the declared policy. It is gone.
 """
 
 from __future__ import annotations
