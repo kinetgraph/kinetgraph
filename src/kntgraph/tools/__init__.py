@@ -93,7 +93,6 @@ from .arg_validation import SchemaValidationError, validate_args
 from .descriptors import ToolDescriptor
 from .executors import (
     AsyncInProcFactory,
-    PoolDeprecationWarning,
     ProcessPoolFactory,
     WorkerStrategyError,
     default_factory_for,
@@ -142,7 +141,6 @@ __all__ = [
     "LLMResponse",
     "LLMTransport",
     "LLMUsage",
-    "PoolDeprecationWarning",
     "ProcessPoolFactory",
     "SchemaValidationError",
     "Tool",

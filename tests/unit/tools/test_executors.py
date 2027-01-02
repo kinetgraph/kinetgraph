@@ -34,9 +34,9 @@ from kntgraph.core.result import Ok, Result
 from kntgraph.tools._result import ToolResult
 from kntgraph.tools.executors import (
     AsyncInProcFactory,
-    PoolDeprecationWarning,
     ProcessPoolFactory,
     WorkerStrategyError,
+    _PoolDeprecationWarning,
     default_factory_for,
 )
 
@@ -155,7 +155,7 @@ class TestAsyncInProcFactory:
             asyncio.run(AsyncInProcFactory()(_ok_sync_fn, "k", params))
 
         pool_warns = [
-            w for w in caught if issubclass(w.category, PoolDeprecationWarning)
+            w for w in caught if issubclass(w.category, _PoolDeprecationWarning)
         ]
         assert pool_warns == []
 

@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`AgentBundle`, `AgentDefinition.bundle()` and
   `AgentContractVerifier.verify_bundle_derivation`** — replaced by
   `AgentRuntime`, `runtime()` and `verify_runtime_derivation`.
+- **`PoolDeprecationWarning` (ADR-078).** The symbol was kept until v0.20
+  so downstream `warnings.filterwarnings` policies could detect the pool
+  deprecation. The warning itself continues under a private category while
+  the internal pool and the auto-promotion remain deprecated.
 - **The `acl`-less `WorkerManager.register` form (ADR-066 §4.4).** The
   deprecation promised removal in v0.18. `acl` is now a required keyword:
   pass `acl=default_acl()` for the framework baseline, `acl=ToolACL(...)`

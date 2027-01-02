@@ -26,8 +26,8 @@ from kntgraph.tools import _default_dispatch
 from kntgraph.tools._dispatch import dispatch_to_tool
 from kntgraph.tools.executors import (
     AsyncInProcFactory,
-    PoolDeprecationWarning,
     ProcessPoolFactory,
+    _PoolDeprecationWarning,
 )
 
 
@@ -68,8 +68,8 @@ def _dispatch(tool_cls: type, *, executors: dict[str, Any]) -> None:
 def _pool_warnings(
     caught: list[warnings.WarningMessage],
 ) -> list[warnings.WarningMessage]:
-    """The ``PoolDeprecationWarning``s among the recorded warnings."""
-    return [w for w in caught if issubclass(w.category, PoolDeprecationWarning)]
+    """The ``_PoolDeprecationWarning``s among the recorded warnings."""
+    return [w for w in caught if issubclass(w.category, _PoolDeprecationWarning)]
 
 
 def test_the_default_branch_warns_once_per_tool() -> None:

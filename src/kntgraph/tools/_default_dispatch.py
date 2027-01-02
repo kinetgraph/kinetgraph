@@ -28,7 +28,7 @@ from kntgraph.tools._dispatch import _params_for_factory
 from kntgraph.tools._worker_invocation import _invoke_tool_sync
 from kntgraph.tools.executors import (
     AsyncInProcFactory,
-    PoolDeprecationWarning,
+    _PoolDeprecationWarning,
     default_factory_for,
 )
 
@@ -55,7 +55,7 @@ def warn_auto_promoted_once(tool_cls: type) -> None:
             "register executor_factory= explicitly to "
             "pin the strategy (ADR-078)."
         ),
-        PoolDeprecationWarning,
+        _PoolDeprecationWarning,
         stacklevel=3,
     )
 

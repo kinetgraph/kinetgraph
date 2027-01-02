@@ -15,6 +15,11 @@ pool. There is no silent fallback, because the old implicit
 path spawned one interpreter per tool and was the cause of the
 2026-10-07 OOM (ADR-078 §1.4).
 
+``register`` requires an explicit ``acl``: ``default_acl()``
+from ``kntgraph.tools.acl`` for the framework baseline, a
+stricter ``ToolACL`` for tenant-scoped tools, or ``None`` to
+opt out. Every example below passes the baseline.
+
 This document is the user-facing cookbook: when to use the
 built-in factories, when to write a custom one, the contract
 every factory must satisfy, and what to do when you hit
@@ -72,18 +77,21 @@ no cold-start import cost.
 
 When a tool is *auto-promoted* to this factory (registered
 with no ``executor_factory``) it warns once per (tool,
-process) with ``PoolDeprecationWarning`` so the operator
-knows the strategy was picked implicitly rather than
-declared. Registering explicitly silences that warning.
+process) so the operator knows the strategy was picked
+implicitly rather than declared. Registering explicitly silences that warning.
 
 ```python
 from kntgraph.tools.executors import AsyncInProcFactory
 
 # usually unnecessary — this is already the default:
-manager.register(MyAsyncTool)
+manager.register(MyAsyncTool, acl=default_acl())
 
 # explicit, self-documenting, no warning:
-manager.register(MyAsyncTool, executor_factory=AsyncInProcFactory())
+manager.register(
+    MyAsyncTool,
+    acl=default_acl(),
+    executor_factory=AsyncInProcFactory(),
+)
 ```
 
 :::caution
@@ -121,6 +129,7 @@ pool = ProcessPoolExecutor(
 )
 manager.register(
     MyCpuBoundTool,
+    acl=default_acl(),
     executor_factory=ProcessPoolFactory(pool, concurrency=1),
 )
 ```
@@ -152,7 +161,7 @@ registered.
 from kntgraph.tools.executors import default_factory_for
 
 factory = default_factory_for(MyAsyncTool)
-manager.register(MyAsyncTool, executor_factory=factory)
+manager.register(MyAsyncTool, acl=default_acl(), executor_factory=factory)
 ```
 
 Rules:
@@ -253,6 +262,7 @@ def sidecar_factory(conn: SidecarConnection):
 connection = SidecarConnection(host="localhost", port=50051)
 manager.register(
     MyPlaywrightTool,
+    acl=default_acl(),
     executor_factory=sidecar_factory(connection),
 )
 ```
@@ -296,6 +306,7 @@ def model_loader_factory():
 
 manager.register(
     MyModelTool,
+    acl=default_acl(),
     executor_factory=model_loader_factory(),
 )
 ```
@@ -341,7 +352,7 @@ manager = WorkerManager(
     legacy_pool=True,
     max_pool_workers=4,
 )
-manager.register(MyUnmigratedSyncTool)  # no factory needed
+manager.register(MyUnmigratedSyncTool, acl=default_acl())  # no factory needed
 ```
 
 :::caution
@@ -364,13 +375,17 @@ exit. In short:
 ```python
 # (a) needs a process boundary — own the pool:
 pool = ProcessPoolExecutor(max_workers=1, mp_context=mp.get_context("spawn"))
-manager.register(MyTool, executor_factory=ProcessPoolFactory(pool, concurrency=1))
+manager.register(
+    MyTool,
+    acl=default_acl(),
+    executor_factory=ProcessPoolFactory(pool, concurrency=1),
+)
 
 # (b) I/O-bound — make it async, no factory needed:
 #     async def invoke(...)
 
 # (c) non-blocking despite being sync:
-manager.register(MyTool, executor_factory=AsyncInProcFactory())
+manager.register(MyTool, acl=default_acl(), executor_factory=AsyncInProcFactory())
 
 # (d) not migrated yet — see §4.1
 manager = WorkerManager(redis, log, legacy_pool=True, max_pool_workers=4)

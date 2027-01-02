@@ -31,7 +31,7 @@ Symbols
   ``ProcessPoolExecutor``.
 - ``default_factory_for(tool_cls)``: helper that picks the
   right factory based on the tool's class-level markers.
-- ``PoolDeprecationWarning``: warning category for callers
+- ``_PoolDeprecationWarning``: the private warning category
   that still pass ``max_pool_workers`` to ``WorkerManager``
   (the internal pool is being decommissioned).
 - ``WorkerStrategyError``: raised by ``register()`` in v0.18+
@@ -71,16 +71,17 @@ from kntgraph.tools._dispatch import (
 from kntgraph.tools._result import ToolResult
 
 
-class PoolDeprecationWarning(UserWarning):
+class _PoolDeprecationWarning(UserWarning):
     """The internal ``ProcessPoolExecutor`` is being decommissioned
     (per ADR-078). New code should register an
     ``executor_factory`` via ``WorkerManager.register``; the
     legacy ``max_pool_workers`` kwarg remains for one more
     minor (v0.18) and is removed in v0.19.
 
-    The ``PoolDeprecationWarning`` symbol is kept for one
-    more release (v0.20) to give downstream
-    ``warnings.filterwarnings`` policies a chance to detect.
+    The category is private: the public
+    ``PoolDeprecationWarning`` was kept until v0.20 so
+    downstream ``warnings.filterwarnings`` policies could
+    detect the deprecation, and it is gone.
     """
 
 
@@ -313,7 +314,6 @@ def _require_pool(pool: ProcessPoolExecutor | None) -> ProcessPoolExecutor:
 
 __all__ = [
     "AsyncInProcFactory",
-    "PoolDeprecationWarning",
     "ProcessPoolFactory",
     "WorkerStrategyError",
     "default_factory_for",
