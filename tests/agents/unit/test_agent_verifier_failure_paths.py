@@ -281,6 +281,48 @@ def test_the_audit_reads_a_concordo_declared_fsm() -> None:
     AgentContractVerifier.verify_consumption(definition)
 
 
+class _SilentFsmConcordo:
+    """A Concordo-shaped FSM that contributes no system.
+
+    Today's ``FSMSystem`` refuses every trigger it has no transition for,
+    so an agent with a real FSM always reacts -- by refusing. This shape
+    is the one that reaches the audit's other outcome: a declared FSM
+    whose states react to nothing.
+    """
+
+    def __init__(self, config: FSMConfig) -> None:
+        self.name = "fsm:silent"
+        self.config = config
+        self.systems: tuple[object, ...] = ()
+        self.projections: tuple[object, ...] = ()
+
+
+def test_a_declared_fsm_that_reacts_in_no_state_is_a_violation() -> None:
+    """Every declared state is probed; none reacting is a violation."""
+    definition = _definition(
+        fsm=_SilentFsmConcordo(_fsm()),  # type: ignore[arg-type]
+        interface=AgentInterface(inbound_intents=("order.submitted",)),
+    )
+
+    with pytest.raises(AgentContractViolation, match="no derived system reacts"):
+        AgentContractVerifier.verify_consumption(definition)
+
+
+def test_an_fsm_without_declared_states_is_probed_state_less() -> None:
+    """A degenerate FSM declares no state, so the audit probes once."""
+    definition = _definition(
+        fsm=FSMConfig(
+            component_type=OrderComponent,
+            state_field="status",
+            transitions={},
+        ),
+        interface=AgentInterface(inbound_intents=("order.submitted",)),
+    )
+
+    with pytest.raises(AgentContractViolation, match="no derived system reacts"):
+        AgentContractVerifier.verify_consumption(definition)
+
+
 def test_a_component_the_audit_cannot_build_is_a_violation() -> None:
     """A component whose fields have no defaults cannot be audited."""
     definition = _definition(
