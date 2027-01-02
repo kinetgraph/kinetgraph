@@ -18,6 +18,7 @@ SPDX-License-Identifier: Apache-2.0
   - [ADR-090](./ADR-090-Agent-External-Interface-and-Fleet-Topology.md) — Agent External Interface and Fleet Topology
   - [ADR-091](./ADR-091-WorkflowSaga-Forward-Recovery-Parallelism-and-Param-Mapping.md) — WorkflowSaga Forward Recovery, Parallelism, and Parameter Mapping
   - [ADR-092](./ADR-092-Declarative-Definition-Versioning-and-In-Flight-Replay.md) — Declarative Definition Versioning
+  - [ADR-097](./ADR-097-Definition-File-Format-Evolution.md) — the format only grows; there is no version field
 
 ---
 
