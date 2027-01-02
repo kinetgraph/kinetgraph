@@ -7,9 +7,9 @@ kntgraph.cli.main -- top-level Typer for the ``knt`` CLI.
 
 After ADR-050 (v0.10.0), every top-level command is a
 *namespace* (sub-Typer): ``init project``, ``new
-<artifact>``, ``keys generate``. The pre-ADR-050 flat
-form ``init <name>`` is kept as a deprecated shim for
-one minor cycle (removed in v0.11.0).
+<artifact>``, ``keys generate``. The pre-ADR-050 flat form
+``init <name>`` was removed in that same release and has no
+shim: ``knt init`` takes a subcommand or nothing.
 """
 
 from __future__ import annotations
